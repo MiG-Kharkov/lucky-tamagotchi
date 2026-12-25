@@ -89,7 +89,7 @@ export async function setup(page, { level = 35, world = 'garden', js = '' } = {}
 }
 export async function closeModals(page, n = 10) {
   for (let i = 0; i < n; i++) {
-    const open = await page.evaluate(() => { const b = document.querySelector('.modal.show .btn:not(:disabled), .modal.show button:not(:disabled)'); if (b) b.click(); return !!document.querySelector('.modal.show'); });
+    const open = await page.evaluate(() => { const b = document.querySelector('.modal.show .pw-cancel') || document.querySelector('.modal.show .btn:not(:disabled), .modal.show button:not(:disabled)'); if (b) b.click(); return !!document.querySelector('.modal.show'); });
     if (!open) return;
     await sleep(450);
   }

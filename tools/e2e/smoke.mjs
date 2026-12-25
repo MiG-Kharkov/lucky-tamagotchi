@@ -28,7 +28,7 @@ const BLOCKS = {
   async care({ go }) {
     await go({ js: 'S.pet = { hunger: 40, fun: 50, clean: 40, energy: 40, at: Date.now() };' }, async (page) => {
       const pet = () => page.evaluate(() => ({ ...window.game.S().pet }));
-      await act(page, 'care'); await sleep(250); await act(page, 'feed'); await sleep(250); let p0 = await pet(); await act(page, 'hay'); await sleep(1500); ok((await pet()).hunger > p0.hunger, 'hay fills him');
+      await act(page, 'care'); await sleep(250); await act(page, 'feed'); await sleep(450); /* (hay comes under the same finger) */ let p0 = await pet(); await act(page, 'hay'); await sleep(1500); ok((await pet()).hunger > p0.hunger, 'hay fills him');
       await act(page, 'back'); await sleep(200); await act(page, 'wash'); await sleep(900); p0 = await pet();
       const r = await page.evaluate(() => { const b = document.querySelector('#lucky').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
       await page.mouse.move(r[0] + r[2] / 2, r[1] + r[3] / 2); await page.mouse.down();

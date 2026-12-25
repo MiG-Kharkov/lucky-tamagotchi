@@ -23,7 +23,7 @@ const BLOCKS = {
   },
   async winter() {
     const { ctx, page, errors } = await phone({ when: '2026-11-30T21:20:00' }); await setup(page, { level: 36, js: BASE + "S.settings.bedtime='23:55';" }); await idle(page, 16);
-    await ctx.clock.fastForward(12 * 3600e3 + 40 * 60e3); await pass(ctx, 65); await sleep(1500);
+    await ctx.clock.setSystemTime(new Date('2026-12-01T10:00:00')); await sleep(1500); for (let i = 0; i < 5; i++) { await pass(ctx, 14); await sleep(600); } // (one long jump sometimes stops the page's timers)
     ok(await until(() => page.evaluate(() => [...document.querySelectorAll('#scene image')].some((i) => /-snow/.test(i.getAttribute('href')))), 20), 'the first snow on the first of December');
     ok(!errors.length, 'no errors ' + errors.slice(0, 2).join(' | ')); await ctx.close();
   },
@@ -67,7 +67,7 @@ const BLOCKS = {
     const r = await page.evaluate(() => { const b = document.querySelector('#lucky').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
     await page.mouse.move(r[0] + r[2] / 2, r[1] + r[3] / 2); await page.mouse.down(); for (let i = 0; i < 260 && (await page.evaluate(() => document.querySelectorAll('.cr-mud').length)); i++) { await page.mouse.move(r[0] + r[2] * (0.5 + 0.28 * Math.sin(i * 0.31)), r[1] + r[3] * (0.25 + 0.55 * ((i % 40) / 40))); await sleep(48); } await page.mouse.up();
     ok(!(await page.evaluate(() => document.querySelectorAll('.cr-mud').length)), 'every spot comes off');
-    await until(async () => (await now(page)).mode === 'main', 8); ok(await until(async () => Math.abs((await width()) - w0) < w0 * 0.05, 9), `and the camera steps back (${Math.round(w0)} → ${Math.round(await width())})`); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
+    await until(async () => (await now(page)).mode === 'main', 26); ok(await until(async () => Math.abs((await width()) - w0) < w0 * 0.05, 9), `and the camera steps back (${Math.round(w0)} → ${Math.round(await width())})`); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
   },
   // the save can't be read, the day's copy is old, the other storage has yesterday evening's game
   async copy() {

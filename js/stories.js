@@ -10,7 +10,7 @@ import { enrich } from './icons.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
-const PER_DAY = 2, GAP = 9 * 60e3, FIRST = 60e3, WAIT = 32e3;
+const PER_DAY = 4, GAP = 12 * 60e3, FIRST = 60e3, WAIT = 32e3;
 
 // api: S(), T0() today's record, ui, kit (antics), life, hop, fxAt, hearts, point(fx, fy) on Lucky, xy(e) in the scene,
 // free(), quiet(), may({ id }) it is this event's turn (pace.js), active(), playedMs(), wide(), outside(), light(), winter(), air(), dogHere(), icon(id, emoji), say(list),
@@ -142,19 +142,22 @@ export function createStories(api) {
       const a = open('butterfly'), n = kit.nose(), b = thing(a, 'st-fly', '🦋', n[0] - 140, n[1] - 220);
       const ring = thing(a, 'st-ring', '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle class="go" cx="30" cy="30" r="26" pathLength="100"/></svg>', n[0], n[1] - 8);
       const to = (x, y, ms) => { b.style.transition = `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out`; b.style.left = x + 'px'; b.style.top = y + 'px'; };
-      let still = 0, sits = false;
+      let still = 0, sits = false, tries = 0;
+      const from = Date.now();
       const land = () => { to(n[0] + 2, n[1] - 14, 1600); kit.at(a, 1650, () => { sits = true; still = 0; ring.classList.add('on'); kit.pose('surprised', 9000); L.classList.add('frozen'); a.cls.add('frozen'); life.lookAt(innerWidth / 2, innerHeight * 0.75, 6); }); };
       kit.at(a, 700, land);
       pad(a, { down() {
         if (!sits || a.ok) return;
         sits = false; ring.classList.remove('on'); sfx.whoosh(); L.classList.remove('frozen');
         to(n[0] + (Math.random() < 0.5 ? -150 : 150), n[1] - 230, 800); kit.pose('sad', 1500);
-        if (!a.said) { a.said = true; say('butterfly', 'away'); }
+        if (Date.now() - from > 70e3) { a.ok = true; say('butterfly', 'gone'); to(px(114), n[1] - 260, 1600); kit.at(a, 3600, kit.end); return; } // it is tired too
+        if (tries++ % 2 === 0) say('butterfly', 'away');
         kit.at(a, 2600, land);
       } });
       (function wait() { kit.at(a, 100, () => {
         if (sits) { a.at = Date.now(); still += 100; ring.querySelector('.go').style.strokeDasharray = `${Math.min(100, still / 55)} 100`; }
-        if (still < 5500) return wait();
+        if (a.ok) return;
+        if (still < (tries > 3 ? 3200 : 5500)) return wait();
         a.ok = true; ring.classList.remove('on'); L.classList.remove('frozen'); sfx.magic(); a.at = Date.now(); to(n[0] + 90, n[1] - 40, 900); kit.at(a, 950, () => { to(px(114), n[1] - 90, 1500); close(a, 'butterfly', 3800); }); // it goes first, then he tells
       }); }());
     },

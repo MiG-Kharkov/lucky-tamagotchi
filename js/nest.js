@@ -78,6 +78,7 @@ export function createNest(api) {
   }
   function tap(id) {
     stopStroke();
+    n.over = null; // she goes on: the nest doesn't close by itself
     if (id === 'back') { if (n.step >= 0 && !n.first) { n.step = -1; return row(); } return end(); }
     if (id === 'sleep') return lull();
     const i = STEPS.findIndex(([key]) => key === id);
@@ -187,7 +188,8 @@ export function createNest(api) {
       if (d.isNew) { S().dreams = [...dreamed(), d.id]; api.toast(`💭 <b>${api.tr('newDream')}</b> ${old + 1}/${DREAMS.length}`); }
       api.slept(told, d.isNew);
       if (!d.isNew && dreamed().length < DREAMS.length) at(told + 500, () => { api.say(LUCKY.nestOld); });
-      at(told + (d.isNew || dreamed().length >= DREAMS.length ? 300 : 4200), () => end(true));
+      const over = n.over = {};
+      at(told + (d.isNew || dreamed().length >= DREAMS.length ? 300 : 4200), () => { if (n.over === over) end(true); });
       n.asleep = false; n.step = -1; row();
     });
   }

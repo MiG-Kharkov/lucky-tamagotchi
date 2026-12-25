@@ -1,6 +1,6 @@
 // Game state: storage, slow stat decay, daily limits, levels.
 
-const KEY = 'lucky-tamagotchi-v1';
+export const KEY = 'lucky-tamagotchi-v1';
 const SNAP = 'lucky-turbo-snapshot-v1';
 let wiped = false; // after a reset nothing is saved any more (otherwise pagehide would write the old state back)
 const H = 3600e3;
@@ -12,7 +12,7 @@ export const MAX = 100;
 // happy ~70%, thrilled ~18%. With careless play he is sad more often, but gently.
 const RATES = {
   awake: { hunger: -6, fun: -5, clean: -3.5, energy: -3.5 },
-  sleep: { hunger: -2, fun: -1.2, clean: -0.8, energy: 15 },
+  sleep: { hunger: -2, fun: -1.2, clean: -0.8, energy: 40 }, // (half an hour in bed is worth a nap in the nest)
 };
 
 // Mood tier: low (sad/sulky), ok, happy, max (thrilled)
@@ -34,7 +34,7 @@ export function lowestNeed(p) {
 function fresh() {
   const now = Date.now();
   return {
-    v: 3,
+    v: 4,
     createdAt: now,
     onboarded: false,
     lang: 'ru',
@@ -67,8 +67,10 @@ function fresh() {
     // ninja missions: stars per skill, the scroll of stamps, today's mask and animal cloud
     ninja: { skills: {}, scroll: [], mask: null, cloud: null },
     session: { activeMs: 0, lastAt: 0, activeAt: 0, napUntil: 0, warned: false },
-    // games come in rounds: gamesPerRound in a row, then a new round roundGapMin after the round's first game
-    settings: { sessionMin: 25, napMin: 30, bedtime: '22:00', wake: '07:00', sound: true, realPet: true, translate: true, gamesPerRound: 3, roundGapMin: 120, dailyMax: 120, voice: true, holidays: true, voiceUri: { ru: '', en: '' } },
+    // strict: the parent's own limits are on: the rest after sessionMin, the day's dailyMax, games in rounds (gamesPerRound in
+    // a row, a new round roundGapMin after the round's first game), and Lucky can't be woken. Off, nothing is closed to her:
+    // the phone has its own limits, Lucky only suggests a break every sessionMin
+    settings: { strict: false, sessionMin: 25, napMin: 30, bedtime: '22:00', wake: '07:00', sound: true, realPet: true, translate: true, gamesPerRound: 3, roundGapMin: 120, dailyMax: 120, voice: true, holidays: true, voiceUri: { ru: '', en: '' } },
     playedMs: {},
     viewMs: {},
     lastGameAt: 0,
@@ -85,6 +87,7 @@ function merge(base, s) {
   for (const k in s) {
     const b = base[k], v = s[k];
     if (v && typeof v === 'object' && !Array.isArray(v) && b && typeof b === 'object' && !Array.isArray(b)) merge(b, v);
+    else if (b && typeof b === 'object' && (!v || typeof v !== 'object')) continue; // a damaged part: the new game's own takes its place
     else base[k] = v;
   }
   return base;
@@ -105,6 +108,7 @@ function newest() {
   return copy;
 }
 // the last day played and how long, as a text that sorts
+const newer = (a, b) => (a.rev && b.rev && a.rev !== b.rev ? a.rev > b.rev : playedTill(a) > playedTill(b)); // rev: counts the saves
 const playedTill = (o) => { const d = Object.keys(o.playedMs || {}).sort().pop() || ''; return d + String(Math.round(o.playedMs?.[d] || 0)).padStart(12, '0'); };
 let older = null; // the save couldn't be read and this copy took its place: the other storage may have a later one
 function keepCopies(raw) {
@@ -134,10 +138,14 @@ const mirror = (raw) => { if (Date.now() - mirroredAt < 60e3) return; mirroredAt
 // Nothing in the usual storage (cleared, or lost by the system): the other one may still have her game. True: it was
 // put back, load again.
 export async function rescue() {
-  if ((read(KEY) && !older) || read('lucky-wiped')) return false;
+  if (read('lucky-wiped')) return false;
+  const here = older || good(read(KEY)); // (a full storage keeps an old save there while the other one has gone on)
+  if (here?.turbo) return false;
   const raw = await idb('readonly', (o) => o.get('main'));
-  if (!raw || !good(raw) || (older && playedTill(good(raw)) <= playedTill(older))) return false;
-  try { localStorage.setItem(KEY, raw); } catch { return false; }
+  if (!raw || !good(raw) || (here && !newer(good(raw), here))) return false;
+  try { localStorage.setItem(KEY, raw); } catch {
+    try { [...DAYS, 'lucky-broken'].forEach((k) => localStorage.removeItem(k)); localStorage.setItem(KEY, raw); } catch { return false; } // the copies make room for the game itself
+  }
   wiped = true; // the empty game that has just started must not be saved over it
   return true;
 }
@@ -165,14 +173,28 @@ export function load() {
         delete st.gamesPerDay;
         S.v = 3;
       }
+      // v4: no hard limits, unless a parent had made them tighter than they came
+      if (S.v < 4) {
+        const st = S.settings;
+        if (saved.settings?.strict === undefined) st.strict = st.sessionMin < 25 || (st.dailyMax > 0 && st.dailyMax < 120) || st.gamesPerRound < 3;
+        S.v = 4;
+      }
+      heal(S);
       return S;
     }
   } catch { /* corrupted data: start over */ }
   return fresh();
 }
 
+// Two copies of the game open: the one she has left must not write its old state over the one she plays in. It stops
+// saving when the other one saves, and starts again from the save when she comes back to it (main.js)
+let passed = false;
+export const leaveSaving = () => { passed = true; };
+export const wasLeft = () => passed;
+
 export function save(S) {
-  if (wiped) return;
+  if (wiped || passed) return;
+  S.rev = (S.rev || 0) + 1;
   const raw = JSON.stringify(S);
   try { localStorage.setItem(KEY, raw); localStorage.removeItem('lucky-wiped'); } catch { /* private mode */ }
   if (!S.turbo) mirror(raw);
@@ -200,11 +222,11 @@ export function snapshot(S) {
   try { localStorage.setItem(SNAP, JSON.stringify({ ...S, turbo: false })); } catch { /* ignore */ }
 }
 
-export function restoreSnapshot() {
+export function restoreSnapshot(settings) {
   try {
     const raw = localStorage.getItem(SNAP);
     if (!raw) return false;
-    localStorage.setItem(KEY, raw);
+    localStorage.setItem(KEY, settings ? JSON.stringify({ ...JSON.parse(raw), settings }) : raw); // what a parent has set in Turbo stays set
     localStorage.removeItem(SNAP);
     wiped = true; // stop saving the current (turbo) state
     return true;
@@ -246,6 +268,24 @@ export function nextWake(t, st) {
   return r.getTime();
 }
 
+// The phone's date was ahead and has been put right: every time that now lies in the future comes back to now, or Lucky
+// would sleep, or wait with his games and guests, till that date. Times that may lie ahead have names in …Until
+export function heal(S, now = Date.now()) {
+  let n = 0;
+  const till = { napUntil: now + Math.max(30, S.settings.napMin) * 60e3, wakeUntil: nextWake(now, S.settings) };
+  const walk = (o) => {
+    for (const k in o) {
+      const v = o[k];
+      if (v && typeof v === 'object') walk(v);
+      else if (typeof v === 'number' && v > 1.5e12 && v > (till[k] || (/Until$/.test(k) ? now + H : now + 2000))) { o[k] = /Until$/.test(k) ? 0 : now; n++; }
+    }
+  };
+  walk(S);
+  // a decoration that isn't one would stop the whole world from being drawn
+  for (const [k, l] of Object.entries(S.layout || {})) if (Array.isArray(l)) S.layout[k] = l.filter((it) => it && typeof it === 'object' && it.id && Number.isFinite(it.x) && Number.isFinite(it.y)); else delete S.layout[k];
+  return n;
+}
+
 // A parent can cancel the night until the morning with Wake Lucky (wakeUntil)
 export const isAsleep = (S, now) => (isNight(now, S.settings) && now >= (S.session.wakeUntil || 0)) || now < S.session.napUntil;
 
@@ -269,10 +309,17 @@ const blankDay = (k) => ({ date: k, treats: 0, games: 0, hearts: {}, missionSwap
   surprise: false, mood: null, phraseSeen: false, planDone: false, maxSaid: false, asks: 0, frog: false });
 
 export function today(S, now = Date.now()) {
-  let k = dayKey(now);
-  // the phone's date set back (every change of date used to be a new day, with new presents and limits): the day
-  // goes on as it was. A date put back by more than a month was a mistake being put right, and is believed
-  if (S.today && k < S.today.date && dayNumber(S.today.date) - dayNumber(k) <= 30) k = S.today.date;
+  const k = dayKey(now);
+  // the phone's date set back: the day goes on as it was (no new presents and limits), under its right date.
+  // A date put back by more than a month was a mistake being put right: today starts anew
+  if (S.today && k < S.today.date && dayNumber(S.today.date) - dayNumber(k) <= 30) {
+    const was = S.today.date;
+    S.today.date = k;
+    for (const o of [S.playedMs, S.viewMs]) if (o[was]) { o[k] = Math.max(o[k] || 0, o[was]); delete o[was]; }
+    if (S.dog?.day === was) S.dog.day = k;
+    S.days = S.days.filter((d) => d !== was);
+    if (!S.days.includes(k)) S.days.push(k);
+  }
   if (S.today && S.today.date === k && !S.today.filled) S.today = { ...blankDay(k), ...S.today, filled: true }; // old saves
   if (!S.today || S.today.date !== k) {
     S.today = { ...blankDay(k), filled: true };

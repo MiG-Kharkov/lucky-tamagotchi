@@ -120,8 +120,21 @@ export function createAntics(api) {
     const r = el.getBoundingClientRect(), s = sceneRect();
     return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2];
   }
+  // a point (x, y) in the units of a drawing's part, on the scene. (Safari's getScreenCTM leaves out the camera's turn and
+  // zoom, so it goes by the box of the whole drawing on the screen)
+  function svgPoint(el, x, y) {
+    const svg = el.ownerSVGElement || el, r = svg.getBoundingClientRect(), s = sceneRect(), m = el === svg ? null : el.getCTM?.(), w = svg.clientWidth || r.width, h = svg.clientHeight || r.height;
+    if (el !== svg && !m) return centerOf(el);
+    const v = svg.viewBox?.baseVal, k = v?.width ? Math.max(w / v.width, h / v.height) : 1;
+    const [px, py] = m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [(x - (v?.x || 0)) * k + (w - (v?.width || w) * k) / 2, (y - (v?.y || 0)) * k + (h - (v?.height || h) * k)];
+    return [r.left - s.left + (px * r.width) / w, r.top - s.top + (py * r.height) / h];
+  }
   const topOf = (el) => { const r = el.getBoundingClientRect(), s = sceneRect(); return [r.left - s.left + r.width / 2, r.top - s.top]; };
   const pct = (x) => (x / sceneRect().width) * 100;
+  // where on the screen a thing will be when the camera has stopped, in %. Lucky himself stands in the wide world: go()
+  // takes a place on the screen and turns it into his own (off), and the camera waits till the scene is over.
+  const off = () => (api.life ? pct(api.life.panTo) : 0);
+  const pctOf = (el) => pct(centerOf(el)[0] + (api.life ? api.life.panTo - api.life.panX : 0));
   const head = () => api.luckyPoint(0.5, 0.16);
   const nose = () => api.luckyPoint(0.5, 0.5);
   const mouth = () => api.luckyPoint(0.5, 0.56);
@@ -129,8 +142,8 @@ export function createAntics(api) {
   const paw = () => api.luckyPoint(0.74, 0.8);
   const earPt = () => api.luckyPoint(0.2, 0.38);
   // where Lucky stands to reach el: a bit to its side, never off the scene
-  const nextTo = (el, gap = 20) => { const x = pct(centerOf(el)[0]); return clamp(x < 50 ? x + gap : x - gap, 26, 74); };
-  const awayFrom = (el) => (pct(centerOf(el)[0]) > 50 ? 27 : 73);
+  const nextTo = (el, gap = 20) => { const x = pctOf(el); return clamp(x < 50 ? x + gap : x - gap, 26, 74); };
+  const awayFrom = (el) => (pctOf(el) > 50 ? 27 : 73);
 
   // ---------- Lucky's scenes: moving, poses, timers ----------
   let act = null, lastFidget = '';
@@ -162,7 +175,9 @@ export function createAntics(api) {
   function go(pctX, ms = 700) {
     L.style.setProperty('--go', ms + 'ms');
     L.style.setProperty('--side', pctX > 55 ? -1 : 1); // which way he falls over
-    L.style.left = pctX + '%';
+    const p = off();
+    if (Math.abs(p) > 6) { api.life.pan(0, true); if (act && !act.cam) { act.cam = true; act.fin.push(() => api.life.back(2.5)); } }
+    L.style.left = (Math.abs(p) > 0.5 ? (pctX - p).toFixed(1) : pctX) + '%';
     api.hop(L, 'walk', ms + 150);
   }
   // face first, then the animation class: Safari doesn't animate SVG parts re-rendered after the class was added
@@ -288,7 +303,7 @@ export function createAntics(api) {
   // hide and seek: Lucky hides; a tap on him finds him, otherwise he jumps out with a 'Boo!'
   function hideGame(a, el, cls = 'hiding', ms = 4500) {
     const walk = el ? 800 : 0;
-    if (el) go(clamp(pct(centerOf(el)[0]), 26, 74), walk);
+    if (el) go(clamp(pctOf(el), 26, 74), walk);
     at(a, walk, () => {
       hold(a, cls);
       line('hide', 1, 6000);
@@ -1327,7 +1342,7 @@ export function createAntics(api) {
   // ⭐ house: hide and seek, peekaboo in the window or a quick tidy-up; a knock-knock joke; a nap
   const peek = who((c) => {
     const a = begin('peek');
-    go(clamp(pct(centerOf(c.el)[0]), 26, 74), 800);
+    go(clamp(pctOf(c.el), 26, 74), 800);
     at(a, 800, () => { hold(a, 'intohouse'); sfx.knock(); });
     at(a, 1500, () => { const [x, y] = centerOf(c.el); popUp('👀', x, y - 4, 1700, 30); line('peekaboo', 1, 0); });
     at(a, 3300, () => { L.classList.remove('intohouse'); a.cls.delete('intohouse'); sfx.boing(); pose('laugh', 1200, 'hop'); at(a, 900, end); });
@@ -1341,7 +1356,7 @@ export function createAntics(api) {
   });
   const hideIn = (lineKey, sound) => who((c) => {
     const a = begin('house');
-    go(clamp(pct(centerOf(c.el)[0]), 26, 74), 800);
+    go(clamp(pctOf(c.el), 26, 74), 800);
     at(a, 800, () => { hold(a, 'intohouse'); sound?.(); a.onLuckyTap = () => found(a, 'intohouse'); });
     at(a, 3000, () => { if (a.found) return; a.onLuckyTap = null; L.classList.remove('intohouse'); sfx.boing(); pose('laugh', 1400, 'hop'); line(lineKey, 1); at(a, 1000, end); });
   });
@@ -1353,7 +1368,7 @@ export function createAntics(api) {
     double: (c) => { sfx.knock(); api.hop(c.el, 'wiggle'); if (api.free()) line('knockJoke', 1, 25000); },
     long: who((c) => {
       const a = begin('nap');
-      go(clamp(pct(centerOf(c.el)[0]), 26, 74), 800);
+      go(clamp(pctOf(c.el), 26, 74), 800);
       at(a, 800, () => { hold(a, 'intohouse'); line('hutchNap', 1); sfx.yawn(); });
       [1400, 2200, 3000].forEach((d) => at(a, d, () => api.floatFx(...topOf(c.el), '💤', 'spark')));
       at(a, 4200, () => { L.classList.remove('intohouse'); api.boost('energy', 2); pose('happy', 1200, 'hop'); at(a, 800, end); });
@@ -1506,7 +1521,7 @@ export function createAntics(api) {
   // ⭐ trampoline: Lucky bounces, does a somersault, or goes as high as he can
   const bounceOn = (c, n, move, key) => {
     const a = begin('tramp');
-    go(clamp(pct(centerOf(c.el)[0]), 26, 74), 700);
+    go(clamp(pctOf(c.el), 26, 74), 700);
     for (let i = 0; i < n; i++) at(a, 750 + i * 650, () => { sfx.boing(); api.hop(c.el, 'tramp', 600); pose('laugh', 900, i === n - 1 ? move : 'hop', i === n - 1 ? 1100 : 600); });
     at(a, 750 + n * 650, () => { line(key, 1, 0); if (move !== 'hop') api.reward(); });
     at(a, 1600 + n * 650, end);
@@ -1557,7 +1572,7 @@ export function createAntics(api) {
     },
     long: who((c) => {
       const a = begin('eggWarm');
-      go(clamp(pct(centerOf(c.el)[0]), 26, 74), 700);
+      go(clamp(pctOf(c.el), 26, 74), 700);
       at(a, 750, () => { hold(a, 'loaf', 2600); api.setTemp('happy', 2600); line('eggWarm', 1, 0); });
       at(a, 2200, () => { api.hop(c.el, 'eggwobble', 900); sfx.crackle(); });
       at(a, 3500, end);
@@ -1567,7 +1582,7 @@ export function createAntics(api) {
   // ⭐ swing: Lucky swings, jumps off at the top, or swings so high he sees the whole world
   const swingOn = (c, ms, after) => {
     const a = begin('swing');
-    go(clamp(pct(centerOf(c.el)[0]), 26, 74), 700);
+    go(clamp(pctOf(c.el), 26, 74), 700);
     at(a, 750, () => { api.hop(c.el, 'swinging', ms); hold(a, 'sway', ms); api.setTemp('happy', ms); sfx.whoosh(); line('swingGo', 1, 0); });
     [1500, 2300].forEach((d) => at(a, d, () => sfx.whoosh()));
     at(a, 750 + ms, () => after(a));
@@ -1620,7 +1635,7 @@ export function createAntics(api) {
   // ⭐ telescope: a planet, the moon, a shooting star or a waving alien
   const scopeLook = (key, sky, sound) => who((c) => {
     const a = begin('scope');
-    go(clamp(pct(centerOf(c.el)[0]), 26, 74), 700);
+    go(clamp(pctOf(c.el), 26, 74), 700);
     at(a, 750, () => { pose('happy', 2600, 'listen', 2400); sfx.tick(); });
     at(a, 1400, () => { const r = sceneRect(); popUp(pick(sky), r.width * (0.3 + Math.random() * 0.4), r.height * 0.18, 2400, 46, 'pop-stay'); sound(); line(key, 1, 0); api.reward(); });
     at(a, 3900, end);
@@ -1709,7 +1724,7 @@ export function createAntics(api) {
 
   // a sledge ride across the scene; a double tap ends it head first in a snowdrift
   const sledRide = (crash) => who((c) => {
-    const a = begin('sledge'), x0 = pct(centerOf(c.el)[0]), to = x0 < 50 ? 68 : 32;
+    const a = begin('sledge'), x0 = pctOf(c.el), to = x0 < 50 ? 68 : 32;
     go(clamp(x0, 26, 74), 600);
     at(a, 650, () => {
       c.el.classList.add('popped');
@@ -2338,7 +2353,7 @@ export function createAntics(api) {
   // same scene tools
   const ZE = {};
   const kit = { api, L, sfx, LUCKY, DOG, line, lineWith, who, oneOf, pickWay, begin, end, at, onEnd, hold, go, pose, prop, unprop,
-    fly, popUp, rainbow, spray, getWet, shakeDry, puddle, hideGame, found, visitor, centerOf, topOf, pct, nextTo, awayFrom,
+    fly, popUp, rainbow, spray, getWet, shakeDry, puddle, hideGame, found, visitor, centerOf, svgPoint, topOf, pct, nextTo, awayFrom,
     sceneRect, head, nose, mouth, feet, paw, earPt, clamp, pick, busy: () => !!act };
   for (const z of ZONES) {
     z.reactions(R, kit);

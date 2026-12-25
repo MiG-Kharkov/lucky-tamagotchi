@@ -75,10 +75,10 @@ Nothing bad ever happens to him: no illness, no dying, no guilt.
 |---|---|
 | 🐰 **Care** | One Lucky button: feed (with real bunny facts), wash (soap, foam, a shower, a shake that splashes the screen), brush the way his fur grows (fluff balls that become fluffy friends), make his bed (what is in it brings his dreams) and stroke him to sleep, teach him tricks with a clicker (and watch his show), a weekly check-up with a health card; one wish a day, sometimes a riddle in English |
 | 🐾 **A mind of his own** | Lucky chooses his wishes by what he needs, the hour, the weather and what is around him, and shows them before he says them. Tap the ground and he comes, aim the ball and he brings it back. *What I know about Lucky* fills up by watching him: his own tastes (different in every game) and 11 signals of a real rabbit's body |
-| 📖 **Stories of the day** | Once or twice a day something happens to him and you help with a gesture of its own: dry his paws, pull out a burr, find a lost toy in the wide world, keep still while a butterfly sits on his nose, sit out a storm together. Ten stories, kept in the book |
+| 📖 **Stories of the day** | A few times a day something happens to him and you help with a gesture of its own: dry his paws, pull out a burr, find a lost toy in the wide world, keep still while a butterfly sits on his nose, sit out a storm together. Ten stories, kept in the book |
 | 😊 **Real moods** | Four moods from the pet's needs. Grumpy when hungry, over the moon when everything is perfect |
 | 💬 **Conversations** | Lucky asks questions and you pick the answer: favourite things, *would you rather*, guessing games, mini-adventures |
-| 🧠 **Brain training** | Four puzzles for any time, not counted in the rounds: Remember!, Number chain, Squares, Who's who? The first time, Lucky plays a round himself and a finger shows each step (again any time with 👀 How to play); when she is stuck, the finger shows the next move, and the sums bring out blocks to count |
+| 🧠 **Brain training** | Four puzzles for any time: Remember!, Number chain, Squares, Who's who? The first time, Lucky plays a round himself and a finger shows each step (again any time with 👀 How to play); when she is stuck, the finger shows the next move, and the sums bring out blocks to count |
 | 🎮 **Games** | Three big ones: **The Big Run** (through the worlds you have opened: jump, glide on his ears, burrow from world to world), **Up to the Moon** (from cloud to cloud to the stars) and **Carrot Tunnels** (dig the way for the carrots, 60 boards) · Carrot Rain (don't catch the pizza!) · Ninja Memory · Copy Lucky (melodies) · Chat with Lucky (how people really talk in Ireland) · and the holiday games. Easy / normal / hard, stars and records to beat. Every game's card shows how it's played as a little moving picture, and 🔊 reads the rules out loud |
 | 🐶 **Games with Tali** | Eight, in the world itself: flick the ball into the ring, look for him round the whole wide world, shoot past a goalie who remembers your corner, pull the scarf just when he takes a breath, a dance floor, treasure where his tail wags longest, a race with short and long jumps, and catch the face Lucky asks for in a photo |
 | 🥷 **Ninja dojo** | A real-world mission a day, with Lucky as the sensei: he counts your bunny hops out loud, calls *Sneak!* and *Freeze!*, plays freeze-dance music, sends you on treasure hunts at home and wears the mask you drew. Six ninja skills and a scroll of stamps |
@@ -92,7 +92,7 @@ Nothing bad ever happens to him: no illness, no dying, no guilt.
 | 📒 **Collections** | 120 stickers in 12 albums (a full album gives a special item), 62 badges, Lucky's dreams, and an English tab with jokes, tongue twisters and sayings |
 | 🎩 **Tricks** | Every touch has several answers: a pat, a clap, a wave, a wink, a blush, a backflip, a high five with his paws, a wag of his pom-pom tail, a bunny loaf, static fluff from stroking, a pancake when you swipe down. Rare big tricks: Super Bunny flies in a cape, the Cheshire bunny leaves only his grin, ninja clones (find the real one), a bunny out of a hat, a giant, Robo-Bunny, a statue that mustn't laugh, a disco… |
 | 😂 **Silly stuff** | Sneezes, hiccups, helicopter ears, tickle rolls, tail chasing, Tali's pranks, and Lucky and Tali acting out their chats (a "WOOF!" in the middle of ninja training, a race, being scared of the dark) |
-| 🎭 **Fun English** | Lucky acts out English sayings literally ("it's raining cats and dogs": cats and dogs fall from the sky), then explains what they mean, with the Russian saying for the same thing. Tali asks for a tongue twister, and Lucky says it (one a visit). Everything goes into the English tab of the collection |
+| 🎭 **Fun English** | Lucky acts out English sayings literally ("it's raining cats and dogs": cats and dogs fall from the sky), then explains what they mean, with the Russian saying for the same thing. Tali asks for a tongue twister, and Lucky says it. Everything goes into the English tab of the collection |
 | 🐶 **Tali's jokes** | Over 100 kids' jokes, knock-knock jokes included. Lucky laughs, does something that fits and comments. Puns are explained in the translation, and heard jokes go into a joke book to retell at school |
 | 🌬️ **Feelings** | A daily *"How are you feeling?"* check-in and a guided ninja-breathing exercise |
 
@@ -103,14 +103,15 @@ Lucky is designed to be a **friend you visit, not a screen you can't put down.**
 | Healthy by design | How |
 |---|---|
 | 👀 Watching is free | Just looking at Lucky costs nothing. Only active play counts |
-| ⏸️ Natural breaks | After 25 minutes of play Lucky naps for half an hour, **right there in his garden** |
-| 🌙 Bedtime | From 22:00 to 07:00 Lucky sleeps, and so should you |
-| ⏱️ Daily limit | Up to 2 hours of active play a day (adjustable; the phone's own screen-time limit comes first) |
+| ⏸️ Gentle breaks | After 25 minutes of play Lucky suggests a break. He never locks you out: how long to play is for the phone's own screen-time limit |
+| 🌙 Bedtime | From 22:00 to 07:00 Lucky sleeps. You can wake him softly, and he goes back to bed when you leave |
+| 💗 A steady pace | Hearts are capped per day, so playing longer means more to do, not faster growth |
+| 🔒 Strict breaks | For families without a screen-time limit: one switch gives a rest after a set time, a daily limit and rounds of games |
 | 📋 A clear finish line | *"Today's plan"*: four small jobs, then a celebration and *"go and play outside!"* |
 | 🎁 Rewards by days, not minutes | Stickers, outfits and worlds arrive over weeks. Nothing rewards staying longer |
 | 🚫 No dark patterns | No streaks to lose, no push notifications, no ads, no purchases |
 
-All limits can be changed in the password-protected **parents' area** (⚙️).
+Strict breaks and bedtime are set in the password-protected **parents' area** (⚙️).
 
 ## 📲 Play on your phone
 
@@ -153,7 +154,7 @@ Then set a new password inside.
 > too, so set your own password right after installing. If you publish your own copy, change them in
 > [`js/config.js`](js/config.js).
 
-**Inside the parents' area:** session length, rest time, bedtime, games in a row and the break before new ones, daily limit, sound, translation.
+**Inside the parents' area:** bedtime, strict breaks (session length, rest time, games in a row and the break before new ones, daily limit), sound, translation.
 **Turbo** mode unlocks everything for testing and showing; your real progress comes back when you switch it off.
 
 </details>

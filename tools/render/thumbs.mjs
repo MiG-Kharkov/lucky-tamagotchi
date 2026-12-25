@@ -1,5 +1,6 @@
 // Small pictures of the rendered worlds for the collection: node tools/render/thumbs.mjs [id…] → img/thumbs/<id>.webp
 // They are photographs of the game itself (without Lucky and the buttons), so they always look like the place.
+// <id>-snow is the same place in winter (the ones that have a snow picture: garden-snow, gardenPond-snow).
 import fs from 'node:fs';
 import path from 'node:path';
 import { phone, setup, sleep, done, ROOT } from '../e2e/lib.mjs';
@@ -12,8 +13,9 @@ await setup(page, { level: 60, js: 'S.layout={};S.settings.holidays=false;' });
 await page.addStyleTag({ content: 'body *{visibility:hidden!important}.bg,.bg *,.near,.near *{visibility:visible!important}' });
 const own = path.join(to, 'places.json'), P = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own)) : {};
 for (const id of ids) {
-  const world = LOCATIONS.find?.((l) => l.id === id)?.world || id;
-  await page.evaluate(([w, k]) => window.game.showPlace(w, k), [world, id]);
+  const snow = id.endsWith('-snow'), key = snow ? id.slice(0, -5) : id, world = LOCATIONS.find?.((l) => l.id === key)?.world || key;
+  await ctx.clock.setSystemTime(new Date(snow ? '2027-01-10T12:30:00' : '2026-06-10T12:00:00'));
+  await page.evaluate(([w, k]) => window.game.showPlace(w, k), [world, key]);
   await sleep(900);
   const png = await page.screenshot({ clip: { x: 0, y: 190, width: 393, height: 491 } });
   const out = await page.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = 300; c.height = 375; c.getContext('2d').drawImage(i, 0, 0, 300, 375); return c.toDataURL('image/webp', 0.8).split(',')[1]; }, png.toString('base64'));

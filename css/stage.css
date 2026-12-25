@@ -12,7 +12,7 @@ body { background: #BFE3F7; }
 #app { overflow: hidden; background: var(--sky-top, #8ECDF2); transition: background 1s; }
 
 /* ---------- the world ---------- */
-.scene { flex: 1; position: relative; min-height: 0; z-index: 1; margin: 0 0 -20px; }
+.scene { flex: 1; position: relative; min-height: 0; z-index: 1; margin: 0 0 -20px; touch-action: none; } /* a finger drawn across it turns the camera */
 /* what the camera moves: the world and those in it (js/life.js); words, sparks and buttons stay with the glass */
 .cam { position: absolute; inset: 0; transform-origin: 50% 78%; will-change: transform; }
 .bg { position: absolute; pointer-events: auto; }
@@ -117,6 +117,12 @@ body { background: #BFE3F7; }
 .act { position: relative; } .act.new .a-ico::after, .tab.new::after { content: ""; position: absolute; top: 5px; right: calc(50% - 26px); width: 9px; height: 9px; border-radius: 50%; background: #FF4F8B; box-shadow: 0 0 0 2px #fff; }
 .tab { position: relative; } .tab.new::after { top: 4px; right: 8px; } .badge.new { box-shadow: 0 0 0 2.5px #FFC83D, var(--shadow); }
 .act.wish { background: rgba(255, 226, 120, .75); }
+.act.point { background: rgba(255, 170, 205, .85); animation: actPoint 1s ease-in-out infinite; }
+@keyframes actPoint { 50% { transform: translateY(-5px) scale(1.06); } }
+.wake-him { margin: 12px auto 0; display: inline-grid; justify-items: center; gap: 1px; padding: 10px 20px; background: #FFF3C9; color: #6B4A1E; font-size: 16px; box-shadow: 0 6px 18px rgba(20, 10, 60, .28); }
+.wake-him small { font-size: 11.5px; font-weight: 600; opacity: .75; }
+.wake-him:disabled { opacity: .6; }
+.tali-item { width: 100%; margin-top: 10px; background: linear-gradient(100deg, #FFF0F6, #EEF4FF); }
 .act.wish::after { content: "✨"; position: absolute; top: -9px; right: 2px; font-size: 16px; animation: tw 2.4s ease-in-out infinite; }
 .act .treat { position: absolute; top: -4px; right: 6px; font-size: 10px; font-style: normal; font-weight: 800; color: #fff; background: var(--pink); border-radius: 8px; padding: 1px 5px; }
 .act.clicker { flex: 4 1 0; background: linear-gradient(180deg, #FFF0B8, #FFD23F); }
@@ -357,6 +363,7 @@ body.editing .actions { display: none; }
 
 /* ---------- his bed (nest.js) ---------- */
 .nest-title { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 8; padding: 6px 16px; border-radius: 16px; background: rgba(255, 255, 255, .86); color: var(--ink); font-weight: 800; white-space: nowrap; pointer-events: none; }
+#actions .act.off { opacity: .45; }
 #actions .act.chosen .a-ico { box-shadow: 0 0 0 3px #B78CFF; }
 #actions .act.go .a-ico { animation: goCall 1.8s ease-in-out infinite; } @keyframes goCall { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-4px) scale(1.12); } }
 .has-dream { position: absolute; right: 6px; top: -2px; font-style: normal; font-size: 17px; pointer-events: none; animation: dreamFloat 2.4s ease-in-out infinite; }
@@ -370,6 +377,8 @@ body.editing .actions { display: none; }
 /* the bed itself in his world, and brought along when he is sleepy */
 .own-bed { position: absolute; left: -14%; top: 80%; width: min(38%, 170px); padding: 0; margin: 0; translate: -50% -50%; background: none; border: 0; z-index: 2; filter: drop-shadow(0 7px 6px rgba(50, 30, 20, .22)); }
 .own-bed svg { display: block; width: 100%; overflow: visible; }
+.tap-shield { position: fixed; inset: 0; z-index: 90; }
+body.editing .own-bed { pointer-events: none; z-index: 1; } body.editing .surprise { opacity: 0; pointer-events: none; }
 .scene.nesting .own-bed, .scene.tg-on .own-bed { opacity: 0; pointer-events: none; }
 .mind-thing.nap { width: 92px; height: 60px; margin: -30px 0 0 -46px; } .mind-thing.nap svg { width: 100%; height: 100%; overflow: visible; }
 /* asleep: he lies in it */
@@ -379,8 +388,8 @@ body.editing .actions { display: none; }
 .surprise.own { left: 88%; bottom: 3%; width: 64px; height: 64px; padding: 0; background: none; animation-duration: 3.6s; }
 .surprise.own img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .surprise.own i { display: none; } .surprise.own:not([data-n="1"]) i { display: grid; place-items: center; position: absolute; right: -4px; top: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--pink); color: #fff; font: 800 14px/1 inherit; font-style: normal; font-size: 14px; font-weight: 800; }
-.surprise.own:not([data-n="1"]) i::after { content: attr(data-n); }
-.scene:is(.nesting, .washing, .brushing, .checking, .story, .balling) .surprise.own { opacity: 0; pointer-events: none; }
+
+.scene:is(.nesting, .washing, .brushing, .checking, .story, .balling) .surprise { opacity: 0; pointer-events: none; }
 /* "what did he say?" */
 .mind-thing.riddle { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: linear-gradient(135deg, #B78CFF, #FF7AB8); color: #fff; font-size: 32px; font-weight: 900; line-height: 54px; }
 /* the menu's white belt on a white menu */

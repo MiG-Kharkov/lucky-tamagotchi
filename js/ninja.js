@@ -92,14 +92,15 @@ export function openMission(host, m, ctx) {
   }
 
   // A grid of things to pick: what she found, saw or made. onPick returns false to keep the grid open.
-  function palette(key, title, onPick, multi = 0) {
+  function palette(key, title, onPick, multi = 0, back = false) {
     const list = PALETTES[key];
     const box = document.createElement('div');
     box.className = 'm-pal';
-    box.innerHTML = `<h3>${title}</h3><div class="m-pal-grid">${list.map((it, i) => `<button class="m-pal-it" data-i="${i}"><span>${it.e}</span><b>${L(it.w).replace(/!$/, '')}</b>${ctx.translate ? `<small>${O(it.w).replace(/!$/, '')}</small>` : ''}</button>`).join('')}</div>
+    box.innerHTML = `${back ? '<button class="m-pal-x" aria-label="back">✕</button>' : ''}<h3>${title}</h3><div class="m-pal-grid">${list.map((it, i) => `<button class="m-pal-it" data-i="${i}"><span>${it.e}</span><b>${L(it.w).replace(/!$/, '')}</b>${ctx.translate ? `<small>${O(it.w).replace(/!$/, '')}</small>` : ''}</button>`).join('')}</div>
       ${multi ? `<div class="m-btns"><button class="btn pink m-pal-ok" disabled>${ctx.tr('done')}</button></div>` : ''}`;
     host.querySelector('.ninja-mission').appendChild(box);
     const chosen = [];
+    if (back) box.querySelector('.m-pal-x').onclick = () => { sfx.tap(); box.remove(); };
     box.querySelectorAll('.m-pal-it').forEach((b) => {
       b.onclick = () => {
         const it = list[b.dataset.i];
@@ -203,16 +204,19 @@ export function openMission(host, m, ctx) {
       talk(N.phoneDown[0]);
       stage.innerHTML = `<div class="m-emoji">${m.emoji}</div>`;
       const endAt = Date.now() + 2600 + m.secs * 1000;
+      let dancing = false;
+      const back = () => { if (!stage.isConnected) return document.removeEventListener('visibilitychange', back); if (!document.hidden && dancing) music.start(); };
+      document.addEventListener('visibilitychange', back);
       const play = () => {
-        if (Date.now() >= endAt) { music.stop(); setPose(''); return done(N.danceDone); }
+        if (Date.now() >= endAt) { dancing = false; music.stop(); setPose(''); return done(N.danceDone); }
         stage.innerHTML = `<div class="m-sign go">💃 ${ctx.tr('mDance')}</div>`;
         setPose('ps-dance');
         talk(pickOne(N.dance));
-        later(700, () => music.start());
+        later(700, () => { dancing = true; music.start(); });
         later(rnd(4500, 7500), freeze);
       };
       const freeze = () => {
-        music.stop();
+        dancing = false; music.stop();
         stage.innerHTML = `<div class="m-sign stop">🧊 ${ctx.tr('mFreeze')}</div>`;
         setPose('ps-frozen');
         sfx.freeze();
@@ -249,7 +253,7 @@ export function openMission(host, m, ctx) {
               if (found.every(Boolean)) later(1500, () => done(N.huntDone, { found: found.map((x) => x.e).join('') }));
               else later(1500, () => talk(pickOne(N.found)));
               return true;
-            });
+            }, 0, true);
           };
         });
       };

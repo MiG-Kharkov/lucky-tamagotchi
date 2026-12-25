@@ -4,10 +4,10 @@ import { MISSIONS, SKILLS } from './missions.js';
 import { JOKES, JOKE_BY_ID } from './jokes.js';
 import { IDIOMS, TWISTERS, IDIOM_BY_ID, TWISTER_BY_ID } from './english.js';
 import { openMission } from './ninja.js';
-import { PLACES, DECOR, ALBUMS, STICKERS, BADGES, SUPER } from './content.js';
+import { PLACES, DECOR, ALBUMS, STICKERS, BADGES, BADGE_HOW, SUPER } from './content.js';
 import { ZONES, ZONE_IDS, LOCATIONS, LOCATION_IDS, locationsOf, MODULES } from './zones/index.js';
 import { ARRIVALS, MOMENTS, DEPARTURES, TALI_CSS } from './together.js';
-import { TOGETHER, playTogether, offerGames } from './tgames.js';
+import { TOGETHER, playTogether } from './tgames.js';
 import { WEAR, WEAR_BY_ID, SLOTS } from './wardrobe.js';
 import * as care from './care3d.js';
 import { VERSION, BUILD } from './version.js';
@@ -51,8 +51,11 @@ const dogName = (lang = S.lang) => T(lang, 'dogDefault');
 const idx = () => (S.lang === 'en' ? 1 : 0);
 // Turbo mode (for parents): no limits; progress from before Turbo is saved separately
 const turbo = () => !!S.turbo;
+// The parents' limits (rounds of games, the rest after a session, the day's cap, a sleep she can't end) hold only when they
+// have switched them on; without them Lucky suggests a break now and then, and nothing is closed
+const strict = () => !!S.settings.strict && !turbo();
 // Daily cap on active play: after it Lucky rests until the morning
-const dayDone = (T0 = S.today) => !turbo() && S.settings.dailyMax > 0 && (S.playedMs[T0?.date] || 0) >= S.settings.dailyMax * 60e3;
+const dayDone = (T0 = S.today) => strict() && !T0?.lifted && S.settings.dailyMax > 0 && (S.playedMs[T0?.date] || 0) >= S.settings.dailyMax * 60e3;
 // the day's limit puts Lucky to bed like the nap: 45 s after its warning was seen (a game can run past the limit: the
 // warning then comes when it is over); two minutes past the limit he goes anyway
 const dayOver = (T0, now) => dayDone(T0) && (T0.dayWarned ? now - (T0.dayWarnedAt || 0) >= 45e3 : (S.playedMs[T0.date] || 0) >= (S.settings.dailyMax + 2) * 60e3);
@@ -202,6 +205,7 @@ function flushPending(now) {
   if (!pending || ask || now < busyUntil || chainQ.length || antics.busy() || mode !== 'main' || sheetOpen || modalOpen || !userActive()) return;
   const p = pending;
   pending = null;
+  if (p.who === 'dog' && !dogHere) return; // he has gone
   if (now - p.at < 15000) sayAuto(p.pair, p.who);
 }
 
@@ -367,7 +371,7 @@ const life = createLife({ ui, awake: () => mode !== 'game' && mode !== 'sleep' }
 
 // Scene antics: the worlds' details, decorations, Tali and Lucky's props (antics.js)
 const antics = createAntics({
-  ui,
+  ui, life,
   // while one of the day's stories is on, the world's things wait (a tap on a flower would end it)
   ok: () => mode === 'main' && !sheetOpen && !modalOpen && !stories.running(),
   free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !stories.running(),
@@ -464,8 +468,8 @@ const stories = createStories({
     careRow = 'story';
     clearTimeout(careIdle); // the row stays till the story is over
     ui.actions.classList.add('care-row');
-    ui.actions.innerHTML = html;
-    ui.actions.querySelectorAll('.act').forEach((b) => { b.onclick = () => { sfx.tap(); fn(b.dataset.id, b); }; });
+    ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>${html}`;
+    ui.actions.querySelectorAll('.act').forEach((b) => { b.onclick = () => { sfx.tap(); if (b.dataset.id === 'back') { antics.end(); say(fresh(LUCKY.careLater)); } else fn(b.dataset.id, b); }; });
   },
   bar: () => { if (careRow === 'story') buildActions(); },
   may: (o) => pace.may(3, o),
@@ -519,11 +523,12 @@ function nextModal() {
     modalOpen = false;
     ui.modal.className = 'modal';
     nextToast(); // hints that waited for the window
+    if (newThing) setTimeout(showNewThing, 700);
     return;
   }
   if (!modalOpen) setTimeout(() => { if (modalOpen) antics.end(); }); // Lucky's scene stops under the window (not mid-step)
   if (!modalOpen && toastOn) { const html = ui.toast.innerHTML; hideToast(); toastQ.unshift([html, 3000]); } // shown again after it
-  modalOpen = true;
+  modalOpen = true; modalAt = Date.now();
   if (m.custom) { ui.modal.className = 'modal show ' + (m.cls ?? 'reveal-host'); m.custom(ui.modal, nextModal); return; }
   const btns = m.buttons || [{ label: tr('hooray') }];
   ui.modal.className = 'modal show';
@@ -539,21 +544,41 @@ function nextModal() {
 function award(res) {
   if (!res) return;
   for (const lvl of res.ups) {
-    showModal({ custom: (host, done) => revealLevel(host, lvl, done) });
-    if (lvl === FINALE_LEVEL && !turbo()) finale();
+    (S.levelsDue ||= []).push(lvl); // its present waits for her even if the game is closed before the window opens
+    levelsFresh.add(lvl);
   }
+  if (res.ups.length) st.save(S);
   renderTop();
+}
+const levelsQueued = new Set(); // their windows are on the way
+const levelsFresh = new Set(); // reached a moment ago: the window opens as soon as nothing else is on
+let levelWait = 0;
+function openLevels() {
+  if (!levelsFresh.size || mode !== 'main' || modalOpen) return;
+  if (!plain()) { if (++levelWait > 25) { levelsFresh.clear(); levelWait = 0; } return; } // then it waits in the present on the grass
+  const list = [...levelsFresh];
+  levelsFresh.clear(); levelWait = 0;
+  for (const l of list) { showLevel(l); if (l === FINALE_LEVEL && !turbo()) finale(); }
+}
+// Nothing is going on, and she isn't touching anything: only then may a window open by itself
+const fingers = new Set();
+window.addEventListener('pointerdown', (e) => { if (e.isPrimary) fingers.clear(); fingers.add(e.pointerId); }, true);
+for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, (e) => fingers.delete(e.pointerId), true);
+const plain = () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !chainQ.length && Date.now() >= busyUntil && !antics.busy() && !fingers.size && Date.now() - lastInput > 700;
+function showLevel(lvl) {
+  if (levelsQueued.has(lvl)) return;
+  levelsQueued.add(lvl);
+  showModal({ custom: (host, done) => { levelsQueued.delete(lvl); S.levelsDue = (S.levelsDue || []).filter((x) => x !== lvl); revealLevel(host, lvl, done); } });
 }
 
 // Level 60, the end of the road the worlds make: the Grand Master's robe (the level's present) and a window of its own,
 // once (more levels still come, with stickers and hearts)
 const FINALE_LEVEL = 60;
 function finale() {
-  if (S.finaleDone) return;
-  S.finaleDone = true;
-  st.save(S);
+  if (S.finaleDone || finale.queued) return;
+  finale.queued = true;
   showModal({ art: luckyPic({ face: 'stars', wear: { ...S.wear, body: 'grandMaster' } }), title: tr('finaleTitle'), text: tr('finaleText', { n: S.days.length }),
-    buttons: [{ label: tr('hooray'), onClick: () => { confetti(); sfx.fanfare(); setTimeout(() => sayAuto(fresh(LUCKY.finale)), 400); } }] });
+    buttons: [{ label: tr('hooray'), onClick: () => { S.finaleDone = true; st.save(S); confetti(); sfx.fanfare(); setTimeout(() => sayAuto(fresh(LUCKY.finale)), 400); } }] });
 }
 
 // What a level brings: an outfit, a place or a decoration; otherwise a sticker or bonus
@@ -577,7 +602,7 @@ function nextRewardHint(lvl) {
 
 function rewardArt(r) {
   if (r.kind === 'outfit') return luckyArt({ face: 'happy', wear: { ...S.wear, [r.slot]: r.id } });
-  if (r.kind === 'place') return `<div class="rv-place">${thumb(r.id)}</div>`;
+  if (r.kind === 'place') return `<div class="rv-place">${thumb(r.id, lightNow())}</div>`;
   if (r.kind === 'decor') return `<div class="rv-decor">${art.decor(r.id)}</div>`;
   return `<div class="big-emoji">${r.id}</div>`;
 }
@@ -595,11 +620,21 @@ function wearIt(w) {
   renderLucky(true);
 }
 
+// A new decoration stands somewhere in the wide world: when the windows are closed the camera turns to it and comes back
+let newThing = null;
+function showNewThing() {
+  if (!newThing || mode !== 'main' || modalOpen || sheetOpen) return;
+  const i = layout().findIndex((it) => it.k === 'decor' && it.id === newThing), el = i >= 0 && thingAt(i);
+  newThing = null;
+  if (!el) return; // she went to another place meanwhile
+  lookThere(layout()[i].x, 3.6);
+  setTimeout(() => { if (!el.isConnected) return; hop(el, 'wiggle'); sfx.sparkle(); const r = el.getBoundingClientRect(), s = ui.scene.getBoundingClientRect(); fxAt(r.left - s.left + r.width / 2, r.top - s.top + r.height / 3, ['✨', '⭐'], 6); }, 900);
+}
 // Present reveal: level-up, daily surprise, album prize, Tali's gift
 function revealGift(host, { title, rewards, next = '', line = LUCKY.levelUp }, done) {
-  const main = rewards[0];
+  const main = rewards[0], decor = rewards.find((r) => r.kind === 'decor');
   rewards.filter((r) => r.kind === 'decor').forEach((r) => placeNewDecor(r.id));
-  if (rewards.some((r) => r.kind === 'decor')) renderDecor();
+  if (decor) { renderDecor(); newThing = decor.id; }
   if (main.kind === 'hearts') setTimeout(() => award(addH(5, 'giftBonus', 15)), 0);
   hideToast();
   st.save(S);
@@ -620,7 +655,7 @@ function revealGift(host, { title, rewards, next = '', line = LUCKY.levelUp }, d
     sfx.sparkle();
     confetti();
     setTimeout(() => {
-      const extra = rewards.slice(1).map((r) => `+ ${L(r.name)}`).join('<br>');
+      const extra = rewards.slice(1).map((r) => `+ ${L(r.name)}`).join('<br>'), world = main.kind !== 'place' && rewards.find((r) => r.kind === 'place');
       const primary = main.kind === 'outfit' ? tr('rvWear') : main.kind === 'place' ? tr('rvGo') : tr('hooray');
       content.innerHTML = `
         <div class="rv-level small">${title}</div>
@@ -630,6 +665,7 @@ function revealGift(host, { title, rewards, next = '', line = LUCKY.levelUp }, d
         ${extra ? `<p class="rv-extra">${extra}</p>` : ''}
         <p class="rv-next">${next}</p>
         <div class="m-btns"><button class="btn pink big rv-ok">${primary}</button>
+        ${world ? `<button class="btn rv-world">${L(world.name)}: ${tr('rvGo')}</button>` : ''}
         ${main.kind === 'outfit' || main.kind === 'place' ? `<button class="btn rv-later">${tr('rvLater')}</button>` : ''}</div>`;
       sfx.happy();
       const finish = (worn) => { sfx.tap(); done(); setTimeout(() => sayAuto(fresh(worn && LUCKY.wearSay[main.id] ? LUCKY.wearSay[main.id] : line)), 300); collectionCheck(); };
@@ -639,6 +675,7 @@ function revealGift(host, { title, rewards, next = '', line = LUCKY.levelUp }, d
         st.save(S);
         finish(main.kind === 'outfit');
       };
+      content.querySelector('.rv-world')?.addEventListener('click', () => { if (main.kind === 'outfit') wearIt(main); goPlace(world.id); st.save(S); finish(false); });
       content.querySelector('.rv-later')?.addEventListener('click', () => finish(false));
     }, 450);
   };
@@ -654,12 +691,13 @@ const DECOR_POS = { rainbow: [50, 35], lantern: [88, 33], hutch: [17, 70], bowl:
 // A rendered world is twice as wide as the screen: there the decorations stand round Lucky, not on top of each other.
 // By the middle stay his house, the bowl, the ball and what hangs in the sky; the rest is to the left and the right.
 const WIDE_POS = { rainbow: [50, 30], lantern: [101, 31], hutch: [9, 69], bowl: [89, 91], ball: [4, 93],
-  castle: [-33, 63], igloo: [-17, 74], snowman: [-41, 79], tent: [-24, 87], dinoEgg: [-35, 92], telescope: [-45, 90],
-  rocket: [110, 61], chest: [106, 85], pond: [125, 91], swing: [131, 69], mushroom: [144, 62], trampoline: [143, 80], balloon: [119, 42] };
+  castle: [-25, 63], igloo: [-12, 74], snowman: [-34, 79], tent: [-22, 87], dinoEgg: [-36, 92], telescope: [-37, 88],
+  rocket: [108, 61], chest: [105, 85], pond: [121, 91], swing: [125, 69], mushroom: [130, 62], trampoline: [128, 80], balloon: [117, 42] };
+const REACH = [-37, 137]; // how far the camera can be turned: a thing further off would be lost
 // where the middle of the sky is taken by the world's own sight (the castle's towers, the planet with its rings)
 const SIDE_POS = { castle: { rainbow: [-20, 30] }, space: { rainbow: [124, 26] } };
 const widePos = (id, key) => SIDE_POS[key]?.[id] || WIDE_POS[id];
-const homePos = (id) => (isWide ? widePos(id, sceneKey()) : DECOR_POS[id]);
+const homePos = (id, key = sceneKey()) => (isWide ? widePos(id, key) : DECOR_POS[id]);
 let isWide = false; // the world on the screen is a wide one
 // Worlds that became wide: what still stands where the game had put it moves to its new place; what she has moved, turned
 // or sized herself stays exactly there.
@@ -671,6 +709,16 @@ function spreadOut(key) {
     const p = it.k === 'decor' && DECOR_POS[it.id];
     if (p && Math.abs(it.x - p[0]) < 1 && Math.abs(it.y - p[1]) < 1.5 && it.s === 1 && !it.f) { [it.x, it.y] = widePos(it.id, key); it.h = 1; }
   }
+}
+// Once per place: a pile the first versions left (they stood the big things on top of each other, a little higher than
+// later) goes apart like the rest, and what stands further than the camera can turn comes back into sight.
+function tidy(key) {
+  S.tidy ||= {};
+  if (S.tidy[key]) return;
+  S.tidy[key] = 1;
+  const items = S.layout?.[key] || [], old = items.filter((it) => { const p = it.k === 'decor' && DECOR_POS[it.id]; return p && Math.abs(it.x - p[0]) < 2 && Math.abs(it.y - p[1]) < 8 && it.s === 1 && !it.f; });
+  for (const it of old.filter((a) => old.some((b) => b !== a && Math.abs(a.x - b.x) < 13 && Math.abs(a.y - b.y) < 16))) { [it.x, it.y] = widePos(it.id, key); it.h = 1; }
+  for (const it of items) it.x = Math.max(REACH[0], Math.min(REACH[1], it.x));
 }
 
 // The background is a 400×700 picture drawn bottom-aligned and scaled to cover the scene (xMidYMax slice).
@@ -710,7 +758,7 @@ function migrateLayout() {
 }
 new ResizeObserver(() => fitDecor()).observe(ui.scene);
 const EMOJI_W = 13;
-const MAX_ITEMS = 30;
+const MAX_ITEMS = 50;
 let editSel = -1;
 
 function layout() {
@@ -728,7 +776,7 @@ function layout() {
 function placeNewDecor(id) {
   if (!S.layout[S.bg]) { const k = S.loc?.[S.bg]; if (k) delete S.loc[S.bg]; layout(); if (k) S.loc[S.bg] = k; } // the first place's layout made as usual
   const items = S.layout[S.bg];
-  if (!items.some((it) => it.id === id)) items.push({ k: 'decor', id, x: homePos(id)[0], y: homePos(id)[1], s: 1, f: 0, h: 1 });
+  if (!items.some((it) => it.id === id)) items.push({ k: 'decor', id, x: homePos(id, S.bg)[0], y: homePos(id, S.bg)[1], s: 1, f: 0, h: 1 });
 }
 
 // Items below this line (in % of the picture) are closer to the viewer, in front of Lucky
@@ -750,7 +798,8 @@ function renderDecor() {
   ui.decor.innerHTML = html(false);
   ui.decorFront.innerHTML = html(true);
   ui.editTools.hidden = !(mode === 'edit' && editSel >= 0);
-  if (mode !== 'edit') { settle(items); makeRoom(ui.bg, ui.decor, ui.decorFront); }
+  if (mode !== 'edit') settle(items);
+  makeRoom(ui.bg, ui.decor, ui.decorFront);
 }
 
 // How the things on the ground share it, in the picture's units: what is taken already (her things, Lucky, and the world's
@@ -761,15 +810,17 @@ function ground(bg, box, els) {
   const covers = ([ax, ay, aw, ah], [x, y, w, h]) => (Math.max(0, Math.min(ax + aw, x + w) - Math.max(ax, x)) * Math.max(0, Math.min(ay + ah, y + h) - Math.max(ay, y))) / Math.min(aw * ah, w * h);
   const taken = els.map(rect).map(([x, y, w, h]) => [x + w * 0.06, y + h * 0.06, w * 0.88, h * 0.88]);
   taken.push([110, 430, 180, 215]); // Lucky
+  const bed = ui.cam.querySelector('.own-bed'); if (bed) { const [x, y, w, h] = rect(bed); taken.push([x + w * 0.08, y + h * 0.1, w * 0.84, h * 0.8]); }
   for (const el of bg.querySelectorAll('svg:not(.ev-layer) [data-tap]')) {
     const [x, y, w, h] = rect(el);
     if (w > 38 && w < 230 && h > 38 && h < 260 && y + h > 430 && y < 640) taken.push([x + w * 0.12, y + h * 0.1, w * 0.76, h * 0.86]);
   }
-  const aside = (r) => {
+  // from: how far aside it stands already; there it stays while no more than `ok` of it is covered
+  const aside = (r, from = 0, ok = 0.1) => {
     const worst = (dx) => Math.max(...taken.map((t) => covers([r[0] + dx, r[1], r[2], r[3]], t)));
-    let best = 0, least = worst(0);
-    for (let d = 12; d < 420 && least > 0.1; d += 12) for (const dx of r[0] + r[2] / 2 < 200 ? [-d, d] : [d, -d]) {
-      if (r[0] + dx < -185 || r[0] + r[2] + dx > 585) continue;
+    let best = from, least = worst(from);
+    if (least > ok) for (let d = 12; d < 420 && least > 0.1; d += 12) for (const dx of r[0] + from + r[2] / 2 < 200 ? [from - d, from + d] : [from + d, from - d]) {
+      if (r[0] + dx < -175 || r[0] + r[2] + dx > 575) continue;
       const c = worst(dx);
       if (c < least - 0.05) { least = c; best = dx; }
     }
@@ -793,19 +844,26 @@ function settle(items) {
   for (const it of items) delete it.h;
 }
 
-// A holiday thing that would stand behind or in front of one of hers goes aside to the nearest free ground of the wide world.
+// A holiday thing that would stand behind or in front of one of hers goes aside to the nearest free ground of the wide
+// world. It stays there (S.aside) while the holiday lasts: when she moves one thing the others don't jump about, only
+// what her thing covers now goes on. While she decorates nothing moves by itself.
 function makeRoom(bg, ...decor) {
   const layer = bg.querySelector('.ev-layer'), box = decor[0]?.getBoundingClientRect();
   if (!layer || !isWide || !box.width) return;
   const { rect, aside } = ground(bg, box, decor.flatMap((d) => [...d.querySelectorAll('.pl')]));
+  const own = `${EV?.id}:${sceneKey()}`, kept = (S.aside ||= {})[own] || {}, count = {};
+  for (const k of Object.keys(S.aside)) if (!k.startsWith(EV?.id + ':')) delete S.aside[k]; // the last holiday's
   const things = [...layer.children].filter((el) => el.matches('g') && el.querySelectorAll('[data-tap]').length === 1).map((el) => {
     if (el.dataset.at !== undefined) el.setAttribute('transform', el.dataset.at); else el.dataset.at = el.getAttribute('transform') || '';
-    return { el, r: rect(el) };
+    const tap = (el.matches('[data-tap]') ? el : el.querySelector('[data-tap]')).dataset.tap;
+    return { el, r: rect(el), id: tap + (count[tap] = (count[tap] || 0) + 1) };
   }).filter(({ r }) => r[1] + r[3] > 440 && r[2] < 130); // what stands on the ground
-  for (const { el, r } of things.sort((a, b) => b.r[2] * b.r[3] - a.r[2] * a.r[3])) {
-    const dx = aside(r);
+  for (const { el, r, id } of things.sort((a, b) => b.r[2] * b.r[3] - a.r[2] * a.r[3])) {
+    const dx = mode === 'edit' ? kept[id] || 0 : id in kept ? aside(r, kept[id], 0.4) : aside(r);
+    if (mode !== 'edit') kept[id] = dx;
     if (dx) el.setAttribute('transform', `translate(${dx} 0) ${el.dataset.at}`);
   }
+  if (mode !== 'edit') S.aside[own] = kept;
 }
 
 // Tapping an item outside Decorate mode: it answers, and Lucky often joins in (antics.js)
@@ -827,24 +885,31 @@ onLayers('pointerdown', (e) => {
   if (editSel !== i) { editSel = i; LAYERS.forEach((l) => l.querySelectorAll('.pl.sel').forEach((x) => x.classList.remove('sel'))); el.classList.add('sel'); ui.editTools.hidden = false; }
   const r = ui.decor.getBoundingClientRect();
   const it = layout()[i];
-  drag = { el, i, id: e.pointerId, px: e.clientX, py: e.clientY, gx: e.clientX - (r.left + (it.x / 100) * r.width), gy: e.clientY - (r.top + (it.y / 100) * r.height), minY: artVisibleTop() + 3, moved: false };
+  drag = { el, i, id: e.pointerId, px: e.clientX, py: e.clientY, gx: e.clientX - (r.left + (it.x / 100) * r.width), gy: e.clientY - (r.top + (it.y / 100) * r.height), sx: e.clientX, sy: e.clientY, minY: artVisibleTop() + 3, moved: false };
   el.setPointerCapture(e.pointerId);
 });
 // where the finger is, in the picture's own % (the camera may be turned, and turns while she holds a thing at the edge)
 function dragTo() {
-  const r = ui.decor.getBoundingClientRect(), it = layout()[drag.i], [lo, hi] = isWide ? [-47, 147] : [2, 98];
+  const r = ui.decor.getBoundingClientRect(), it = layout()[drag.i]; if (!it) return;
+  const [lo, hi] = isWide ? REACH : [2, 98];
   it.x = Math.max(lo, Math.min(hi, ((drag.px - drag.gx - r.left) / r.width) * 100));
-  it.y = Math.max(drag.minY, Math.min(98, ((drag.py - drag.gy - r.top) / r.height) * 100));
+  it.y = Math.max(drag.minY, Math.min(95, ((drag.py - drag.gy - r.top) / r.height) * 100));
   drag.el.style.left = it.x + '%';
   drag.el.style.top = it.y + '%';
 }
+// She carries it to the screen's edge and waits a moment: the camera turns that way. A thing taken at the edge only moves
+// (a small move there must not send the world away); the finger comes from inside, or goes on outwards.
 setInterval(() => {
   if (!drag?.moved || !isWide) return;
-  const w = innerWidth, d = drag.px < 44 ? 1 : drag.px > w - 44 ? -1 : 0;
-  if (d) { life.pan(d * 9, true); dragTo(); }
+  const side = drag.px < 38 ? 1 : drag.px > innerWidth - 38 ? -1 : 0;
+  if (!side) { drag.inside = true; drag.edge = 0; return; }
+  if (!drag.inside && (drag.sx - drag.px) * side < 16) return;
+  drag.edge ||= Date.now();
+  if (Date.now() - drag.edge > 380) { life.pan(side * 6, true); dragTo(); }
 }, 30);
 onLayers('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return; // a tap only chooses it
   drag.px = e.clientX;
   drag.py = e.clientY;
   drag.moved = true;
@@ -852,9 +917,14 @@ onLayers('pointermove', (e) => {
 });
 const endDrag = (e) => {
   if (!drag || (e && e.pointerId !== drag.id)) return;
-  // the selected item goes on top
+  // what she has moved goes on top, but not over the small things that lay on it
   const items = layout();
-  if (drag.i !== items.length - 1) { items.push(items.splice(drag.i, 1)[0]); editSel = items.length - 1; }
+  if (drag.moved && items[drag.i]) {
+    const it = items[drag.i], size = (o) => (o.k === 'decor' ? DECOR_W[o.id] : EMOJI_W) * o.s;
+    const small = items.filter((o, i) => i > drag.i && size(o) < size(it) * 0.7);
+    items.splice(0, items.length, ...items.filter((o) => o !== it && !small.includes(o)), it, ...small);
+    editSel = items.indexOf(it);
+  }
   renderDecor(); // the item may have moved to the front or back layer
   if (drag.moved) sfx.tap();
   drag = null;
@@ -923,6 +993,12 @@ function renderTray() {
   });
 }
 
+const thingAt = (i) => LAYERS.flatMap((l) => [...l.querySelectorAll('.pl')]).find((x) => Number(x.dataset.i) === i);
+// the camera turns to a thing that stands out of sight (x in % of the picture); secs: how long it stays there (0: she turns it back)
+function lookThere(x, secs = 0) {
+  const w = ui.decor.offsetWidth || 390, at = x + (life.panX / w) * 100;
+  if (isWide && (at < 12 || at > 88)) life.turn(((50 - x) / 100) * w, secs);
+}
 // Put an item on the scene: decorations go to their usual spot, emoji near the centre
 function addItem(o) {
   const items = layout();
@@ -932,7 +1008,8 @@ function addItem(o) {
     editSel = there;
     renderDecor();
     sfx.tap();
-    const el = [...LAYERS.flatMap((l) => [...l.querySelectorAll('.pl')])].find((x) => Number(x.dataset.i) === there);
+    lookThere(items[there].x);
+    const el = thingAt(there);
     if (el) hop(el, 'wiggle');
     return;
   }
@@ -970,6 +1047,7 @@ function startEdit(addId = null) {
   closeSheet();
   sceneH = ui.scene.offsetHeight; // the scene's usual height, before the tray opens
   leaveMain('edit');
+  life.pan(0, true); // the camera stays where she has turned it
   editSel = -1;
   document.body.classList.add('editing');
   renderTray();
@@ -977,7 +1055,7 @@ function startEdit(addId = null) {
   editScale(true);
   toast('✏️ ' + tr('editHint'), 2500);
   renderDecor();
-  // Opened from Collection → Home with a decoration: put it back on the scene right away
+  // Opened from Collection → Home with a decoration: put back on the scene right away, or shown where it stands
   if (addId) addItem({ k: 'decor', id: addId });
   else say(LUCKY.decorate[0]);
 }
@@ -990,8 +1068,9 @@ function finishEdit(silent = false) {
   document.body.classList.remove('editing');
   ui.tray.hidden = true;
   editScale(false);
-  life.home();
+  life.pan(0); // she sees what she has done, then the camera comes back to him
   renderDecor();
+  applyNinjaLook(); // (it may have grown dark meanwhile)
   st.save(S);
   if (silent === true) return;
   sfx.sparkle();
@@ -1183,9 +1262,20 @@ function refreshBar() {
   buildActions();
 }
 
+// A quick second tap on the same spot was meant for what was there a moment ago: if the first one has changed the bar,
+// opened a sheet or closed it, the second does nothing
+let changedAt = 0;
+const lastTap = { t: 0, x: 0, y: 0 };
+new MutationObserver(() => { changedAt = Date.now(); }).observe(ui.actions, { childList: true });
+document.addEventListener('click', (e) => {
+  if (!e.isTrusted) return;
+  const t = Date.now();
+  if (changedAt >= lastTap.t && t - lastTap.t < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 20) { e.stopImmediatePropagation(); e.preventDefault(); } else Object.assign(lastTap, { t, x: e.clientX, y: e.clientY });
+}, true);
 function buildActions() {
   careRow = null;
   clearTimeout(careIdle);
+  if (mode !== 'wash') careSteps(null);
   ui.actions.classList.remove('care-row', 'train-row');
   ui.actions.innerHTML = [...ACTIONS, ...(dogHere ? [TALI_TAB] : [])].map((a) => `<button class="act ${a.id === 'collection' && S.newBadges?.length ? 'new' : ''}" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${a.name ? a.name() : tr(a.label || a.id)}</span></button>`).join('');
   ui.actions.querySelectorAll('.act').forEach((b) => {
@@ -1210,7 +1300,7 @@ function renderBg() {
   ui.scene.dataset.light = world.light || 'day';
   life.room(world.wide || 0);
   isWide = !!world.wide;
-  if (isWide) spreadOut(key);
+  if (isWide) { spreadOut(key); tidy(key); }
   life.air(shownAir = world.air || null);
   $('#app').style.setProperty('--sky-top', world.top || '#8ECDF2');
   fitDecor();
@@ -1239,7 +1329,7 @@ function renderLocArrows() {
     b.className = `loc-arrow ${dir < 0 ? 'left' : 'right'}${fresh2 ? ' hint' : ''}`;
     b.textContent = dir < 0 ? '‹' : '›';
     b.setAttribute('aria-label', dir < 0 ? 'previous place' : 'next place');
-    b.onclick = (e) => { e.stopPropagation(); finishWash(); finishBrush(); goLoc(dir); };
+    b.onclick = (e) => { e.stopPropagation(); leaveCare(); goLoc(dir); };
     ui.scene.appendChild(b);
   }
   // the first time in a world with another place: Lucky points it out
@@ -1317,6 +1407,7 @@ function updateEvent(force = false) {
   const keyOf = (e) => (e ? e.id + e.stage + (e.days <= 7 ? 'w' : '') : ''); // the last week brings a few more things
   const ev = currentEvent(), key = keyOf(ev);
   if (!force && key === keyOf(EV)) { EV = ev; renderEventBtn(); antics.refreshEggs(); return; } // a new day: the days to go and the hunt
+  if (EV?.id !== ev?.id) birthdayCard.shown = false;
   EV = ev;
   const b = document.body;
   [...b.classList].filter((c) => c.startsWith('ev-')).forEach((c) => b.classList.remove(c));
@@ -1409,7 +1500,8 @@ function openWindow(btn, cal) {
   const res = addH(d.big ? 5 : 2, 'calendar', d.big ? 5 : 2);
   const greeted = st.today(S).holidayHi === cal.ev; // the day's greeting is said already: the window has its own line
   say(fresh(d.big && !greeted && LUCKY.holiday[cal.ev]?.greet ? LUCKY.holiday[cal.ev].greet : LUCKY.holidayThings.calendar));
-  if (g) setTimeout(() => { closeSheet(); showModal({ custom: (host, done) => revealGift(host, { title: tr('calGift'), rewards: [g], line: LUCKY.levelUp }, done) }); }, 1500);
+  const give = () => { if (sheetOpen && !btn.isConnected) { setTimeout(give, 800); return; } if (btn.isConnected) closeSheet(); showModal({ custom: (host, done) => revealGift(host, { title: tr('calGift'), rewards: [g], line: LUCKY.levelUp }, done) }); };
+  if (g) setTimeout(give, 1500);
   stat('calendar');
   award(res);
   st.save(S);
@@ -1452,7 +1544,11 @@ function applyLang() {
 
 // ---------- bottom sheet ----------
 
+// A window can open by itself while she is tapping something: the tap that was on its way doesn't press its button
+let modalAt = 0;
+ui.modal.addEventListener('click', (e) => { if (e.isTrusted && Date.now() - modalAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 function openSheet(title, html, mount) {
+  if (!sheetOpen) changedAt = Date.now();
   cancelAsk();
   antics.end();
   ui.sheet.innerHTML = `<div class="sheet-head"><h2>${title}</h2><button class="x" aria-label="close">✕</button></div><div class="sheet-body">${html}</div>`;
@@ -1463,6 +1559,7 @@ function openSheet(title, html, mount) {
 }
 
 function closeSheet() {
+  changedAt = Date.now();
   ui.sheetWrap.classList.remove('show');
   sheetOpen = false;
   stopJokeBook();
@@ -1502,9 +1599,19 @@ function byHand(btn, f) {
     g.remove();
     if (mode === 'main' && e.type === 'pointerup' && Math.hypot(x - mx, y - my) < 110) feed(f, [x, y]); else if (mode === 'main') setTemp('ok', 600);
   };
-  btn.addEventListener('pointerdown', (e) => { d = { y: e.clientY, g: null }; try { btn.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ } });
-  btn.addEventListener('pointermove', (e) => {
-    if (!d || mode !== 'main') return;
+  // while she holds it the window listens: the bar may change under her finger, and the food must not stay in the air
+  btn.addEventListener('pointerdown', (e) => {
+    if (d && !e.isPrimary) return;
+    d?.g?.remove(); d?.off.abort(); // (a finger the browser has lost)
+    const off = new AbortController(), on = (k, fn) => window.addEventListener(k, (ev) => { if (d && ev.pointerId === d.id) fn(ev); }, { signal: off.signal });
+    d = { y: e.clientY, g: null, id: e.pointerId, off }; byHand.held = true;
+    on('pointermove', move);
+    for (const k of ['pointerup', 'pointercancel']) on(k, (ev) => { byHand.held = false; off.abort(); drop(ev); });
+    try { btn.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
+  });
+  const move = (e) => {
+    if (d.g && mode !== 'main') { d.g.remove(); d.g = null; d.over = true; } // something else has begun: it is put back
+    if (d.over || mode !== 'main') return;
     if (!d.g) {
       if (d.y - e.clientY < 16) return;
       d.g = document.createElement('span'); d.g.className = 'food-hand'; d.g.innerHTML = btn.querySelector('.a-ico').innerHTML;
@@ -1514,8 +1621,7 @@ function byHand(btn, f) {
     d.g.style.translate = `${x}px ${y - 18}px`;
     life.lookAt(e.clientX, e.clientY, 1);
     if (near !== d.near) { d.near = near; setTemp(near ? 'laugh' : 'happy', 20e3); if (near) sfx.sniff(); }
-  });
-  for (const k of ['pointerup', 'pointercancel']) btn.addEventListener(k, drop);
+  };
 }
 
 function hiccups() {
@@ -1578,6 +1684,7 @@ function leaveMain(next) {
   stopChain();
   pending = null;
   hideToast(); // a hint doesn't stay on top of what she has opened
+  clearTimeout(tapWord); tapWord = 0; // the word for a tap a moment ago would cut what comes now
   mode = next;
 }
 
@@ -1594,7 +1701,8 @@ function surroundAway(ms = 0) {
   }, ms);
 }
 // where a point of the screen is in his own picture
-function onLuckyArt(e) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ui.careFront.getScreenCTM().inverse()); return [p.x, p.y]; }
+// (Safari's getScreenCTM leaves out the camera's zoom, so it is counted from the box on the screen)
+function onLuckyArt(e) { const r = ui.careFront.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 200, ((e.clientY - r.top) / r.height) * 210]; }
 // the sponge or the brush under her finger; until she takes it, it lies beside him and beckons
 let tool = null;
 function takeTool(html) {
@@ -1661,7 +1769,14 @@ function startWash() {
   say(fresh(LUCKY.washMud));
   washIdles(13000);
 }
-const washIdles = (ms) => { clearTimeout(washIdle); washIdle = setTimeout(finishWash, ms); };
+// she has stopped: first he shows again what to do, and only then the bath is over
+const washIdles = (ms) => { clearTimeout(washIdle); washIdle = setTimeout(washRemind, ms); };
+function washRemind() {
+  if (mode !== 'wash') return;
+  say(fresh(washStep === 2 ? LUCKY.washRinse : LUCKY.washMud));
+  showHow(washStep === 2 ? [[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]] : [[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]], 2600);
+  washIdle = setTimeout(finishWash, 11000);
+}
 
 function washMove(e) {
   if (mode !== 'wash' || !washDown) return;
@@ -1696,7 +1811,7 @@ function washMove(e) {
   }
   st.boost(S, 'clean', 0.8);
   renderStats();
-  washIdles(6000);
+  washIdles(9000);
   if (!mudSpots.some((m) => m.left) && (foamN >= FOAM_FULL || (!care.TUB && washMoves > 50))) startRinse();
 }
 // the water: wherever it runs the foam slides down
@@ -1718,10 +1833,18 @@ function rinseMove(x, y, ax, ay) {
   for (const f of ui.careFront.querySelectorAll('.cr-one:not(.gone)')) {
     if (Math.abs(f.dataset.x - ax) < 34 && f.dataset.y - ay > -30 && f.dataset.y - ay < 80) { f.classList.add('gone'); setTimeout(() => f.remove(), 900); }
   }
-  washIdles(5000);
+  washIdles(8000);
   if (!ui.careFront.querySelector('.cr-one:not(.gone)')) finishWash();
 }
 
+// a button outside the bar ends whatever care is on (only his few seconds of sleep in the nest are left in peace)
+function leaveCare() {
+  finishWash();
+  finishBrush();
+  if (mode === 'nest' && !nest.state()?.asleep) nest.end();
+  if (mode === 'train' || mode === 'show') stopTraining();
+  if (mode === 'checkup') endCheckup(false);
+}
 function finishWash() {
   if (mode !== 'wash') return;
   clearTimeout(washIdle);
@@ -1736,7 +1859,7 @@ function finishWash() {
   mudSpots.forEach((m) => m.d.remove());
   mudSpots = [];
   ui.fx.querySelector('.duck')?.remove();
-  if (!well) return;
+  if (!well) { say(fresh(LUCKY.careLater)); return; }
   S.pet.clean = Math.max(S.pet.clean, 98); st.boost(S, 'clean', 2);
   renderStats();
   const [x, y] = luckyPoint(0.5, 0.3);
@@ -1802,9 +1925,11 @@ function wishHintLine() {
   return w.kind === 'food' ? LUCKY.wishHint.food[w.food] : LUCKY.wishHint[w.kind];
 }
 
-function openCare() {
+// point: the button that would help now (he is too tired or too hungry to play)
+function openCare(point = '') {
   const T0 = st.today(S);
   showCareRow();
+  if (point) { ui.actions.querySelector(`.act[data-id="${point}"]`)?.classList.add('point'); return; }
   // the first time each day he tells her his wish (a riddle when it's food)
   if (!T0.wishDone && !T0.wishSaid) { T0.wishSaid = true; st.save(S); say(fresh(wishHintLine())); }
 }
@@ -1830,6 +1955,11 @@ function showFoodRow() {
   if (wishOf().kind === 'food' && !T0.wishDone && Date.now() - (showFoodRow.saidAt || 0) > 60e3) { showFoodRow.saidAt = Date.now(); say(fresh(wishHintLine())); }
 }
 
+// left alone the bar goes back to the usual one (Lucky lives his own life only then)
+function careIdles(ms = 40e3) {
+  clearTimeout(careIdle);
+  careIdle = setTimeout(() => { if (!careRow || careRow === 'story') return; if (mode === 'main' && !byHand.held) buildActions(); else careIdles(10e3); }, ms);
+}
 function bindCareRow(fn) {
   ui.actions.querySelectorAll('.act').forEach((b) => {
     b.onclick = () => {
@@ -1839,13 +1969,11 @@ function bindCareRow(fn) {
       if (mode === 'train') { if (b.dataset.id === 'back') stopTraining(); else fn(b.dataset.id); return; } // the clicker
       if (mode !== 'main') return;
       sfx.tap();
-      clearTimeout(careIdle);
-      careIdle = setTimeout(() => { if (careRow && mode === 'main') buildActions(); }, 40e3); // back to the usual bar
+      careIdles();
       fn(b.dataset.id);
     };
   });
-  clearTimeout(careIdle);
-  careIdle = setTimeout(() => { if (careRow && mode === 'main') buildActions(); }, 40e3);
+  careIdles();
 }
 
 // A kind of care done today (for the plan: two different ones); his wish granted: a bonus. Returns true for the wish.
@@ -1864,7 +1992,7 @@ function careDone(kind, food = null, delay = 0) {
       heartsBurst(...luckyPoint(0.5, 0.2), 8);
       fxAt(...luckyPoint(0.5, 0.1), ['✨', '🌟'], 6, 'spark');
       sfx.levelup();
-      say(fresh(LUCKY.wishDone));
+      if (mode === 'main') say(fresh(LUCKY.wishDone));
       award(addH(3, 'wish', 3));
       if (careRow === 'care') showCareRow();
     }, delay);
@@ -1892,8 +2020,16 @@ function startBrush() {
   ui.scene.appendChild(brushBall);
   fluffDots();
   say(fresh(LUCKY.brushHint));
+  brushIdles(13000);
+}
+function brushIdles(ms) {
   clearTimeout(brushIdle);
-  brushIdle = setTimeout(finishBrush, 12000);
+  brushIdle = setTimeout(() => {
+    if (mode !== 'brush') return;
+    say(fresh(LUCKY.brushHint));
+    showHow([[0.5, 0.12], [0.5, 0.78], [0.5, 0.78]], 1900);
+    brushIdle = setTimeout(finishBrush, 11000);
+  }, ms);
 }
 
 function brushMove(e) {
@@ -1908,8 +2044,7 @@ function brushMove(e) {
   if (!tool) takeTool(brushTool());
   moveTool(x, y);
   brushAt = { x, y, now };
-  clearTimeout(brushIdle);
-  brushIdle = setTimeout(finishBrush, 5000);
+  brushIdles(8000);
   if (!was || now - was.now > 400) return; // the brush was only put on
   // along the fur, downwards: that is how the loose hair comes off. The other way it only ruffles him
   const dx = x - was.x, dy = y - was.y;
@@ -1954,13 +2089,17 @@ function fluffBallDone() {
   say(fresh(born ? LUCKY.fluffyBorn : LUCKY.brushBall));
   fluffDots(born);
   st.save(S);
-  setTimeout(() => { finishBrush(true); if (born) renderFluffies(true); }, 1400);
+  fluffBallDone.born = born;
+  fluffBallDone.t = setTimeout(() => finishBrush(true), 1400);
 }
 
 function finishBrush(said = false) {
   if (mode !== 'brush') return;
   clearTimeout(brushIdle);
+  clearTimeout(fluffBallDone.t);
   mode = 'main';
+  stepBack(2600);
+  if (fluffBallDone.born) { fluffBallDone.born = false; renderFluffies(true); }
   ui.scene.classList.remove('brushing');
   dropTool();
   const ball = brushBall;
@@ -1968,7 +2107,7 @@ function finishBrush(said = false) {
   if (ball) { ball.classList.add('away'); setTimeout(() => ball.remove(), 600); }
   endHow();
   setTimeout(() => ui.scene.querySelector('.fluff-dots')?.remove(), 1200);
-  if (brushTufts < 8) return;
+  if (brushTufts < 8) { if (said !== true) say(fresh(LUCKY.careLater)); return; }
   st.boost(S, 'fun', 6);
   renderStats();
   setTemp('happy', 1800);
@@ -2010,7 +2149,7 @@ const nest = createNest({
   say: (list) => say(fresh(list)), toast: (html) => toast(html, 3500), save: () => st.save(S),
   goTo: () => { openCare(); startNest(); },
   love: () => mind.taste().bed, found: () => mind.foundBed(),
-  tired: () => (turbo() ? '' : (st.today(S).naps || 0) >= 3 ? 'enough' : S.pet.energy >= 90 && !(wishOf().kind === 'nest' && !st.today(S).wishDone) ? 'fresh' : ''),
+  tired: () => (turbo() ? '' : strict() && (st.today(S).naps || 0) >= 3 ? 'enough' : S.pet.energy >= 90 && !(wishOf().kind === 'nest' && !st.today(S).wishDone) ? 'fresh' : ''),
   // he has slept: the ring of his energy fills
   slept: (told) => {
     const T0 = st.today(S);
@@ -2030,7 +2169,7 @@ function startNest() { nest.open(); }
 
 // ----- teaching tricks: clicker training, the way real bunnies learn -----
 // Lucky tries all sorts of things; she taps Click right when he does the trick they are learning. Five good clicks
-// (over a few days, two trainings a day) and he knows it: he shows it now and then by himself, and in his show.
+// and he knows it: he shows it now and then by himself, and in his show.
 const TRICKS = [
   { id: 'spin', cls: 'pirouette', ms: 800, name: ['Кружок', 'Spin'] },
   { id: 'jump', cls: 'starjump', ms: 800, name: ['Прыжок', 'Star jump'] },
@@ -2040,7 +2179,7 @@ const TRICKS = [
   { id: 'roll', cls: 'roll', ms: 1400, name: ['Кувырок', 'Roll'] },
 ];
 const DECOYS = [['groom', 1600], ['sniff', 1500], ['look', 1500], ['tilt', 1400], ['thump', 600]];
-const TRICK_STEPS = 5, TRAINS_PER_DAY = 2;
+const TRICK_STEPS = 5, TRAINS_PER_DAY = 5;
 const trickOf = () => TRICKS.find((t) => ((S.tricks || {})[t.id] || 0) < TRICK_STEPS);
 const learnedTricks = () => TRICKS.filter((t) => ((S.tricks || {})[t.id] || 0) >= TRICK_STEPS);
 let train = null;
@@ -2053,7 +2192,7 @@ function showTrainRow() {
     <button class="act clicker ${!train && t && (st.today(S).trains || 0) >= TRAINS_PER_DAY && !turbo() ? 'resting' : ''}" data-id="click"><span class="a-ico">🔔</span><span class="a-name">${tr('click')}${t ? ` · ${L(t.name)}` : ''} <b class="dots">${t ? '●'.repeat(n) + '○'.repeat(TRICK_STEPS - n) : '★'}</b></span></button>
     ${learnedTricks().length ? `<button class="act" data-id="show"><span class="a-ico">🎪</span><span class="a-name">${tr('show')}</span></button>` : ''}`;
   // the big button is the clicker during a training, and starts the next one between them
-  bindCareRow((id) => (id === 'back' ? showCareRow() : id === 'show' ? (learnedTricks().length > 2 ? showPlan() : startShow()) : train ? clickerTap() : openTraining()));
+  bindCareRow((id) => (id === 'back' ? showCareRow() : id === 'show' ? (dropTraining(), learnedTricks().length > 2 ? showPlan() : startShow()) : train ? clickerTap() : openTraining()));
 }
 
 function openTraining() {
@@ -2106,7 +2245,7 @@ function clickerTap() {
     heartsBurst(...luckyPoint(0.5, 0.2), 3);
     if (train.good === 1 || Math.random() < 0.3) say(fresh(LUCKY.trainGood));
     st.save(S);
-    if (S.tricks[train.t.id] >= TRICK_STEPS) { clearTimeout(train.timer); setTimeout(() => endTraining(true), 1200); }
+    if (S.tricks[train.t.id] >= TRICK_STEPS) { clearTimeout(train.timer); train.learned = true; train.timer = setTimeout(() => endTraining(true), 1200); }
     else showTrainRow();
     return;
   }
@@ -2116,18 +2255,18 @@ function clickerTap() {
   if (Math.random() < 0.5) say(fresh(LUCKY.trainNo));
 }
 
-function endTraining(learned = false) {
+function endTraining(learned = !!train?.learned) {
   if (!train) return;
   clearTimeout(train.timer);
   const t = train.t, good = train.good, T0 = st.today(S);
   train = null;
   if (mode === 'train') mode = 'main';
-  T0.trains = (T0.trains || 0) + 1;
-  stat('trainings');
+  if (good) T0.trains = (T0.trains || 0) + 1;
+  if (good) stat('trainings');
   st.boost(S, 'fun', 8);
   st.boost(S, 'energy', -5);
   renderStats();
-  award(addH(2 + Math.min(4, good), 'train', 8));
+  if (good) award(addH(2 + Math.min(4, good), 'train', 8));
   if (learned) {
     stat('tricks');
     confetti();
@@ -2144,10 +2283,13 @@ function endTraining(learned = false) {
 // ◀ in the middle of a training: it ends, what was learned stays
 function stopTraining() {
   if (mode === 'show') { endShow(); return showCareRow(); }
+  dropTraining();
+  showCareRow();
+}
+function dropTraining() {
   // left before the trick came by even once: it doesn't count (no hearts, the day's trainings stay)
   if (train && !train.good && !train.moves.slice(0, train.i).includes('trick')) { clearTimeout(train.timer); train = null; if (mode === 'train') mode = 'main'; }
   if (train) endTraining();
-  showCareRow();
 }
 
 // The show: every trick he knows, one after another, with music and confetti at the end
@@ -2160,18 +2302,18 @@ function showPlan() {
   ui.actions.classList.remove('train-row');
   ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>`
     + known.map((t) => `<button class="act" data-id="${t.id}"><span class="a-ico">${TRICK_PIC[t.id]}</span><span class="a-name">${L(t.name)}</span></button>`).join('')
-    + `<button class="act" data-id="go" disabled><span class="a-ico">🎬</span><span class="a-name">${tr('start')}</span></button>`;
+    + `<button class="act off" data-id="go"><span class="a-ico">🎬</span><span class="a-name">${tr('start')}</span></button>`;
   const line = () => careSteps(Array.from({ length: 5 }, (_, i) => (plan[i] ? TRICK_PIC[plan[i].id] : '·')), 5), go = ui.actions.querySelector('[data-id="go"]');
   line();
   say(fresh(LUCKY.showPlan));
   bindCareRow((id) => {
     if (id === 'back') { careSteps(null); return showTrainRow(); }
-    if (id === 'go') { careSteps(null); return startShow(plan); }
+    if (id === 'go') { if (plan.length < 3) { say(fresh(LUCKY.showNeed)); return; } careSteps(null); return startShow([...plan]); }
     if (plan.length >= 5) return;
     const t = known.find((k) => k.id === id);
     plan.push(t); line();
     hop(ui.lucky, t.cls, t.ms + 100); sfx.note(523 + plan.length * 60);
-    go.disabled = plan.length < 3; go.classList.toggle('go', plan.length >= 3);
+    go.classList.toggle('off', plan.length < 3); go.classList.toggle('go', plan.length >= 3);
   });
 }
 function startShow(list = learnedTricks()) {
@@ -2191,6 +2333,7 @@ function endShow() {
   show.timers.forEach(clearTimeout);
   show = null;
   if (mode === 'show') mode = 'main';
+  if (careRow === 'show') showTrainRow();
 }
 
 // ----- the weekly check-up -----
@@ -2298,8 +2441,8 @@ ui.lucky.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   const s = CHECKUP_STEPS[checkup.step];
   if (!s || !s.parts || !checkup.ready) return;
-  const part = partOf(e.target), [x, y] = sceneXY(e);
-  if (!s.parts.includes(part)) { hop(ui.lucky, 'tilt', 1400); setTemp('ok', 900); sfx.pop(); vetSpot(s); ui.scene.querySelector('.vet-spot')?.classList.add('here'); if (Date.now() - (checkup.said || 0) > 5000) { checkup.said = Date.now(); say(fresh(LUCKY.checkup[s.id])); } return; }
+  const part = partOf(e.target), [x, y] = sceneXY(e), ring = luckyPoint(...VET_AT[s.id]);
+  if (!s.parts.includes(part) && Math.hypot(x - ring[0], y - ring[1]) > 40) { hop(ui.lucky, 'tilt', 1400); setTemp('ok', 900); sfx.pop(); vetSpot(s); ui.scene.querySelector('.vet-spot')?.classList.add('here'); if (Date.now() - (checkup.said || 0) > 5000) { checkup.said = Date.now(); say(fresh(LUCKY.checkup[s.id])); } return; }
   vetSpot(null);
   checkup.step += 0.5; // busy until the line
   checkup.ready = false;
@@ -2317,7 +2460,7 @@ function endCheckup(complete) {
   vetSpot(null);
   if (mode === 'checkup') mode = 'main';
   buildActions();
-  if (!complete) return;
+  if (!complete) { maybeCheckupBag.shownAt = Date.now() - 8 * 60e3; return; } // the bag comes again in a couple of minutes
   S.checkupAt = Date.now();
   stat('checkups');
   st.save(S);
@@ -2332,8 +2475,9 @@ function endCheckup(complete) {
 // camera; he waits, and it comes back to him by itself. While she strokes him the camera comes nearer.
 let look = null, nearUntil = 0;
 ui.scene.addEventListener('pointerdown', (e) => {
+  if (drag || (look && look.id !== e.pointerId)) return; // a second finger does nothing
   life.lookAt(e.clientX, e.clientY);
-  look = (mode === 'main' || mode === 'edit') && !e.target.closest('.lucky, .dog, button:not(.st-toy), .choices, .pl') ? { x: e.clientX, y: e.clientY, on: false, t: Date.now(), ground: !e.target.closest('[data-tap], .bubble, .surprise, .frog, .mind-ball, .mind-thing') } : null;
+  look = (mode === 'main' || mode === 'edit') && !e.target.closest('.lucky, .dog, button:not(.st-toy), .choices, .pl') ? { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, t: Date.now(), ground: !e.target.closest('[data-tap], .bubble, .surprise, .frog, .mind-ball, .mind-thing') } : null;
   if (e.target.closest('.lucky')) {
     const r = ui.lucky.getBoundingClientRect();
     life.push((e.clientX - r.left) / r.width - 0.5, 0.35);
@@ -2343,7 +2487,7 @@ ui.scene.addEventListener('pointerdown', (e) => {
 ui.scene.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && !e.buttons && mode !== 'main') return;
   life.lookAt(e.clientX, e.clientY);
-  if (!look) return;
+  if (!look || look.id !== e.pointerId || drag) return;
   const dx = e.clientX - look.x;
   if (!look.on && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(e.clientY - look.y) * 1.4) look.on = true;
   if (look.on) { life.pan(dx, mode === 'edit'); look.x = e.clientX; }
@@ -2736,15 +2880,20 @@ function maybeFidget(now) {
 // Daily surprise: a present appears after a few minutes of play
 function maybeSurprise(now, T0) {
   if (T0.surprise || ask || mode !== 'main' || sheetOpen || modalOpen || antics.busy() || !userActive() || S.session.activeMs < 150e3 || ui.scene.querySelector('.surprise:not(.own), .gift') || !pace.may(3, { id: 'surprise' })) return;
+  showSurprise();
+}
+function showSurprise() {
   const b = document.createElement('button');
   b.className = 'surprise';
   b.textContent = pick(EV && EV.stage >= 3 ? EV.gift : ['🎁', '🎁', '🎁', '🧺', '📦', '💝']);
-  const left = 18 + Math.random() * 60;
+  const box = ui.scene.getBoundingClientRect(), free = (p) => !document.elementFromPoint(box.left + ((p + 5) / 100) * box.width, box.top + box.height * 0.87)?.closest('.pl, [data-tap], .own-bed, .lucky, .dog, button');
+  const spots = [16, 21, 26, 66, 71, 76].sort(() => Math.random() - 0.5), left = spots.find(free) ?? spots[0];
   b.style.left = left + '%';
   b.onclick = (e) => {
     e.stopPropagation();
     const day = st.today(S);
-    if (mode !== 'main' || day.surprise) { b.remove(); return; }
+    if (day.surprise) { b.remove(); return; }
+    if (mode !== 'main' || modalOpen) return; // it waits
     day.surprise = true;
     b.remove();
     stat('surprises');
@@ -2883,9 +3032,11 @@ function choicesHtml(opts) {
 
 // A question: the line stays until the child answers; choices are buttons under the bubble
 function askQ(q, who, opts, onPick, { compact = false } = {}) {
+  asked = [q, who];
   antics.end(); // Lucky walks back to his place above the choices
   say(q, who, { hold: true, forAsk: true });
-  ui.choices.innerHTML = choicesHtml(opts);
+  ui.choices.innerHTML = choicesHtml(opts) + '<button class="ask-x" aria-label="not now">✕</button>'; // she needn't answer
+  ui.choices.querySelector('.ask-x').onclick = (e) => { e.stopPropagation(); sfx.tap(); cancelAsk(); say(fresh(LUCKY.careLater)); };
   ui.choices.className = 'choices' + (compact ? ' compact' : '') + (opts.length === 4 ? ' c4' : '');
   ui.choices.hidden = false;
   // Lucky moves up above the choices so he stays visible; on a short screen the choices go in two columns
@@ -2916,6 +3067,15 @@ function fitAsk() {
   ui.scene.style.setProperty('--say-b', Math.round(ui.choices.offsetHeight + 14 + w * 1.05 + 16) + 'px');
 }
 
+// back from another app: the answers are still there, so is the question
+let asked = null;
+function askAgain(now = false) {
+  if (!ask || !asked || (ui.choices.hidden && !ask.touch) || document.hidden || (!now && ui.bubble.classList.contains('show'))) return;
+  say(...asked, { hold: true, forAsk: true });
+  if (!ask.touch) fitAsk();
+  clearTimeout(askTimer);
+  askTimer = setTimeout(cancelAsk, ask.touch ? 20000 : 35000);
+}
 function hideChoices() {
   ui.choices.hidden = true;
   ui.choices.innerHTML = '';
@@ -2934,7 +3094,13 @@ function cancelAsk() {
 // Lucky's reply; on a wrong guess the question stays and another choice can be picked
 function answer(pair, who = 'lucky', { end = true, reward = true } = {}) {
   const ms = say(pair, who, { forAsk: true });
-  if (!end) return ms;
+  if (!end) { // the question comes back after his reply, and she has all the time again
+    const q = ask;
+    clearTimeout(askTimer);
+    askTimer = setTimeout(cancelAsk, ms + 35000);
+    setTimeout(() => { if (ask && ask === q) askAgain(true); }, ms + 500);
+    return ms;
+  }
   hideChoices();
   clearTimeout(askTimer);
   if (reward) { award(addH(1, 'ask', 5)); stat('asks'); }
@@ -2990,6 +3156,7 @@ function startAsk(a) {
   } else if (a.kind === 'touch') {
     ask.touch = a.target;
     ask.tries = 0;
+    asked = [a.q, 'lucky'];
     say(a.q, 'lucky', { hold: true, forAsk: true });
     clearTimeout(askTimer);
     askTimer = setTimeout(cancelAsk, 20000);
@@ -3001,6 +3168,8 @@ function startAsk(a) {
 
 // "That was in Bunny. Do you know what it means?": he shows the move a few times while she thinks (mind.js)
 function askSign(s) {
+  if (careRow && careRow !== 'story' && mode === 'main') buildActions(); // she has tapped his "?": that comes first
+  if (!ask) silence();
   if (!canAsk() || careRow) return;
   mind.askedSign();
   lastAskAt = Date.now();
@@ -3049,7 +3218,7 @@ function touchAnswer(e) {
 function showFrog(force = false) {
   if (ui.scene.querySelector('.frog')) return;
   const T0 = st.today(S);
-  T0.frog = true;
+  T0.frogCalls = (T0.frogCalls || 0) + 1; // (met today only when she has tapped her)
   const f = document.createElement('button');
   f.className = 'frog';
   f.innerHTML = icon('frog', '🐸');
@@ -3063,7 +3232,8 @@ function showFrog(force = false) {
     frogRiddle(f);
   };
   // if nobody comes, the frog hops away by herself
-  f.timer = setTimeout(() => { if (!ask?.frog) frogLeave(); }, force ? 120e3 : 60e3);
+  const leave = () => { if (sheetOpen || modalOpen || mode !== 'main') f.timer = setTimeout(leave, 15e3); else if (!ask?.frog) frogLeave(); };
+  f.timer = setTimeout(leave, force ? 120e3 : 60e3);
 }
 
 let frogGoneAt = 0;
@@ -3080,6 +3250,7 @@ function frogLeave() {
 function frogRiddle(f) {
   if (f.classList.contains('asking')) return;
   f.onclick = null;
+  st.today(S).frog = true;
   const r = fresh(FROG.riddles);
   ask = { frog: true };
   antics.thinking(true);
@@ -3109,7 +3280,7 @@ function frogRiddle(f) {
 }
 
 function maybeFrog(now, T0) {
-  if (T0.frog || dogHere || !canAsk() || S.session.activeMs < 4 * 60e3 || st.hash(T0.date + 'frog') % 100 >= 60 || !pace.may(3, { id: 'frog' })) return; // not while Tali is here
+  if (T0.frog || (T0.frogCalls || 0) > 2 || now - frogGoneAt < 7 * 60e3 || dogHere || !canAsk() || S.session.activeMs < 4 * 60e3 || st.hash(T0.date + 'frog') % 100 >= 60 || !pace.may(3, { id: 'frog' })) return; // not while Tali is here
   showFrog();
 }
 
@@ -3121,7 +3292,7 @@ const MOODS = [['happy', '😊'], ['calm', '😌'], ['tired', '😴'], ['sad', '
 // (and not on her birthday: the day has its own card)
 function maybeMood(T0) {
   if (T0.mood || st.hash(T0.date + 'mood') % 3 || (EV?.id === 'birthday' && EV.days === 0)) return;
-  if (!S.onboarded || mode !== 'main' || sheetOpen || modalOpen || antics.busy() || !userActive() || S.session.activeMs < 90e3 || Date.now() < busyUntil || !pace.may(3, { id: 'mood' })) return;
+  if (!S.onboarded || mode !== 'main' || sheetOpen || modalOpen || antics.busy() || !userActive() || S.session.activeMs < 90e3 || careRow || !plain() || !pace.may(3, { id: 'mood' })) return;
   T0.mood = 'asked';
   sayAuto(LUCKY.moodAsk[0]);
   showModal({
@@ -3134,11 +3305,11 @@ function maybeMood(T0) {
         T0.mood = id;
         st.save(S);
         sfx.happy();
-        say(fresh(LUCKY.mood[id]));
-        if (id === 'sad' || id === 'angry') setTimeout(() => showModal({
+        const ms = say(fresh(LUCKY.mood[id])), offer = () => showModal({
           art: '<div class="big-emoji">🌬️</div>', title: tr('breathTitle'),
           buttons: [{ label: tr('breathBtn'), onClick: breathe }, { label: tr('rvLater') }],
-        }), 2500);
+        });
+        if (id === 'sad' || id === 'angry') setTimeout(() => { if (mode === 'main' && !sheetOpen && !modalOpen && !careRow) offer(); }, Math.max(2500, ms + 300));
         if (id === 'happy') setTemp('laugh', 1500);
       },
     })),
@@ -3181,10 +3352,10 @@ function breathe() {
 function gameRound(now = Date.now()) {
   const R = S.round, gap = S.settings.roundGapMin * 60e3;
   if (R.n > 0 && now - R.at >= gap) { R.n = 0; R.at = 0; }
-  const left = turbo() ? 99 : Math.max(0, S.settings.gamesPerRound - R.n);
+  const left = strict() ? Math.max(0, S.settings.gamesPerRound - R.n) : 99;
   return { left, nextAt: left ? 0 : R.at + gap };
 }
-const roundNote = () => { const { left, nextAt } = gameRound(); return left ? tr('gamesLeft', { n: left }) : `⏳ ${tr('roundNext', { time: fmtTime(nextAt) })}`; };
+const roundNote = () => { if (!strict()) return ''; const { left, nextAt } = gameRound(); return left ? tr('gamesLeft', { n: left }) : `⏳ ${tr('roundNext', { time: fmtTime(nextAt) })}`; };
 
 function openPlay() {
   const { left } = gameRound(), can = left > 0;
@@ -3201,12 +3372,14 @@ function openPlay() {
     hop: `<i class="gb-moon"></i><i class="gb-pad p0"></i><i class="gb-pad p1"></i>${me('laugh')}`,
     dig: `<i class="gb-tun"></i>${icon('carrot', '🥕')}${icon('gem', '💎')}${me('happy')}`,
   };
-  const html = `<p class="muted center">${note}</p>${holiday.length ? `<p class="center g-holi-head">${EV.icon} ${tr('holidayGames')}</p><div class="game-list">${holiday.map((g) => item(g, !can)).join('')}</div>` : ''}
+  const html = `${note ? `<p class="muted center">${note}</p>` : ''}${holiday.length ? `<p class="center g-holi-head">${EV.icon} ${tr('holidayGames')}</p><div class="game-list">${holiday.map((g) => item(g, !can)).join('')}</div>` : ''}
     <div class="game-list big-list">${GAMES.filter((g) => ART[g.id]).map((g) => item(g, !can, ART[g.id])).join('')}</div>
     <div class="game-list">${GAMES.filter((g) => !ART[g.id]).map((g) => item(g, !can)).join('')}</div>
+    <button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
     <p class="center g-brain-head">🧠 <b>${tr('brainGames')}</b> · ${tr('brainFree')}</p>
     <div class="game-list brain-list">${BRAIN_GAMES.map((g) => item({ ...g, target: 1 }, false)).join('')}</div>`;
   openSheet((holiday.length ? '' : '🎈 ') + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
+    if (b.dataset.tali) { b.onclick = () => { sfx.tap(); closeSheet(); callTali(); }; return; }
     b.onclick = () => { sfx.tap(); closeSheet(); startGame(all.find((g) => g.id === b.dataset.id)); };
   }));
 }
@@ -3215,6 +3388,7 @@ function openPlay() {
 const cover = (on) => document.body.classList.toggle('covered', on);
 
 function closeGame() {
+  shieldTaps();
   ui.overlay.className = 'overlay';
   ui.overlay.innerHTML = '';
   mode = 'main';
@@ -3226,8 +3400,8 @@ function closeGame() {
 // the open worlds he can run through
 const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jungle', 'dino', 'aurora', 'spaceMoon'];
 function startGame(game) {
-  if (S.pet.energy < (game.brain ? 10 : 22)) return say(P('tooTired'));
-  if (S.pet.hunger < 25) { setTemp('sad', 1500); return say(fresh(LUCKY.gameRefuse)); }
+  if (S.pet.energy < (game.brain ? 10 : 22)) { say(fresh(LUCKY.gameTired)); openCare('nest'); return; }
+  if (S.pet.hunger < 25) { setTemp('sad', 1500); say(fresh(LUCKY.gameRefuse)); openCare('feed'); return; }
   leaveMain('game');
   antics.clearProps();
   ui.overlay.className = 'overlay show game-ov';
@@ -3249,7 +3423,8 @@ function startGame(game) {
     level: S.games.level[game.id] || 'normal',
     bestOf: (lv) => S.games.best[game.id + ':' + lv] || 0,
     // how many more she may play now (null: as many as she likes); none when Lucky has to rest, eat or sleep first
-    gamesLeft: () => (S.pet.hunger < 25 || S.pet.energy < (game.brain ? 10 : 22) || (!turbo() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.brain ? null : gameRound().left),
+    gamesLeft: () => (S.pet.hunger < 25 || S.pet.energy < (game.brain ? 10 : 22) || (strict() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.brain || !strict() ? null : gameRound().left),
+    whyNot: () => (S.pet.hunger < 25 ? '🥕 ' + tr('gHungry') : S.pet.energy < (game.brain ? 10 : 22) ? '🪺 ' + tr('gTired') : ''),
     onLevel: (lv) => { S.games.level[game.id] = lv; st.save(S); },
     onRecord: (lv, pts) => { const k = game.id + ':' + lv; if (pts <= (S.games.best[k] || 0)) return false; S.games.best[k] = pts; st.save(S); return true; },
     onCancel: closeGame,
@@ -3263,8 +3438,8 @@ function startGame(game) {
     onScore: (score) => {
       if (score >= game.great) stat('gamesGreat');
       if (game.id === 'talk') stat('talkRight', Math.floor(score / 3));
-      st.boost(S, 'fun', 20);
-      st.boost(S, 'energy', -game.energy);
+      st.boost(S, 'fun', score > 0 ? 20 : 5);
+      st.boost(S, 'energy', -game.energy / 2);
       // up to 8 hearts a game and 40 a day: five good games count (a new level's window waits for the game to close)
       award(game.brain ? addH(Math.min(6, Math.ceil((score / 30) * 6)), 'brain', 20) : addH(Math.min(8, Math.ceil((score / 30) * 8)), 'game', 40));
       st.save(S);
@@ -3275,7 +3450,7 @@ function startGame(game) {
       setTemp('happy', 1500);
       // a game left at once (almost no points) gets a kind word, not "you're so fast!"
       if (!(score >= game.great && maybeIdiom('win', 0.6))) say(fresh(score >= game.great ? LUCKY.gameGreat : score <= 2 || Math.random() < 0.5 ? LUCKY.gameOk : LUCKY.gameAfter));
-      if (!game.brain) { const note = roundNote(); toast(note.startsWith('⏳') ? note : '🎈 ' + note); }
+      if (!game.brain && strict()) { const note = roundNote(); toast(note.startsWith('⏳') ? note : '🎈 ' + note); }
       st.save(S);
     },
   });
@@ -3283,9 +3458,18 @@ function startGame(game) {
 
 // ---------- dojo ----------
 
+// For half a second after a full-screen thing has closed: a second tap on its ✕ must not open what lies under it
+function shieldTaps(ms = 450) {
+  const d = document.createElement('div');
+  d.className = 'tap-shield';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), ms);
+}
+
 const taskEnds = {}; // when the 'I did it!' button becomes available (survives sheet re-renders)
 
 function taskFlow(root, key, seconds, onDone) {
+  key += st.today(S).date; // tomorrow's task is another one
   const btn = root.querySelector('.go');
   const run = () => {
     btn.disabled = true;
@@ -3307,12 +3491,14 @@ function taskFlow(root, key, seconds, onDone) {
 }
 
 // Two missions to choose from each day, for different skills
+// (those already done today give their place to the next ones)
 function todaysMissions() {
-  const a = MISSIONS[st.missionIndex(S, MISSIONS.length)];
-  const h = st.hash(st.today(S).date + 'm2');
+  const T0 = st.today(S), left = MISSIONS.filter((m) => !(T0.missionsDone || []).includes(m.id)), n = st.missionIndex(S, MISSIONS.length);
+  const a = [...MISSIONS.slice(n), ...MISSIONS.slice(0, n)].find((m) => left.includes(m)) || MISSIONS[n];
+  const h = st.hash(T0.date + 'm2');
   for (let i = 0; i < MISSIONS.length; i++) {
     const b = MISSIONS[(h + i) % MISSIONS.length];
-    if (b.skill !== a.skill) return [a, b];
+    if (b.skill !== a.skill && left.includes(b)) return [a, b];
   }
   return [a];
 }
@@ -3333,10 +3519,9 @@ function openDojo() {
     </div>
     <div class="card mission">
       <div class="card-title">🥷 ${tr('mission')}</div>
-      ${T0.missionDone ? `<p class="done-note">✅ ${tr('missionFinished')}</p>` : `
-        <p class="muted">${tr('chooseMission')}</p>
+      ${T0.missionDone ? `<p class="done-note">✅ ${tr('missionFinished')}</p><p class="muted">${tr('missionMore')}</p>` : `<p class="muted">${tr('chooseMission')}</p>`}
         ${todaysMissions().map((m) => `<button class="m-pick" data-id="${m.id}"><span class="t-emoji">${m.emoji}</span>
-          <span class="mp-text">${bi(m.text)}<small class="mp-skill">${skillName(m.skill)}</small></span></button>`).join('')}`}
+          <span class="mp-text">${bi(m.text)}<small class="mp-skill">${skillName(m.skill)}</small></span></button>`).join('')}
     </div>
     <div class="card skills-card">
       <div class="card-title">⭐ ${tr('skills')}</div>
@@ -3378,9 +3563,10 @@ function startMission(m) {
 }
 
 function missionComplete(m, result = {}) {
-  const T0 = st.today(S);
-  if (T0.missionDone) return;
+  // the first one of the day is the day's step to the next belt; more are for the fun and the skills
+  const T0 = st.today(S), more = !!T0.missionDone;
   T0.missionDone = true;
+  T0.missionsDone = [...(T0.missionsDone || []), m.id];
   stat('missions');
   const N = S.ninja;
   N.skills[m.skill] = (N.skills[m.skill] || 0) + 1;
@@ -3392,7 +3578,7 @@ function missionComplete(m, result = {}) {
   confetti();
   const res = addH(10, 'mission', 10);
   let beltUp = false;
-  if (S.belt < BELTS.length - 1) {
+  if (!more && S.belt < BELTS.length - 1) {
     S.beltSteps++;
     if (S.beltSteps >= 3) { beltUp = true; S.beltSteps = 0; S.belt++; }
   }
@@ -3401,7 +3587,7 @@ function missionComplete(m, result = {}) {
   showModal({ cls: '', custom: (host, done) => {
     host.innerHTML = `<div class="modal-card stamp-card"><div class="scroll-paper"><div class="stamp">${m.emoji}</div></div>
       <h2>${tr('stampTitle')}</h2><p class="skill-up">${tr('skillUp', { x: skillName(m.skill) })}</p>
-      ${master && !beltUp ? '' : `<div class="dots">${[0, 1, 2].map((i) => `<i class="${beltUp || i < S.beltSteps ? 'on' : ''}"></i>`).join('')}</div>`}
+      ${(master && !beltUp) || more ? '' : `<div class="dots">${[0, 1, 2].map((i) => `<i class="${beltUp || i < S.beltSteps ? 'on' : ''}"></i>`).join('')}</div>`}
       <div class="m-btns"><button class="btn pink">${tr('hooray')}</button></div></div>`;
     setTimeout(() => sfx.stamp(), 450);
     host.querySelector('button').onclick = () => { sfx.tap(); done(); setTimeout(missionCheer, 350); };
@@ -3497,14 +3683,14 @@ function collectionBody(tab) {
   }
   if (tab === 'places') {
     return `<div class="tiles places">${PLACES.map((pl) => { const locked = S.level < pl.level; return `<button class="tile ${S.bg === pl.id ? 'sel' : ''} ${locked ? 'locked' : ''}" data-p="${pl.id}">
-      <div class="tile-art place">${thumb(pl.id)}</div><span>${L(pl.name)}</span>${locked ? `<i class="lock">🔒 ${tr('unlockAt', { n: pl.level })}</i>` : ''}</button>`; }).join('')}</div>`;
+      <div class="tile-art place">${thumb(pl.id, lightNow())}</div><span>${L(pl.name)}</span>${S.bg === pl.id ? `<i class="here">📍 ${tr('hereNow')}</i>` : ''}${locked ? `<i class="lock">🔒 ${tr('unlockAt', { n: pl.level })}</i>` : ''}</button>`; }).join('')}</div>`;
   }
   if (tab === 'decor') {
     return `<div class="row"><button class="btn pink big deco-go">${tr('decorateBtn')}</button></div><div class="tiles deco-tiles">${DECOR.map((d) => { const locked = S.level < d.level; return `<button class="tile ${locked ? 'locked' : ''}" data-d="${d.id}">
       <div class="tile-art dec-tile">${art.decor(d.id)}</div><span>${L(d.name)}</span>${locked ? `<i class="lock">🔒 ${tr('unlockAt', { n: d.level })}</i>` : ''}</button>`; }).join('')}</div>`;
   }
   if (tab === 'stickers') {
-    return `<p class="muted center">${tr('stickersOf', { n: S.stickers.length, m: STICKERS.length })}</p>${ALBUMS.map((a) => {
+    return `<p class="muted center">${tr('stickersOf', { n: S.stickers.length, m: STICKERS.length })}${S.stickers.length < STICKERS.length ? `<br>${tr('stickersHow')}` : ''}</p>${ALBUMS.map((a) => {
       const have = a.stickers.filter((x) => S.stickers.includes(x)).length, done = S.albumsDone.includes(a.id), w = WEAR_BY_ID[a.reward];
       return `<div class="album ${done ? 'done' : ''}"><div class="album-head"><b>${L(a.name)}</b><span>${have}/10</span><span class="album-prize">${done ? '✅' : '🎁'} ${L(w.name)}</span></div>
         <div class="stickers">${a.stickers.map((x) => `<div class="stk ${S.stickers.includes(x) ? 'on' : ''}">${S.stickers.includes(x) ? x : '?'}</div>`).join('')}</div></div>`;
@@ -3512,7 +3698,7 @@ function collectionBody(tab) {
   }
   if (tab === 'dreams') {
     const seen = S.dreams || [];
-    return `<p class="muted center">${tr('dreamsOf', { n: seen.length, m: DREAMS.length })}</p><div class="dream-list">${DREAMS.map(([id, e]) => (seen.includes(id)
+    return `<p class="muted center">${tr('dreamsOf', { n: seen.length, m: DREAMS.length })}${seen.length < DREAMS.length ? `<br>${tr('dreamsHow')}` : ''}</p><div class="dream-list">${DREAMS.map(([id, e]) => (seen.includes(id)
       ? `<button class="dream-card" data-dream="${id}"><span class="dc-e">${e}</span><span class="dc-t">${bi(LUCKY.dreams[id][0])}</span></button>`
       : '<div class="dream-card locked"><span class="dc-e">💤</span><span class="dc-t">?</span></div>')).join('')}</div>`;
   }
@@ -3547,10 +3733,11 @@ function collectionBody(tab) {
   const fresh2 = S.newBadges || [], first = (b) => (fresh2.includes(b[0]) ? 0 : 1); // the new ones come first
   return `<p class="muted center">${tr('badgesOf', { n: S.badges.length, m: BADGES.length })}</p><div class="badges">${[...BADGES].sort((p, q) => first(p) - first(q)).map(([id, e, name, key, goal]) => {
     const got = S.badges.includes(id), v = Math.min(goal, statValue(key));
-    return `<div class="badge ${got ? 'on' : ''} ${fresh2.includes(id) ? 'new' : ''}"><div class="b-emoji">${e}</div><b>${L(name)}</b>${got ? '' : `<div class="b-bar"><i style="width:${Math.round((v / goal) * 100)}%"></i></div><small>${v}/${goal}</small>`}</div>`;
+    return `<div class="badge ${got ? 'on' : ''} ${fresh2.includes(id) ? 'new' : ''}" ${got ? '' : `data-how="${key}" data-goal="${goal}"`}><div class="b-emoji">${e}</div><b>${L(name)}</b>${got ? '' : `<div class="b-bar"><i style="width:${Math.round((v / goal) * 100)}%"></i></div><small>${v}/${goal}</small>`}</div>`;
   }).join('')}</div>`;
 }
 
+let tileAt = 0;
 function openCollection(tab = 'outfits') {
   const tabs = ['outfits', 'places', 'decor', 'stickers', 'badges', 'dreams', 'english'];
   const html = `<p class="muted center">${tr('daysTogether', { n: S.days.length })} · ${tr('lv')} ${S.level}${collectionFull() ? ' · 🏆 100%' : ''}</p>
@@ -3561,6 +3748,7 @@ function openCollection(tab = 'outfits') {
     root.querySelectorAll('.tab').forEach((b) => { b.onclick = () => { sfx.tap(); openCollection(b.dataset.t); }; });
     root.querySelectorAll('.chip[data-slot]').forEach((b) => { b.onclick = () => { sfx.tap(); wardSlot = b.dataset.slot; again(); }; });
     root.querySelectorAll('.stk.on').forEach((x) => { x.onclick = () => { sfx.pop(); hop(x, 'wiggle'); }; });
+    root.querySelectorAll('.badge[data-how]').forEach((x) => { x.onclick = () => { sfx.tap(); hop(x, 'wiggle'); const h = BADGE_HOW[x.dataset.how]; if (h) { hideToast(); toast(bi(h.map((t) => `${t}${x.dataset.goal > 1 ? ` (${x.dataset.goal})` : ''}`)), 3000); } }; });
     root.querySelectorAll('.badge.on').forEach((x) => { x.onclick = () => { sfx.sparkle(); hop(x, 'wiggle'); }; });
     root.querySelectorAll('.joke-card[data-j]').forEach((x) => { x.onclick = () => { sfx.tap(); hop(x, 'wiggle'); playJoke(JOKE_BY_ID[x.dataset.j]); }; });
     root.querySelectorAll('.dream-card[data-dream]').forEach((x) => { x.onclick = () => { hop(x, 'wiggle'); speak(fill(L(LUCKY.dreams[x.dataset.dream][0]), S.lang), S.lang, 'lucky'); }; });
@@ -3570,10 +3758,22 @@ function openCollection(tab = 'outfits') {
     root.querySelector('.deco-go')?.addEventListener('click', () => { sfx.tap(); startEdit(); });
     root.querySelectorAll('.tile').forEach((b) => {
       b.onclick = () => {
-        if (b.classList.contains('locked')) { sfx.tap(); hop(b, 'wiggle'); return; }
+        if (b.dataset.w !== undefined && Date.now() - tileAt < 350) return; // a quick double tap would put it on and off again
+        tileAt = Date.now();
+        if (b.classList.contains('locked')) {
+          sfx.tap(); hop(b, 'wiggle');
+          const n = /\d+/.exec(b.querySelector('.lock')?.textContent || '')?.[0];
+          if (n) { hideToast(); toast(bi([`Откроется на уровне ${n}. Сейчас у нас ${S.level}.`, `This opens at level ${n}. We're at level ${S.level} now.`]), 2800); }
+          return;
+        }
         sfx.sparkle();
-        if (b.dataset.d !== undefined) { startEdit(layout().some((it) => it.id === b.dataset.d) ? null : b.dataset.d); return; }
-        if (b.dataset.p) { const first = !S.worldsSeen.includes(b.dataset.p); goPlace(b.dataset.p); st.save(S); closeSheet(); if (!(first && maybeIdiom('newWorld', 0.6))) arrive(b.dataset.p); return; }
+        if (b.dataset.d !== undefined) { startEdit(b.dataset.d); return; }
+        if (b.dataset.p && b.dataset.p === sceneKey()) { // they are here already: he says so, and they look round
+          closeSheet(); hop(ui.lucky, 'hop', 700); setTemp('laugh', 1600); say(fresh(LUCKY.hereAlready));
+          if (isWide) lookThere(Math.random() < 0.5 ? -18 : 118, 1.8);
+          return;
+        }
+        if (b.dataset.p) { const first = !S.worldsSeen.includes(b.dataset.p); closeSheet(); goPlace(b.dataset.p); st.save(S); if (!(first && maybeIdiom('newWorld', 0.6))) arrive(b.dataset.p); return; }
         if (b.dataset.w !== undefined) {
           const w = WEAR_BY_ID[b.dataset.w];
           if (!w) S.wear = { ...S.wear, [wardSlot]: null };
@@ -3601,7 +3801,7 @@ function openPhrase() {
       ${S.settings.translate ? `<button class="say-sub" data-lang="${other()}">🔊 ${say2(p, other())}</button>` : ''}
       ${p[3] ? `<div class="ga"><span class="flag">☘️</span><div><div class="muted">${tr('gaBonus')}</div><b>${p[3]}</b></div></div>` : ''}
     </div>
-    <div class="quiz-box">${T0.quiz < 3 ? `<button class="btn purple quiz-go">🧠 ${tr('quiz')} (${T0.quiz}/3)</button>` : `<p class="done-note">✅ ${tr('quizDone')}</p>`}</div>`;
+    <div class="quiz-box">${T0.quiz < 3 ? '' : `<p class="done-note">✅ ${tr('quizDone')}</p>`}<button class="btn purple quiz-go">🧠 ${T0.quiz < 3 ? `${tr('quiz')} (${T0.quiz}/3)` : tr('quizMore')}</button></div>`;
   openSheet('💬 ' + tr('wordTitle'), html, (root) => {
     root.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => speak(say2(p, b.dataset.lang), b.dataset.lang); });
     const q = root.querySelector('.quiz-go');
@@ -3611,9 +3811,11 @@ function openPhrase() {
 
 function quizStep(box) {
   const T0 = st.today(S);
-  if (T0.quiz >= 3) { box.innerHTML = `<p class="done-note">✅ ${tr('quizDone')}</p>`; return; }
-  // today's phrase, then the ones from 3 and 10 days ago: a phrase comes back just as it starts to fade
-  const q = PHRASES[st.phraseIndex(S, PHRASES.length, [0, 3, 10][T0.quiz] ?? 0)];
+  // today's phrase, then the ones from 3 and 10 days ago: a phrase comes back just as it starts to fade; more, if she
+  // likes, are from the last weeks
+  let ago = [0, 3, 10][T0.quiz]; if (ago === undefined) do ago = 1 + Math.floor(Math.random() * 40); while (ago === quizStep.last);
+  quizStep.last = ago;
+  const q = PHRASES[st.phraseIndex(S, PHRASES.length, ago)];
   const wrong = PHRASES.filter((x) => x !== q).sort(() => Math.random() - 0.5).slice(0, 2);
   const opts = [q, ...wrong].sort(() => Math.random() - 0.5);
   // Lucky asks in English; the clue is the picture and the Russian meaning, small (heard only when tapped); the
@@ -3621,7 +3823,7 @@ function quizStep(box) {
   const clue = say2(q, other());
   box.closest('.sheet-body')?.querySelector('.phrase')?.classList.add('quizzing');
   box.innerHTML = `<div class="quiz">
-    <div class="quiz-q"><b>${tr('quizQ')}</b> <span class="muted">${T0.quiz + 1}/3</span></div>
+    <div class="quiz-q"><b>${tr('quizQ')}</b> <span class="muted">${T0.quiz < 3 ? `${T0.quiz + 1}/3` : ''}</span></div>
     <div class="quiz-clue"><span class="big">${q[2]}</span><button class="say-sub q">🔊 ${clue}</button></div>
     ${opts.map((o, i) => `<button class="opt" data-i="${i}">${say2(o, S.lang)} <span class="spk">🔊</span></button>`).join('')}
     <div class="q-res"></div></div>`;
@@ -3638,8 +3840,8 @@ function quizStep(box) {
       const res = box.querySelector('.q-res');
       if (ok) { sfx.happy(); stat('quizRight'); award(addH(2, 'quiz', 6)); res.innerHTML = `<b>${tr('quizRight')}</b>`; }
       else { sfx.tap(); res.innerHTML = `${tr('quizWrong')} <b>${say2(q, S.lang)}</b>`; }
-      res.innerHTML += `<div class="row"><button class="btn pink next">${T0.quiz < 3 ? tr('quizNext') : tr('done')}</button></div>`;
-      res.querySelector('.next').onclick = () => (T0.quiz < 3 ? quizStep(box) : openPhrase());
+      res.innerHTML += `<div class="row"><button class="btn pink next">${T0.quiz === 3 ? tr('done') : tr('quizNext')}</button></div>`;
+      res.querySelector('.next').onclick = () => (T0.quiz === 3 ? openPhrase() : quizStep(box));
       res.scrollIntoView({ block: 'end', behavior: 'smooth' });
       st.save(S);
     };
@@ -3655,7 +3857,7 @@ function taliChip() { if (!careRow && mode === 'main') buildActions(); }
 function showTaliRow() {
   careRow = 'tali';
   ui.actions.classList.add('care-row');
-  const items = [['joke', '😂', 'joke', taliLeft.joke()], ['twist', '👅', 'twister', taliLeft.twist()], ['together', '🐾', 'playTogether', togetherLeft() > 0]];
+  const items = [['joke', '😂', 'joke', taliLeft.joke()], ['twist', '👅', 'twister', taliLeft.twist()], ['together', '🐾', 'playTogether', true]];
   ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>`
     + items.map(([id, e, k, on]) => `<button class="act" data-id="${id}" ${on ? '' : 'disabled'}><span class="a-ico">${icon(id, e)}</span><span class="a-name">${tr(k)}</span></button>`).join('');
   bindCareRow((id) => {
@@ -3704,6 +3906,7 @@ function dogArrive() {
   // hello, then straight away a joke (a cheering-up one if Lucky is sad)
   setTimeout(() => {
     sfx.bark();
+    const called = taliCalled; taliCalled = false;
     if (!dogHere || !userActive() || mode !== 'main' || ask) return;
     antics.end(); // a scene the child started in these 0.7 s gives way to the hello
     const sad = tier() === 'low', T0 = st.today(S);
@@ -3716,7 +3919,8 @@ function dogArrive() {
       timed('lucky', LUCKY.holidayThings.trickTreat[0]), () => { const d = ui.dog.querySelector('.dog-body'); if (d) hop(d, 'hop'); sfx.crunch(); return 300; }, timed('dog', DOG.sweetThanks[0])];
     // his arrival scene first (not on the first meeting, nor with a trick or treat); a joke straight away only when
     // Lucky is sad, to cheer him up (the others wait under his button: a long chat at the door is too much)
-    const scene = S.dog.met && !trick ? arrival.steps(taliKit()) : [];
+    const scene = S.dog.met && !trick && !called ? arrival.steps(taliKit()) : [];
+    if (called && S.dog.met && !trick) return talk([timed('dog', fresh(DOG.called)), () => { if (dogHere && mode === 'main') openTogether(); return 200; }], true);
     S.dog.met = true;
     if (sad) taliJoke(DOG.cheer, [...scene, ...hello]);
     else talk([...scene, ...hello], true);
@@ -3725,8 +3929,6 @@ function dogArrive() {
 
 // ---------- Lucky and Tali play together (js/together.js) ----------
 
-const TOGETHER_PER_VISIT = 1;
-const togetherLeft = () => (turbo() ? 99 : TOGETHER_PER_VISIT - (S.dog.games || 0));
 let tgRun = null, nextMomentAt = 0, leavingAt = 0;
 
 // the scene kit for his arrivals, moments and departures
@@ -3756,12 +3958,22 @@ function taliKit() {
   };
 }
 
-// "Play together": one game, picked for her (new ones first). In Turbo (for parents testing) a list of all eight.
+// she calls him to play: he comes running, and the list of their games is open as soon as he has said hello
+let taliCalled = false;
+function callTali() {
+  if (dogHere) return openTogether();
+  if (st.isNight(Date.now(), S.settings) && !turbo()) return say(fresh(LUCKY.taliSleeps));
+  taliCalled = true;
+  S.dog.forceUntil = Date.now() + DOG_STAY;
+  say(fresh(LUCKY.callTali));
+  sfx.bark();
+}
+
+// "Play together": she picks one of the eight, as many as she likes while he is here
 function openTogether() {
-  if (!turbo()) return startTogether(offerGames(S.dog.playedGames || [])[0]);
-  const list = TOGETHER;
+  const list = TOGETHER, stars = (id) => S.games.best['tg_' + id] || 0;
   const html = `<div class="game-list">${list.map((g) => `<button class="game-item" data-id="${g.id}">
-    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span></button>`).join('')}</div>`;
+    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span>${stars(g.id) ? `<i class="gi-best">${'⭐'.repeat(stars(g.id))}</i>` : ''}</button>`).join('')}</div>`;
   openSheet(`🐾 ${tr('playTogether')}`, html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     b.onclick = () => { sfx.tap(); closeSheet(); startTogether(list.find((g) => g.id === b.dataset.id)); };
   }));
@@ -3799,6 +4011,7 @@ function startTogether(game) {
       setTimeout(nextToast, 1500);
       nextMomentAt = Date.now() + 60e3;
       if (stars === null) return; // closed before the end
+      S.dog.stayUntil = Math.max(S.dog.stayUntil, Date.now() + 2 * 60e3); // time for another one
       S.games.best['tg_' + id] = Math.max(S.games.best['tg_' + id] || 0, stars);
       st.boost(S, 'fun', 15);
       renderStats();
@@ -3819,7 +4032,7 @@ function taliMoment(now) {
 
 // ---------- Tali's jokes ----------
 
-const JOKES_PER_VISIT = 3;
+const JOKES_PER_VISIT = 5;
 const jokesLeft = () => (turbo() ? 99 : JOKES_PER_VISIT - S.dog.jokes);
 // Roughly how long a line takes when spoken (Tali talks fast), so jokes keep their rhythm
 const pauseFor = (pair, min = 900, who = 'dog') => Math.max(min, 400 + pair[1].length * (who === 'lucky' ? 85 : 75)); // long enough for the clip
@@ -3932,7 +4145,7 @@ function replayIdiom(it) {
 // ---------- tongue twisters: Tali asks for one a visit, Lucky says it once (all of them, at three speeds, are in the
 // collection's English tab) ----------
 
-const TWISTERS_PER_VISIT = 1;
+const TWISTERS_PER_VISIT = 3;
 const twistersLeft = () => (turbo() ? 99 : TWISTERS_PER_VISIT - (S.dog.twisters || 0));
 const SPEEDS = [[0.85, '🐢'], [1.25, '🐇'], [1.7, '🚀']];
 
@@ -4010,7 +4223,7 @@ function goHome(silent, saidBye = false) {
 // Tali's visits happen while the child plays, not at set times, so there is nothing to miss:
 // in the day's first session always (after 1.5-3.5 minutes of play), in later ones 60% of the time,
 // at most 3 a day and 40 minutes apart. He stays about 6 minutes; never at night or while Lucky sleeps.
-const DOG_STAY = 6 * 60e3, DOG_GAP = 40 * 60e3, DOG_PER_DAY = 3;
+const DOG_STAY = 6 * 60e3, DOG_GAP = 20 * 60e3, DOG_PER_DAY = 6;
 let dogDueAt = null, lastActiveMs = 0;
 
 function planDog() {
@@ -4028,7 +4241,7 @@ function updateDog(now, asleep) {
     if (forced) { d.stayUntil = Math.max(d.stayUntil, d.forceUntil); d.forceUntil = 0; } // invited while here: he stays longer
     if (asleep && tgRun) tgRun.cancel();
     // time to go home (never in the middle of a joke or a game); at once when Lucky falls asleep
-    if (asleep || (now >= d.stayUntil && !chainQ.length && !tgRun)) { d.lastAt = now; dogLeave(asleep); st.save(S); }
+    if (asleep || (now >= d.stayUntil && !chainQ.length && !tgRun && ((!antics.busy() && now >= busyUntil) || now >= d.stayUntil + 90e3))) { d.lastAt = now; dogLeave(asleep); st.save(S); }
     else if (!asleep && !tgRun) taliMoment(now);
     return;
   }
@@ -4060,7 +4273,7 @@ function renderSleep(force = false) {
   const night = st.isNight(now, S.settings) && now >= (S.session.wakeUntil || 0);
   const done = !night && now >= S.session.napUntil && dayDone();
   const until = night || done ? st.nextWake(now, S.settings) : S.session.napUntil;
-  const key = `${night}-${done}-${until}-${S.lang}`;
+  const key = `${night}-${done}-${until}-${S.lang}-${strict()}`;
   if (!force && key === sleepKey) return;
   sleepKey = key;
   const m = MISSIONS[st.missionIndex(S, MISSIONS.length)];
@@ -4079,8 +4292,9 @@ function renderSleep(force = false) {
     <div class="sleep-content">
       <h1>${night ? tr('nightTitle') : done ? tr('dayDoneTitle') : tr('napTitle')} 🌙</h1>
       <p>${night ? tr('nightSub', { time }) : done ? tr('dayDoneSub', { time }) : tr('napSub', { time })}</p>
+      ${strict() ? '' : `<button class="btn wake-him">☀️ ${tr('wakeHim')}${S.settings.translate ? `<small>${T(other(), 'wakeHim')}</small>` : ''}</button>`}
       <div class="sleep-lucky">${nest.art()[0]}${luckyPic({ face: 'sleep', wear: S.wear })}${nest.art()[1]}<div class="zzz"><span>z</span><span>z</span><span>Z</span></div></div>
-      ${!night && !S.today.missionDone ? `<div class="card idea"><div class="muted">${tr('napIdea')}</div><div class="task"><span class="t-emoji">${m.emoji}</span>${bi(m.text)}</div></div>` : ''}
+      ${!night && !S.today.missionDone ? `<div class="card idea" role="button"><div class="muted">${tr('napIdea')}</div><div class="task"><span class="t-emoji">${m.emoji}</span>${bi(m.text)}</div></div>` : ''}
     </div>`;
   ui.overlay.querySelector('.sleep-lucky').onclick = (e) => {
     toast('🤫 ' + tr('shh'), 2000);
@@ -4101,8 +4315,12 @@ function renderSleep(force = false) {
     hop(t, 'tapped');
     if (t.dataset.tap === 'moon') sfx.note(523); else sfx.note(pick([784, 880, 988, 1175]));
   };
+  const idea = ui.overlay.querySelector('.idea');
+  if (idea) idea.onclick = () => { sfx.pop(); hop(idea, 'wiggle', 500); toast('🥷 ' + tr('napIdeaTap'), 3000); };
   ui.overlay.querySelector('.shooting').onclick = (e) => { e.currentTarget.classList.add('caught'); sfx.sparkle(); toast('🌠 ' + tr('wish'), 3000); };
   bindParentGear(ui.overlay.querySelector('.gear-sleep'));
+  const wk = ui.overlay.querySelector('.wake-him');
+  if (wk) wk.onclick = () => { if (wk.disabled) return; wk.disabled = true; sfx.yawn(); hop(ui.overlay.querySelector('.sleep-lucky'), 'wiggle', 900); setTimeout(() => { if (mode === 'sleep') wakeHim(); }, 900); };
 }
 
 function enterSleep() {
@@ -4126,13 +4344,15 @@ function enterSleep() {
 
 function exitSleep() {
   mode = 'main';
+  if (careRow && careRow !== 'story') buildActions();
   ui.overlay.className = 'overlay';
   ui.overlay.innerHTML = '';
   cover(false);
   renderLucky(true);
   pace.open();
   updateEvent(); // a new day may have brought a holiday
-  if (!holidayHi()) sayAuto(fresh(LUCKY.woke));
+  applyNinjaLook();
+  if (woken) { woken = false; setTemp('tired', 2600); hop(ui.lucky, 'stretchUp', 1600); sayAuto(fresh(st.isNight(Date.now(), S.settings) ? LUCKY.wokeNight : LUCKY.wokeByYou)); } else if (!holidayHi()) sayAuto(fresh(LUCKY.woke));
   if (!document.hidden) wokeAt = Date.now();
   sfx.happy();
 }
@@ -4152,7 +4372,32 @@ function sleepSoon(late = false) {
   return true;
 }
 
+// She has been playing for a while: he has an idea for a little break. Nothing closes; it is a move to do together.
+function breakIdea(now) {
+  if (turbo() || mode !== 'main' || S.session.activeMs < S.settings.sessionMin * 60e3) return;
+  if (sheetOpen || modalOpen || ask || chainQ.length || antics.busy() || now < busyUntil || now - lastInput > 60e3 || !pace.may(3, { id: 'break' })) return;
+  S.session.activeMs = 0; // (a new stretch of play begins: Tali may come again)
+  S.session.warned = false;
+  sayAuto(fresh(LUCKY.breakIdea));
+  setTemp('happy', 3200); hop(ui.lucky, 'stretchUp', 1600);
+}
+// Asleep, but she wants him: he wakes up. At night he stays up while she is with him, and lies down again soon after.
+const AWAKE = 15 * 60e3;
+function wakeHim() {
+  const now = Date.now();
+  S.session.napUntil = 0;
+  S.session.activeMs = 0;
+  S.session.warned = false;
+  if (st.isNight(now, S.settings)) S.session.wakeUntil = Math.max(S.session.wakeUntil || 0, now + AWAKE);
+  woken = true;
+  st.save(S);
+  loop();
+}
+let woken = false; // by her, just now
+let wasUp = false; // he was awake a second ago
+
 function startNap() {
+  S.session.wakeUntil = 0;
   S.session.napUntil = Date.now() + S.settings.napMin * 60e3;
   S.session.activeMs = 0;
   S.session.warned = false;
@@ -4166,7 +4411,7 @@ function askBed() {
   showModal({
     art: luckyPic({ face: 'tired', wear: S.wear }),
     title: tr('putToBed'),
-    text: tr('bedTill', { time: fmtTime(Date.now() + S.settings.napMin * 60e3) }),
+    text: tr(strict() ? 'bedTill' : 'bedTillSoft', { time: fmtTime(Date.now() + S.settings.napMin * 60e3) }),
     buttons: [
       { label: `🌙 ${tr('yes')}`, onClick: () => {
         say(fresh(S.pet.energy < 45 ? [...LUCKY.bedSleepy, ...LUCKY.bedThanks] : LUCKY.bedNotSleepy));
@@ -4222,7 +4467,7 @@ function askPassword() {
     const ask = () => {
       pwCard(host, tr('pwHint'), [''], ([a], err) => {
         if (!passwordOk(a)) return err(tr('pwWrong'));
-        adminUntil = Date.now() + 10 * 60e3;
+        adminUntil = Date.now() + 3 * 60e3;
         done();
         openParent();
       }, done);
@@ -4256,7 +4501,7 @@ function setTurbo(on) {
     });
   } else {
     confirmBox(tr('turboOffTitle'), tr('turboOffText'), tr('turboOff'), () => {
-      if (st.restoreSnapshot()) location.reload();
+      if (st.restoreSnapshot(S.settings)) location.reload();
       else { S.turbo = false; st.save(S); renderTop(); openParent(); }
     });
   }
@@ -4292,7 +4537,7 @@ const TURBO_TOOLS = [
 
 function openParent() {
   const s = S.settings;
-  const sel = (key, opts, fmt = (v) => v) => `<select data-k="${key}">${opts.map((o) => `<option value="${o}" ${String(s[key]) === String(o) ? 'selected' : ''}>${fmt(o)}</option>`).join('')}</select>`;
+  const sel = (key, opts, fmt = (v) => v) => `<select data-k="${key}">${(opts.includes(s[key]) ? opts : [...opts, s[key]]).map((o) => `<option value="${o}" ${String(s[key]) === String(o) ? 'selected' : ''}>${fmt(o)}</option>`).join('')}</select>`;
   const times = (from, to) => { const r = []; for (let m = from; m <= to; m += 30) r.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${m % 60 ? '30' : '00'}`); return r; };
   const tog = (key) => `<label class="switch"><input type="checkbox" data-k="${key}" ${s[key] ? 'checked' : ''}><i></i></label>`;
   const played = Math.round((S.playedMs[st.today(S).date] || 0) / 60e3);
@@ -4300,11 +4545,13 @@ function openParent() {
   const viewed = Math.round((S.viewMs[st.today(S).date] || 0) / 60e3);
   const html = `<div class="card"><b>${tr('playedToday', { n: played })}</b><br>${tr('viewedToday', { n: viewed })}${mood ? `<br>${tr('moodToday')}: ${mood[1]} ${tr('mood_' + mood[0])}` : ''}</div>
     <div class="form">
-      <label>${tr('sessionLen')}${sel('sessionMin', [5, 10, 15, 20, 25, 30, 45], (v) => `${v} ${tr('min')}`)}</label>
+      <label>${tr('strict')}${tog('strict')}</label>
+      <p class="muted">${tr(s.strict ? 'strictOn' : 'strictOff')}</p>
+      ${s.strict ? `<label>${tr('sessionLen')}${sel('sessionMin', [5, 10, 15, 20, 25, 30, 45], (v) => `${v} ${tr('min')}`)}</label>
       <label>${tr('napLen')}${sel('napMin', [15, 30, 60, 90, 120], (v) => `${v} ${tr('min')}`)}</label>
       <label>${tr('gamesPerRound')}${sel('gamesPerRound', [2, 3, 4, 5, 6])}</label>
       <label>${tr('roundGap')}${sel('roundGapMin', [60, 90, 120, 180, 240], (v) => `${String(v / 60).replace('.', S.lang === 'ru' ? ',' : '.')} ${tr('hours')}`)}</label>
-      <label>${tr('dailyMax')}${sel('dailyMax', [30, 45, 60, 90, 120, 180, 0], (v) => (v ? `${v} ${tr('min')}` : tr('noLimit')))}</label>
+      <label>${tr('dailyMax')}${sel('dailyMax', [30, 45, 60, 90, 120, 180, 0], (v) => (v ? `${v} ${tr('min')}` : tr('noLimit')))}</label>` : ''}
       <label>${tr('bedtime')}${sel('bedtime', times(19 * 60, 23 * 60))}</label>
       <label>${tr('wake')}${sel('wake', times(6 * 60, 9 * 60))}</label>
       <label>${tr('sound')}${tog('sound')}</label>
@@ -4334,15 +4581,16 @@ function openParent() {
     <p class="muted center app-version">Lucky v${VERSION} · build ${BUILD}</p>`;
   openSheet('⚙️ ' + tr('parent'), html, (root) => {
     root.querySelectorAll('select').forEach((x) => {
-      x.onchange = () => { s[x.dataset.k] = /Min$|PerRound$|Max$/.test(x.dataset.k) ? Number(x.value) : x.value; st.save(S); loop(); };
+      x.onchange = () => { s[x.dataset.k] = /Min$|PerRound$|Max$/.test(x.dataset.k) ? Number(x.value) : x.value; S.session.warned = st.today(S).dayWarned = false; st.save(S); loop(); };
     });
     root.querySelectorAll('input[type=checkbox]').forEach((x) => {
-      x.onchange = () => { s[x.dataset.k] = x.checked; setSound(s.sound); setVoice(s.voice); st.save(S); updateEvent(); };
+      x.onchange = () => { s[x.dataset.k] = x.checked; setSound(s.sound); setVoice(s.voice); st.save(S); updateEvent(); if (x.dataset.k === 'strict') { const y = root.scrollTop; loop(); openParent(); ui.sheet.scrollTop = y; } };
     });
     root.querySelector('.wake').onclick = () => {
       S.session.napUntil = 0;
       S.session.activeMs = 0;
       S.session.warned = false;
+      if (dayDone()) st.today(S).lifted = true; // the day's limit too, for today
       // At night: wake him until the morning (this night only); next night Lucky sleeps on schedule
       if (st.isNight(Date.now(), s)) { S.session.wakeUntil = st.nextWake(Date.now(), s); toast('⏰ ' + tr('wokeByParent', { time: fmtTime(S.session.wakeUntil) }), 3500); }
       st.save(S);
@@ -4430,8 +4678,15 @@ function moodEvents(now, T0) {
 
 function loop() {
   const now = Date.now();
+  clockBack(now);
+  if (clockBack.on && !modalOpen && !sheetOpen && (mode === 'main' || mode === 'sleep')) { newVersion(); return; }
   st.applyDecay(S, now);
   const T0 = st.today(S, now);
+  // at night he stays up while she is with him: the clock doesn't put him to sleep under her hands
+  if (!strict() && !turbo() && wasUp && !document.hidden && userActive() && st.isNight(now, S.settings) && now >= S.session.napUntil) {
+    if ((S.session.wakeUntil || 0) <= now && mode === 'main' && now >= busyUntil && !ask && !chainQ.length) sayAuto(fresh(LUCKY.lateNight));
+    S.session.wakeUntil = Math.max(S.session.wakeUntil || 0, now + AWAKE);
+  }
   let asleep = turbo() ? now < S.session.napUntil : (st.isAsleep(S, now) || dayOver(T0, now));
 
   const dt = Math.max(0, Math.min(now - (S.session.lastAt || now), 5000));
@@ -4443,7 +4698,7 @@ function loop() {
     S.session.activeMs += dt;
     S.playedMs[T0.date] = (S.playedMs[T0.date] || 0) + dt;
     const limit = S.settings.sessionMin * 60e3;
-    if (!turbo() && (mode === 'main' || mode === 'wash' || mode === 'brush' || mode === 'nest' || mode === 'train' || mode === 'show' || mode === 'checkup' || mode === 'edit')) {
+    if (!strict()) breakIdea(now); else if ((mode === 'main' || mode === 'wash' || mode === 'brush' || mode === 'nest' || mode === 'train' || mode === 'show' || mode === 'checkup' || mode === 'edit')) {
       if (!S.session.warned && S.session.activeMs >= limit - 60e3 && sleepSoon(S.session.activeMs >= limit + 30e3)) { S.session.warned = true; S.session.warnedAt = now; }
       const dayLimit = S.settings.dailyMax * 60e3, played = S.playedMs[T0.date] || 0; // the day's limit: the same minute's notice
       if (dayLimit && !T0.dayWarned && played >= dayLimit - 60e3 && sleepSoon(played >= dayLimit + 30e3)) { T0.dayWarned = true; T0.dayWarnedAt = now; }
@@ -4467,19 +4722,23 @@ function loop() {
     asleep = turbo() ? now < S.session.napUntil : (st.isAsleep(S, now) || dayOver(T0, now));
   }
 
-  if (asleep && mode !== 'game' && mode !== 'mission') {
+  if (asleep && !['game', 'mission', 'together'].includes(mode)) {
     if (mode !== 'sleep') enterSleep(); else renderSleep();
   } else if (!asleep && mode === 'sleep') exitSleep();
+  wasUp = !asleep;
 
   pace.tick(now, mode !== 'main' || sheetOpen || modalOpen || !!ask || chainQ.length > 0 || now < busyUntil || !!stories.running(), antics.busy(), modalOpen);
   updateDog(now, asleep);
-  if (tick % 60 === 0) updateEvent();
+  if (tick % 60 === 0 || loop.day !== T0.date) { loop.day = T0.date; updateEvent(); } // (at midnight at once: "tonight" isn't tonight any more)
   ui.scene.classList.toggle('evening', st.minutesToBed(now, S.settings) <= 60 || (EV?.id === 'halloween' && EV.stage >= 4));
 
   flushPending(now);
   checkPlan(T0);
   // what wants her, the most important first: each waits for its turn (pace.js), and the small things keep quiet for it
+  openLevels();
   ownPresents();
+  birthdayCard();
+  if (tick % 15 === 0 && plain() && !careRow && userActive()) holidayHi(); // a holiday that began at midnight, or a greeting that couldn't be said
   stories.tick(now);
   maybeMood(T0);
   maybeCheckupBag(now);
@@ -4490,7 +4749,7 @@ function loop() {
   moodEvents(now, T0);
   needCues(now);
   if (tick % 10 === 0) checkBadges();
-  if (tick % 60 === 0) applyNinjaLook();
+  if (tick % 15 === 0) applyNinjaLook(); // (the light and the first snow too: soon after he has finished what he does)
   mind.tick(now);
   maybeVisitor(now);
   maybeLocHint();
@@ -4513,11 +4772,14 @@ function loop() {
 // window opens by itself: one present stands on the grass (with how many there are), and she opens it when she likes
 function waiting() {
   if (!S.onboarded || turbo()) return [];
-  return [S.hearts >= st.levelNeed(S.level) ? () => award(st.addHearts(S, 0, 'settle', 0)) : null, keptPresent(), nicholasPresent(), collectionNews() ? () => collectionCheck() : null].filter(Boolean);
+  const due = (S.levelsDue || []).filter((l) => !levelsQueued.has(l) && !levelsFresh.has(l));
+  return [...due.map((l) => () => showLevel(l)), S.level >= FINALE_LEVEL && !S.finaleDone && !finale.queued && !due.includes(FINALE_LEVEL) ? finale : null,
+    keptPresent(), nicholasPresent(), collectionNews() ? () => collectionCheck() : null].filter(Boolean);
 }
 function ownPresents(now = false) {
   let b = ui.scene.querySelector('.surprise.own');
   if (mode !== 'main' || modalOpen) return;
+  if (S.onboarded && !turbo() && S.hearts >= st.levelNeed(S.level)) { (S.levelsDue ||= []).push(...st.addHearts(S, 0, 'settle', 0).ups); st.save(S); renderTop(); } // levels her hearts already reach
   const list = waiting();
   if (!list.length) { b?.remove(); return; }
   if (!b) {
@@ -4529,13 +4791,20 @@ function ownPresents(now = false) {
     b.onclick = (e) => { e.stopPropagation(); if (mode !== 'main' || modalOpen) return; const open = waiting()[0]; b.remove(); sfx.pop(); open?.(); };
     ui.scene.appendChild(b);
   }
-  b.dataset.n = list.length;
+  if (b.dataset.n !== String(list.length)) { b.dataset.n = list.length; b.querySelector('i').textContent = list.length; }
 }
 
 // Returns how long the player was away. A long break also counts as rest.
 // A long break without activity also counts as rest
 const restGap = () => Math.min(20, S.settings.napMin) * 60e3;
 
+// The phone's clock was ahead and has been put right: nothing may wait for times that haven't come yet
+function clockBack(now = Date.now()) {
+  if (now >= (S.session.lastAt || 0) - 90e3) return;
+  st.heal(S, now);
+  S.session.lastAt = now;
+  clockBack.on = true; // what is only remembered while the game is open starts anew too, as soon as she is at the main screen
+}
 function resume() {
   const now = Date.now();
   const gap = now - (S.session.activeAt || S.session.lastAt || now);
@@ -4552,22 +4821,33 @@ document.addEventListener('pointerdown', () => {
   if (away > 120e3 && mode === 'main') setTimeout(() => maybeIdiom('back', 0.35), 350);
 }, { capture: true });
 window.addEventListener('blur', () => silence());
-window.addEventListener('focus', () => { lastInput = Date.now(); lastSpeech = Date.now(); });
+window.addEventListener('focus', () => { lastInput = Date.now(); lastSpeech = Date.now(); askAgain(); });
+window.addEventListener('storage', (e) => { if (e.key === st.KEY && e.newValue && document.hidden) st.leaveSaving(); });
 
 const newVersion = () => { st.save(S); location.reload(); };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { silence(); st.save(S); return; }
-  if (newVersion.waits && (mode === 'main' || mode === 'sleep')) { newVersion(); return; } // before the hello: the new version says it
+  if (document.hidden) { if (hiTimer) { clearTimeout(hiTimer); hiTimer = 0; hiOn = ''; } silence(); st.save(S); return; } // (a greeting cut off is said again)
+  if (st.wasLeft()) { location.reload(); return; } // she has played in the other copy meanwhile
+  if (newVersion.waits && !modalOpen && (mode === 'main' || mode === 'sleep')) { newVersion(); return; } // before the hello: the new version says it
+  clockBack();
   const gap = resume();
+  askAgain();
   if (gap > 5 * 60e3) pace.open();
   lastInput = Date.now();
   lastSpeech = Date.now();
   loop();
-  updateEvent(); // the app may have slept in memory overnight: the holiday look and greeting are today's
+  updateEvent(); // the app may have slept in memory overnight: the light, the holiday look and greeting are today's
+  applyNinjaLook();
   // one hello: if he has just woken up and said good morning, that was it
   if (mode === 'main' && Date.now() - wokeAt > 2000 && !holidayHi() && gap > 3 * 3600e3) sayAuto(fresh(LUCKY.welcomeBack));
 });
 window.addEventListener('pagehide', () => st.save(S));
+
+// A picture that didn't come (the network went before everything was stored) leaves no broken square, and is drawn when
+// the network is back
+let missing = false;
+document.addEventListener('error', (e) => { const t = e.target; if (!t?.matches?.('image, img:not(.em)')) return; missing = true; t.style.visibility = 'hidden'; }, true);
+window.addEventListener('online', () => { if (missing) setTimeout(() => { missing = false; renderBg(); renderDecor(); renderLucky(true); refreshBar(); renderTop(); }, 900); });
 
 // After a rotation iOS can leave the page scrolled or keep stale sizes: reset and redraw once upright
 let rotateT = 0;
@@ -4609,16 +4889,18 @@ const nicholasDay = (d = new Date()) => (d.getMonth() === 11 ? { 5: 'eve', 6: 'g
 
 // In a holiday's last week the day's first greeting is about it: on the eve its own line, on the day the greeting
 // (the decorations are out for three weeks, the greeting only in the last one)
+let hiOn = '', hiTimer = 0; // the greeting that is being said now (written down when it is over, so that a reload in the middle doesn't take it away)
 function holidayGreeting() {
   const T0 = st.today(S), nick = EV?.id === 'christmas' && EV.stage >= 3 && !EV.preview && nicholasDay();
   if (nick) {
-    if (T0.holidayHi === 'nicholas') return null;
-    T0.holidayHi = 'nicholas';
+    if (T0.holidayHi === 'nicholas' || hiOn === T0.date + 'nicholas') return null;
+    hiOn = T0.date + 'nicholas';
     return LUCKY.holiday.nicholas[nick];
   }
   const H = EV && EV.stage >= 3 && EV.days <= 7 && LUCKY.holiday[EV.id];
-  if (!H || T0.holidayHi === EV.id) return null;
-  T0.holidayHi = EV.id;
+  if (!H || T0.holidayHi === EV.id || hiOn === T0.date + EV.id) return null;
+  if (EV.days < 0 && Date.now() - (S.hiDays?.[EV.id] || 0) < 30 * 864e5) return null; // she had it on the day itself
+  hiOn = T0.date + EV.id;
   return EV.stage >= 4 ? H.greet : EV.days === 1 && H.eve ? H.eve : H.idle;
 }
 
@@ -4629,8 +4911,10 @@ function holidayHi() {
   const hol = holidayGreeting();
   if (!hol) return false;
   setTemp('happy', 1500);
+  const T0 = st.today(S), id = hiOn.slice(T0.date.length), day = EV.days === 0 && !EV.preview;
+  const said = (ms) => { clearTimeout(hiTimer); hiTimer = setTimeout(() => { hiTimer = 0; T0.holidayHi = id; if (day) (S.hiDays ||= {})[id] = Date.now(); st.save(S); if (id === 'nicholas') ownPresents(true); }, ms); }; // (his present is there at once)
   // on New Year's Day the countdown is the greeting (it ends with "Happy New Year!" and fireworks)
-  if (EV.id === 'newyear' && EV.days === 0) { setTimeout(() => { if (mode === 'main' && !antics.busy() && !ask) antics.countdown(); else sayAuto(fresh(hol)); }, 1200); return true; }
+  if (EV.id === 'newyear' && EV.days === 0) { said(9000); setTimeout(() => { if (mode === 'main' && !antics.busy() && !ask) antics.countdown(); else sayAuto(fresh(hol)); }, 1200); return true; }
   // on the day itself the greeting goes on in Ukrainian (her birthday, Independence Day)
   const more = EV.days === 0 && hol === LUCKY.holiday[EV.id]?.greet ? LUCKY.holiday[EV.id].hello || [] : [];
   let ms = 4000;
@@ -4639,8 +4923,7 @@ function holidayHi() {
     ms = lines.reduce((sum, l) => sum + l[3], 1500);
     talk(lines);
   } else sayAuto(fresh(hol));
-  if (EV.id === 'birthday' && EV.days === 0) setTimeout(birthdayCard, ms);
-  if (st.today(S).holidayHi === 'nicholas') setTimeout(() => ownPresents(true), ms); // his present is there at once
+  said(ms); // (then on her birthday the card, see birthdayCard)
   return true;
 }
 
@@ -4648,10 +4931,9 @@ function holidayHi() {
 // her age is never in the game, so it doesn't say how old she is)
 function birthdayCard() {
   const y = new Date().getFullYear();
-  if (!EV || EV.id !== 'birthday' || EV.days !== 0 || S.bdCard === y || !S.onboarded) return;
-  if (mode !== 'main') { setTimeout(birthdayCard, 5000); return; }
-  if (!EV.preview) S.bdCard = y; // a parent's preview doesn't use up the real one
-  st.save(S);
+  if (!EV || EV.id !== 'birthday' || EV.days !== 0 || S.bdCard === y || !S.onboarded || birthdayCard.shown || st.today(S).holidayHi !== 'birthday' || careRow || !plain()) return;
+  birthdayCard.shown = true;
+  const seen = () => { if (EV?.preview) return; S.bdCard = y; st.save(S); }; // (a parent's preview doesn't use up the real one)
   const tiles = [['📅', S.days.length, 'bdDays'], ['😂', S.jokes.heard.length, 'bdJokes'], ['🥷', S.ninja.scroll.length, 'bdMissions'], ['⭐', S.stickers.length, 'bdStickers'],
     ...(S.stats.best_keepy ? [['⚽', S.stats.best_keepy, 'bdKeepy']] : [])];
   showModal({ cls: 'bd-host', custom: (host, done) => {
@@ -4661,7 +4943,7 @@ function birthdayCard() {
       <p class="bd-belt">🥋 ${tr('bdBelt', { x: L(BELTS[S.belt].name) })}</p>
       <p class="bd-sign">${tr('bdSign', { dog: dogName(S.lang) })}</p>
       <div class="m-btns"><button class="btn pink">${tr('bdThanks')}</button></div></div>`;
-    host.querySelector('.btn').onclick = () => { sfx.happy(); confetti(); done(); };
+    host.querySelector('.btn').onclick = () => { seen(); sfx.happy(); confetti(); done(); };
   } });
 }
 
@@ -4726,8 +5008,8 @@ function start() {
   // a tap anywhere else closes the menu (before it does its own thing), a choice in it too
   document.addEventListener('pointerdown', (e) => { if (!ui.menu.hidden && !e.target.closest('#menu, #menuBtn')) toggleMenu(false); }, true);
   ui.menu.addEventListener('click', (e) => { if (e.target.closest('.mi')) toggleMenu(false); });
-  $('#menuBtn').onclick = () => { finishWash(); finishBrush(); sfx.tap(); toggleMenu(); };
-  ui.stats.onclick = () => { finishWash(); finishBrush(); if (mode === 'main') { sfx.tap(); openNeeds(); } };
+  $('#menuBtn').onclick = () => { leaveCare(); sfx.tap(); toggleMenu(); };
+  ui.stats.onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openNeeds(); } };
   $('#beltChip').onclick = () => {
     if (mode !== 'main') return;
     sfx.tap();
@@ -4736,10 +5018,10 @@ function start() {
     openDojo();
   };
   $('#sleepBtn').onclick = () => { sfx.tap(); askBed(); };
-  $('#wordBtn').onclick = () => { finishWash(); finishBrush(); if (mode === 'main') { sfx.tap(); openPhrase(); } };
-  $('#editBtn').onclick = () => { finishWash(); finishBrush(); sfx.tap(); startEdit(); };
-  $('#eventBtn').onclick = () => { finishWash(); finishBrush(); if (mode === 'main') { sfx.tap(); openCalendar(); } };
-  $('#lvlCard').onclick = () => { finishWash(); finishBrush(); if (mode === 'main') { sfx.tap(); openPlan(); } };
+  $('#wordBtn').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openPhrase(); } };
+  $('#editBtn').onclick = () => { leaveCare(); sfx.tap(); startEdit(); };
+  $('#eventBtn').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openCalendar(); } };
+  $('#lvlCard').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openPlan(); } };
   bindParentGear($('#gearBtn'));
   lastSpeech = Date.now();
   loop();
@@ -4770,7 +5052,7 @@ navigator.storage?.persist?.().catch(() => {}); // ask the phone not to clear th
 
 
 if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, pan: (d) => life.pan(d, true), st, loop, mind, tali, stories, nest, pace, showPlace: (w, k) => { S.bg = w; S.loc = k === w ? {} : { [w]: k }; renderBg(); renderDecor(); }, feed: (id) => feed(FOODS.find((f) => f.id === id)), ask: () => ask, sign: (id) => mind.show(SIGNS.find((x) => x.id === id)), askSign: (id) => { lastInput = Date.now(); busyUntil = 0; askSign(SIGNS.find((x) => x.id === id)); }, book: () => openBook(), save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
-  talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), level: (n) => showModal({ custom: (host, done) => revealLevel(host, n, done) }), toast: (html) => toast(html), frog: () => showFrog(true), dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
+  talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), level: (n) => showModal({ custom: (host, done) => revealLevel(host, n, done) }), toast: (html) => toast(html), frog: () => showFrog(true), surprise: () => showSurprise(), levelUp: () => { S.hearts = st.levelNeed(S.level) - 1; award(st.addHearts(S, 1, 'turbo', Infinity)); }, dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
   game: (id) => startGame(GAMES.find((g) => g.id === id) || BRAIN_GAMES.find((g) => g.id === id) || Object.values(HOLIDAY_GAMES).flat().find((g) => g.id === id)), together: (id) => startTogether(TOGETHER.find((g) => g.id === id)), taliMoment: () => { nextMomentAt = 0; taliMoment(Date.now()); }, taliLeave: () => dogLeave(), wish: () => wishOf(), goLoc: (d) => goLoc(d), place: () => sceneKey(), checkup: () => startCheckup(), checkupState: () => checkup && { step: checkup.step, w: checkup.weight, ready: !!checkup.ready }, trainWin: () => !!(train && train.win && !train.clicked && Date.now() >= train.win.from && Date.now() <= train.win.to), ask: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); },
   startHoliday: (g) => startGame(g), trick: (k) => tricks.force(k), tricks: () => tricks.names(), touch: (g, part, dir) => tricks.touch(g, part, { dir }),
   now: () => ({ mode, chain: chainQ.length, keep: chainKeep, held: !!chainHeld, busy: antics.busy(), modalOpen, sheetOpen, ask: !!ask, modalQ: modalQ.length }) };

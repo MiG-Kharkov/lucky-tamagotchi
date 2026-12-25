@@ -51,7 +51,7 @@ for (const j of JOKES) {
 // Fun English: Lucky's sayings (in context and what they mean) and tongue twisters (one clip, played at three speeds)
 for (const it of IDIOMS) { addPair('lucky', it.say); addPair('lucky', it.mean); }
 for (const tw of TWISTERS) addPair('lucky', tw.t);
-for (const k of ['noGames', 'tooTired', 'quizQ']) addPair('lucky', [STR.ru[k], STR.en[k]]);
+for (const k of ['noGames', 'quizQ']) addPair('lucky', [STR.ru[k], STR.en[k]]);
 // The games: Lucky reads a game's rules from its card (🔊), and talks in the brain games (their demos, hints, cheers)
 for (const k of Object.keys(STR.en)) if (/^g_.+_hint$/.test(k)) addPair('lucky', [STR.ru[k], STR.en[k]]);
 walk('lucky', BRAIN_LINES);

@@ -228,7 +228,7 @@ ${h.flower(98, 688, '#FFD23F', 0.8)}${h.flower(306, 690, '#FF7AB8', 0.8)}
     const whole = (c) => c.el.closest('.zs-thing') || c.el;
     const part = (c, sel) => { const e = whole(c).querySelector(sel); return e ? centerOf(e) : [c.x, c.y]; };
     // a point of the picture (in the picture's own units) on the scene
-    const svgPt = (el, x, y) => { const m = el.getScreenCTM(), s = sceneRect(); return [m.a * x + m.c * y + m.e - s.left, m.b * x + m.d * y + m.f - s.top]; };
+    const svgPt = k.svgPoint;
     // a point along the rainbow slide, t from 0 (the top) to 1 (the cloud at its foot)
     const along = (c, t) => {
       const p = c.el.querySelector('.zs-rbline');

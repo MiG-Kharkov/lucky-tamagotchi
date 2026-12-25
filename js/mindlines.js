@@ -104,7 +104,7 @@ export const STORIES = {
   lost: { e: '🔎', name: ['Как мы нашли пропажу', 'The day we found it'],
     start: [['Где же моя игрушка? Посмотри вокруг: потяни картинку!', 'Where did my toy go? Look around: drag the picture!']], near: [['Тепло, тепло!', 'Warm, warmer!']], end: [['Нашла! У тебя глаза как у совы!', 'You found it! You have the eyes of an owl!']] },
   butterfly: { e: '🦋', name: ['Бабочка на носу', 'The butterfly on his nose'],
-    start: [['Тсс… На меня села бабочка. Не трогай ничего, замри!', "Shh… a butterfly is sitting on me. Don't touch anything, freeze!"]], away: [['Улетела… Подождём, она вернётся.', "It flew off… Let's wait, it'll be back."]], end: [['Она мне доверилась! Ты видела?', 'It trusted me! Did you see that?']] },
+    start: [['Тсс… На меня села бабочка. Не трогай ничего, замри!', "Shh… a butterfly is sitting on me. Don't touch anything, freeze!"]], away: [['Улетела… Подождём, она вернётся.', "It flew off… Let's wait, it'll be back."], ['Тсс, она снова летит! Убери пальчик и замри.', "Shh, here it comes again! Take your finger away and freeze."]], gone: [['Полетела домой. Прилетит в другой раз!', "It's flown home. It'll come another day!"]], end: [['Она мне доверилась! Ты видела?', 'It trusted me! Did you see that?']] },
   salad: { e: '🥗', name: ['Наш первый салат', 'Our garden salad'],
     start: [['Сделаем салат? Клади только то, что можно кроликам!', 'Shall we make a salad? Only things a bunny can eat!']], end: [['Лучший салат на свете. Шеф, спасибо!', 'The best salad in the world. Thank you, chef!']] },
   dig: { e: '⛏️', name: ['Клад под лапами', 'Treasure under our paws'],

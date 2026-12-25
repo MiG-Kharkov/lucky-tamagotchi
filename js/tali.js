@@ -102,17 +102,19 @@ export function createTali(api) {
 
   // ---------- with Lucky ----------
   // she called Lucky over: Tali comes too, and he is quicker
+  // px: on the screen; he himself runs in the wide world, which the camera may have turned
+  const off = () => (life.panTo / (ui.scene.clientWidth || 390)) * 100;
   function come(px, up) {
     if (!api.here()) return;
     const s = begin('come');
     sfx.bark();
-    go(s, px + 27 <= 93 ? Math.max(54, px + 27) : clamp(px - 30, 10, 92), // beside him, on the side where there is room
+    go(s, (px + 27 <= 93 ? Math.max(54, px + 27) : clamp(px - 30, 10, 92)) - off(), // beside him, on the side where there is room
       clamp(up, 0, 0.8), () => { cls('hop', 700); at(s, 4200, () => home(s)); }, 1.4);
   }
   // the ball comes his way: he jumps for it; then() when he has it, at the point where it is
   function catchBall(px, up, ms, then) {
     const s = begin('ball');
-    go(s, clamp(px, 56, 92), clamp(up, 0, 0.6), null, 2);
+    go(s, clamp(px, 56, 92) - off(), clamp(up, 0, 0.6), null, 2);
     at(s, ms, () => { cls('d-leap', 650); sfx.bark(); face('happy'); then(headAt()); at(s, 1200, () => home(s)); });
   }
 

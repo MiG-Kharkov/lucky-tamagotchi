@@ -316,10 +316,7 @@ svg.za-c1 .za-p0, svg.za-c2 .za-p0, svg.za-c3 .za-p0 { opacity: 0; }
     const svgOf = (el) => el.ownerSVGElement || el;
     // a point of the picture (400×700) in the scene's pixels
     const pt = (el, x, y) => {
-      const m = svgOf(el).getScreenCTM?.(), s = sceneRect();
-      if (!m) return [x, y];
-      const p = new DOMPoint(x, y).matrixTransform(m);
-      return [p.x - s.left, p.y - s.top];
+      return k.svgPoint(svgOf(el), x, y);
     };
     const part = (c, sel) => { const e = c.el.querySelector(sel); return e ? centerOf(e) : [c.x, c.y]; };
     // a class for a while (its animation may be on the thing's parts, so not api.hop: that one ends with the press's bounce)

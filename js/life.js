@@ -132,9 +132,13 @@ export function createLife({ ui, awake = () => true, still = matchMedia('(prefer
     room(k) { wide = k; if (!k) { S.pan.to = 0; S.pan.x = 0; } },
     // keep: the camera stays where she turned it (while she decorates)
     pan(dx, keep = false) { const lim = (ui.scene.clientWidth || 390) * 0.46 * wide; S.pan.x = S.pan.to = clamp(S.pan.x + dx, -lim, lim); S.pan.v = 0; backAt = keep ? 0 : t + 6; },
+    // turns by itself to a place of the wide world (px: how far the picture goes) and stays for secs, or until she turns it (0)
+    turn(px, secs = 0) { const lim = (ui.scene.clientWidth || 390) * 0.46 * wide; S.pan.to = clamp(px, -lim, lim); if (still) S.pan.x = S.pan.to; backAt = secs ? t + secs : 0; },
+    back(secs) { if (Math.abs(S.pan.to) > 1) backAt = t + secs; },
     // coming to a new place: the camera glides in from the side and stops at him
     arrive(dir) { if (still || !wide) return; S.pan.x = dir * (ui.scene.clientWidth || 390) * 0.4 * wide; S.pan.v = 0; S.pan.to = 0; backAt = 0; },
     get panX() { return S.pan.x; },
+    get panTo() { return S.pan.to; }, // where it will be when it has stopped
     home() { backAt = 0; S.pan.to = 0; },
     away: () => Math.abs(S.pan.to) > 24,
     air: (kind) => sky.kind(kind),

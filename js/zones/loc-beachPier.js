@@ -246,8 +246,7 @@ ${h.cloud(160, 258, 0.52)}${h.cloud(26, 302, 0.48, 'slow')}
     // a part of a thing, or a point of the picture (400×700), in the scene's pixels
     const spot = (c, sel) => { const e = c.el.querySelector(sel); return e ? centerOf(e) : [c.x, c.y]; };
     const svgPt = (c, x, y) => {
-      const m = c.el.ownerSVGElement?.getScreenCTM(), s = sceneRect();
-      return m ? [m.a * x + m.e - s.left, m.d * y + m.f - s.top] : [c.x, c.y];
+      return c.el.ownerSVGElement ? k.svgPoint(c.el.ownerSVGElement, x, y) : [c.x, c.y];
     };
     const off = (y = 40) => [sceneRect().width + 50, y];
     // the parts that belong together: the lighthouse's lantern and tower, the pier and its lifebuoy post

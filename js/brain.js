@@ -296,6 +296,7 @@ function runRemember(ctx) {
       grid.classList.remove('covered');
       grid.querySelectorAll('.bg-cell').forEach((c) => { if (want.includes(+c.dataset.i)) c.classList.add('good'); });
     }, 400));
+    if (round + 1 >= ROUNDS) ctx.won = points;
     timers.push(setTimeout(() => { if (++round >= ROUNDS) ctx.finish(points); else newRound(); }, 2200));
   }
   // the demo: three shapes, two of them pink; Lucky remembers, taps "Got it!" and finds the pink ones
@@ -371,11 +372,13 @@ function runChain(ctx) {
   }
   // the first number of a new sum is the last answer: it lands with a hop
   const show = (landed = false) => { sum.innerHTML = `<span class="ch-a${landed ? ' landed' : ''}">${cur.a}</span> ${cur.op} ${cur.b} = <b class="ch-in${input ? '' : ' empty'}">${input || '?'}</b>`; };
+  let wrongT = 0;
   function key(k) {
     if (step >= STEPS) return;
     sfx.tap();
     idle.reset();
     hand.hide();
+    if (wrongT) { clearTimeout(wrongT); wrongT = 0; input = ''; } // she is quicker than the wrong answer goes away
     if (k === '⌫') { input = input.slice(0, -1); show(); return; }
     if (input.length >= 3) return;
     input += k;
@@ -389,7 +392,7 @@ function runChain(ctx) {
       n = cur.r;
       step++;
       if (flow?.on) return; // the demo sets its own next sum
-      if (step >= STEPS) { hud(); timers.push(setTimeout(() => ctx.finish(points), 700)); return; }
+      if (step >= STEPS) { hud(); timers.push(ctx.finishSoon(points, 700)); return; }
       next();
     } else {
       missed = true;
@@ -398,7 +401,7 @@ function runChain(ctx) {
       sum.classList.add('shake');
       sayOne(lucky, BL.oops, 'sad');
       if (aid.hidden) showAid(); // a wrong answer: the blocks come out to help
-      timers.push(setTimeout(() => { input = ''; show(); }, 500));
+      timers.push(wrongT = setTimeout(() => { wrongT = 0; input = ''; show(); }, 500));
     }
   }
   stage.querySelectorAll('.ch-key:not(.blank)').forEach((b) => { b.onclick = () => key(b.dataset.k); });
@@ -572,7 +575,7 @@ function runSquares(ctx) {
       if (over) return;
       secs--;
       hud();
-      if (secs <= 0) { over = true; ticker.stop(); sfx.levelup(); clearHint(); timers.push(setTimeout(() => ctx.finish(points), 600)); }
+      if (secs <= 0) { over = true; ticker.stop(); sfx.levelup(); clearHint(); timers.push(ctx.finishSoon(points, 600)); }
     });
   }
   ensureStart();
@@ -700,6 +703,7 @@ function runWho(ctx) {
       points += tries ? 100 : 200;
       if (tries) lucky.say(null, 'happy'); else sayOne(lucky, BL.yay, 'happy');
       hud();
+      if (round + 1 >= ROUNDS) ctx.won = points;
       timers.push(setTimeout(() => { if (++round >= ROUNDS) ctx.finish(points); else newRound(); }, 1100));
       return;
     }
@@ -869,6 +873,7 @@ export const BRAIN_CSS = `
 .bg-ping { animation: bgPing .45s ease-out; }
 @keyframes bgPing { from { box-shadow: 0 0 0 0 #FF5FA2aa; } to { box-shadow: 0 0 0 14px #FF5FA200; } }
 .bg-shield { position: absolute; inset: 0; z-index: 8; }
-.bg-demo-tag { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 14px; background: #FFE066; color: #6B4A00; font-weight: 800; font-size: 12.5px; box-shadow: var(--shadow); white-space: nowrap; }
-.bg-skip { position: absolute; right: 10px; bottom: 12px; padding: 8px 14px; border-radius: 16px; background: #fff; color: var(--muted); font-weight: 800; font-size: 14px; box-shadow: var(--shadow); }
+.bg-demo-tag { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 20px); left: 50%; transform: translateX(-50%); padding: 5px 10px; border-radius: 14px; background: #FFE066; color: #6B4A00; font-weight: 800; font-size: 12.5px; box-shadow: var(--shadow); white-space: nowrap; }
+.game:has(.bg-shield) .game-hud { z-index: 9; pointer-events: none; } .game:has(.bg-shield) .g-exit { pointer-events: auto; } .game:has(.bg-shield) .g-info { visibility: hidden; }
+.bg-skip { position: absolute; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 13px); z-index: 10; padding: 11px 15px; border-radius: 16px; background: #fff; color: var(--muted); font-weight: 800; font-size: 14px; box-shadow: var(--shadow); }
 `;

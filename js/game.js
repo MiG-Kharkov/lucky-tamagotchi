@@ -59,7 +59,7 @@ const demoKind = (g) => (g.kind === shooter ? 'shoot' : g.kind === catcher || g.
 // "Again!" button, which starts a new one just as Start does (onStart counts it)
 // speak(pair): Lucky says a [ru, en] line (in the main language); howSeen(id) / howDone(id): the "How to play" demo was seen
 export function openGame(host, game, opts) {
-  const { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', worlds = [], skyOf, nameOf, at = () => 0, keepAt, bestOf = () => 0, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, gamesLeft, speak: sayLine, howSeen, howDone, auto } = opts;
+  const { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', worlds = [], skyOf, nameOf, at = () => 0, keepAt, bestOf = () => 0, whyNot, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, gamesLeft, speak: sayLine, howSeen, howDone, auto } = opts;
   let level = opts.level || 'normal';
   const levels = !!game.target;
   const hint = 'g_' + game.id + '_hint', hintSub = translate ? T(lang === 'ru' ? 'en' : 'ru', hint) : '';
@@ -85,6 +85,7 @@ export function openGame(host, game, opts) {
     card.classList.add('over');
     card.innerHTML = `<div class="gc-lucky">${face}</div><div class="gc-in">${html}
         ${more ? `<div class="row"><button class="btn big pink g-again">🔁 ${tr('gAgain')}${n ? `<small>${tr('gamesLeft', { n })}</small>` : ''}</button></div>` : ''}
+        ${more || !whyNot?.() ? '' : `<p class="g-more">${whyNot()}</p>`}
         <div class="row"><button class="btn ${more ? 'ghost' : 'big pink'} g-done">${tr('done')}</button></div></div>`;
     card.hidden = false;
     const btns = card.querySelectorAll('.btn');
@@ -120,6 +121,8 @@ export function openGame(host, game, opts) {
     onPlay: () => onPlay?.(), // her own play begins (after a demo)
     get level() { return level; },
     info: (html) => { info.hidden = false; info.innerHTML = html; },
+    // the last move is made, the card comes a moment later: leaving in between keeps the record too
+    finishSoon: (points, ms) => { ctx.won = points; return setTimeout(() => ctx.finish(points), ms); },
     // the holiday games end with their points
     finish: (points) => {
       if (ended) return;
@@ -159,6 +162,7 @@ export function openGame(host, game, opts) {
     if (inst.inDemo?.()) { ended = true; inst.cleanup(); return onCancel(); } // only Lucky's demo was watched: nothing to keep
     if (ended) return onEnd(final);
     ended = true;
+    if (ctx.won !== undefined) onRecord?.(level, ctx.won);
     const got = inst.stop();               // left mid-game: the score so far counts
     final = levels ? scoreOf(got, game.target[level]) : got;
     onScore?.(final);
@@ -309,7 +313,7 @@ function runMemory(ctx, theme) {
           const secs = (performance.now() - t0 - away) / 1000;
           points += Math.max(0, pairs * 30 - (moves - pairs) * 10) + Math.max(0, Math.round(pairs * 25 - secs * 2));
           hud(); // the bonus shows in the pill too, so it matches the end card
-          timers.push(setTimeout(() => ctx.finish(points), 700));
+          timers.push(ctx.finishSoon(points, 700));
         }
       } else {
         streak = 0;
@@ -391,7 +395,7 @@ function runSimon(ctx, theme) {
         lives--;
         hud();
         sfx.bonk();
-        if (!lives) { later(() => ctx.finish(points), 700); return; }
+        if (!lives) { ctx.won = points; later(() => ctx.finish(points), 700); return; }
         const right = btns[seq[pos]];
         b.classList.add('wrong');
         msg.textContent = ctx.tr('simonAgain');
@@ -405,7 +409,7 @@ function runSimon(ctx, theme) {
       best = seq.length;
       points += best * 10;
       hud();
-      if (best >= MAX) later(() => ctx.finish(points + 200), 600);
+      if (best >= MAX) { ctx.won = points + 200; later(() => ctx.finish(points + 200), 600); }
       else { msg.textContent = '⭐'; later(nextRound, 800); }
     };
   });

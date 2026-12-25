@@ -278,6 +278,13 @@ node digboards.mjs    # every board of Carrot Tunnels can be solved
 node saves.mjs        # games saved by earlier versions lose nothing
 node offline.mjs      # no network, a cut-off download, an update
 node upgrade.mjs      # the step from 1.21.1 to this version with a real save
+node things.mjs       # moving things: the camera, the edge of the screen, holiday things, Lucky's way to them, two fingers
+node limits.mjs       # nothing is closed to her: long play, waking him at night, Tali's list; and the parents' strict breaks
+node time.mjs          # the clock: midnight, dates put ahead and back, a closed game, two copies, a full storage
+node care.mjs          # his care by a child's hand: food held long, the sponge, leaving in the middle, double taps, a child who only looks
+node exits.mjs         # the ways out of the games: Skip, ✕, two thumbs, tired, how to earn a badge
+node events.mjs        # entering worlds, light, network; greetings, windows, questions, the frog, the surprise
+node monkey.mjs 1 2   # a random hand (each number is a run that can be repeated): taps and drags everything, looks for what breaks
 node edges.mjs        # the seams: light and season changing while she plays, a check-up, naps, washing, two copies open
 ```
 

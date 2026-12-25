@@ -15,7 +15,7 @@ Lucky, the English she hears in the schoolyard, and the holidays of her own fami
 | Nothing irreversible | Lucky never gets ill or dies; stats never drop below 15% |
 | No guilt | After a break he says "I missed you!"; no streaks to lose |
 | Watching is free, binging isn't | Just looking at Lucky costs nothing; only active play counts |
-| Breaks | 25 minutes of active play, then half an hour of rest (Lucky naps in his garden). After 2 hours a day he rests until the morning. Both come with a minute's notice ("Soon I'll need a rest", said again 20 s before): it waits until Lucky can really say it (not over a question or a joke), and he lies down at least 45 s after it, even when a game ran past the limit. At night (22:00–07:00) he sleeps |
+| Breaks | The phone's own limits (Screen Time) decide how long she plays; the game closes nothing. After 25 minutes of active play Lucky suggests a break in a word ("let's look out of the window"), and she may go on. At night (22:00–07:00) he sleeps; she can wake him gently, he is sleepy, stays while she is there and lies down again when she has gone. Tired or hungry, he won't start a game and shows his nest or his food instead. What keeps the pace is the hearts: they are capped per day, so playing longer gives more to do, not faster growth. **Strict breaks** (a switch in the parents' area, off by default) bring the old rules back: a rest after a set time, a daily limit, rounds of games, no waking at night. A save whose parent had made the limits tighter keeps them on |
 | Life off the screen | Ninja missions and caring for a real bunny happen in the real world |
 | A clear finish line | "Today's plan": four small jobs (care for Lucky in two different ways, grant his wish, the ninja mission, the phrase), then a celebration and "go and play outside" |
 | No manipulation | No ads, purchases, push notifications, online features or data collection |
@@ -61,7 +61,7 @@ the glass, a snowflake), then his words; the thing he shows can be answered with
   game began, so every Lucky is different, and she finds them out by trying.
 - **What I know about Lucky** is the reward for watching him: 8 pages about him, 11 signals of a rabbit's body (true of a
   real one too), 10 stories, and their photos.
-- **Stories of the day** (`js/stories.js`): at most two a day, each solved with a gesture of its own (rub, pull slowly,
+- **Stories of the day** (`js/stories.js`): up to four a day, at least 12 minutes apart, each solved with a gesture of its own (rub, pull slowly,
   look round, keep still, stroke). Nothing can go wrong; if she doesn't join in, it ends quietly and comes another day.
 - No new bars, no extra hearts beyond the day's limits, nothing gets worse when she is away.
 
@@ -76,8 +76,9 @@ come at once, most of all when she opens the game. So one director (`js/pace.js`
   touching it, isn't spent: it comes again.
 - **Her turn comes first**: after she touches something nobody talks into it. An event that has waited long needs only
   a short breath in her play, so Tali comes even to a child who never stops tapping.
-- **No window opens by itself.** Whatever has come for her (a level, a full collection, a holiday's present) waits in one
-  present by Lucky with a number on it, and she opens it when she likes.
+- **Windows wait for a quiet moment.** A level reached just now opens its window when nothing else is on and she has let go
+  of him (`plain()` in main.js). Whatever has come while she was busy or away (a level, a full collection, a holiday's
+  present) waits in one present by Lucky with a number on it, and she opens it when she likes.
 - **Small notices** (a badge, a page in the book) come one at a time, and several together become one.
 
 ### Every care has a point she can see
@@ -126,17 +127,17 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
   "tap my ears / nose / tummy", choose-your-path adventures.
 - **Tali's visits:** he drops by while the child plays, not at set times, so there is nothing to miss:
   in the day's first session always (after 1.5–3.5 minutes of play), in later sessions 60% of the time,
-  at most 3 visits a day and 40 minutes apart. He stays about 6 minutes, never at night or while Lucky sleeps,
+  up to 6 visits a day, at least 20 minutes apart. He stays about 6 minutes, never at night or while Lucky sleeps,
   and brings one present a day. He arrives in a scene of his own (with a ball for Lucky, sneaking up for a "Boo!", in
   sunglasses, with a letter, in a somersault, or as before: running, jumping, digging, on a skateboard); while he is
   there they have little moments now and then (nose to nose, a butterfly, a stick as a present, Tali dozing off, a
   snack); he leaves waving, yawning, called home, or after a ball.
-- **🐾 Play together** (one game a visit): it starts one of eight games straight away, new ones first (in Turbo a
-  list of all eight, for testing), each with the child in it, on a clean stage (the decorations step away for it). How each
+- **🐾 Play together**: a list of all eight games with their best stars, the ones she hasn't played first; as many in a visit as
+  she likes (he stays two minutes longer after each). She can also call him herself: *Games with Tali* in the Play window. Each with the child in it, on a clean stage (the decorations step away for it). How each
   is played is in the table below. Lucky's moves, Tali's lines; 2–5 hearts a game, 15 a day; he doesn't go home in the
   middle of a game; ✕ ends it.
 - **Tali's jokes** (102, 14 of them knock-knock): one when he arrives some of the time (always when Lucky is sad), more with the 😂 button next to him
-  (3 a visit), and a cheering-up one when Lucky is sad. A joke is a small scene: the question (Lucky tilts his head),
+  (5 a visit), and a cheering-up one when Lucky is sad. A joke is a small scene: the question (Lucky tilts his head),
   the punchline with a *ba-dum-tss*, Lucky laughs, does something that fits (glasses for a clever joke, soaked
   for a wet one, hiding for a ghost) and comments. In knock-knock jokes Lucky plays along ("Who's there?").
   Taps on Lucky don't talk over a joke. The Russian line explains the pun. New jokes come first, and heard ones
@@ -147,7 +148,7 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
   after a great game, *I'm all ears* before Tali's joke (his ears grow), *slept like a log* in the morning,
   *a fish out of water* in a new world, *cool as a cucumber* after ninja breathing, *couch potatoes* after a long
   day of play. At most 3 a day, each one not again for 3 days, new ones first.
-- **Tongue twisters** (22): Tali's 👅 button (one a visit). Tali asks, Lucky says one twister once (new ones first),
+- **Tongue twisters** (22): Tali's 👅 button (3 a visit). Tali asks, Lucky says one twister once (new ones first),
   and Tali cheers or tries and fails. Saying them three times at three speeds was too much; the whole list stays in
   the collection.
 - The collection's **English** tab keeps jokes, tongue twisters (play at any of the three speeds) and sayings
@@ -219,7 +220,7 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
 | Action | Mechanics |
 |---|---|
 | 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (soap, foam, then the shower; after a muddy world mud spots to scrub off, sometimes a rubber duck, and now and then he shakes himself dry and splashes the screen), **Brush** (stroke him the way his fur grows: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (his bed, and the one care that gives energy: bedding, a pillow and a toy, which stay in it until she changes them, then slow strokes till he falls asleep and dreams; the dream depends on what is in the bed, floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
-| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes and he has three hearts: a mistake shows the right pad and he plays the same tune again. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. Games come in rounds: 3 in a row, then new ones 2 hours after the round's first game (the Play sheet says when; both numbers are in the parents' area). Back before starting doesn't use a game. Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), open any time and not part of the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
+| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes and he has three hearts: a mistake shows the right pad and he plays the same tune again. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. She plays as many as she likes; a game costs Lucky a little energy, and when he is tired he shows his nest. (With strict breaks on they come in rounds: 3 in a row, then new ones 2 hours after the round's first game; the Play sheet says when.) Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), never counted in the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
 | 🥷 Dojo | A daily real-world ninja mission (pick one of two), caring for a real bunny, ninja breathing |
 | 🎀 Collection | Outfits, places, home decorations, sticker albums, badges |
 | ✏️ Decorate | Drag items and stickers anywhere, resize, flip, delete. Each world has its own layout; lower items stand in front of Lucky. The tray has categories (⭐ super, 🏡 home, 🌍 this world, 🗺️ other worlds, 📒 sticker albums) and a grid; a decoration already on the scene is marked ✓ and selected when tapped again |
@@ -237,7 +238,7 @@ breathing. His questions lean to "would you rather", quizzes and little stories;
 | **Up to the Moon** (`js/hop.js`; 1800 / 2700 / 3400) | He bounces up by himself, she steers with a finger: clouds, leaves, biscuits that break, stars, a mushroom and balloons that throw him high; the day turns into a sunset and the stars, and the Moon is at the top. When he falls, Tali catches him on a cloud |
 | **Carrot Tunnels** (`js/dig.js`, `js/digboard.js`; 340 / 340 / 330) | She digs in the ground with a finger and the carrots roll down the tunnels to Lucky. 60 boards, ten for each step, checked by a solver, each also mirrored; four a game, and she goes on from where she stopped |
 
-**Games with Tali** (`js/tgames.js`): eight, one a visit, new ones first, played in the world itself. Each has something to
+**Games with Tali** (`js/tgames.js`): eight, new ones first, played in the world itself. Each has something to
 watch for and a moment to choose; tapping without looking gives one star. The bars step
 aside, what to do stands at the top all the time, a hand shows the gesture until she makes it.
 
@@ -366,7 +367,7 @@ week and the day itself, so they don't repeat for three weeks.
 
 ## Parents' area
 
-⚙️ → password (a default one until the parent sets their own inside; the recovery password from the README always works). Inside: session length,
-rest time, games in a row, the break before new games, daily limit, bedtime, wake-up time, sound, voice, translation, "we have a real bunny",
+⚙️ → password (a default one until the parent sets their own inside; the recovery password from the README always works). Inside:
+bedtime, wake-up time, **strict breaks** (off by default; on, they show session length, rest time, games in a row, the break before new games and the daily limit), sound, voice, translation, "we have a real bunny",
 holiday decorations, today's stats and mood, change the parent password, Wake Lucky (also cancels the rest of the night), invite Tali, sound test,
 **Standard / Turbo**, and Start over (double confirmation).

@@ -158,7 +158,7 @@ export function dig(ctx) {
     g.fillStyle = '#0000004d'; g.beginPath(); g.ellipse(cx, H - 9, s * 0.4, s * 0.07, 0, 0, 7); g.fill();
     if (im.complete) { g.save(); g.translate(cx + (sad > 0 ? Math.sin(A.t * 50) * 3 : 0), H - 8 - hop); g.scale(1 + k, 1 - k); paint(g, im, -s / 2, -s * 1.02, s, s * 1.05); g.restore(); }
     // carrots have fallen where they can't go on, and she has stopped: the board can be started again
-    const lost = !over && !A.down && idle > 6 && digs > 0.5 && G.balls.every((b) => b.still > 1 || b.rest > 3) && G.balls.some((b) => b.kind === 'carrot' && b.y > b.from + 14);
+    const lost = !over && !A.down && idle > 6 && digs > 0.5 && G.balls.every((b) => b.still > 1 || b.rest > 3 || b.tries > 1) && G.balls.some((b) => b.kind === 'carrot' && b.y > b.from + 14);
     if (lost !== again.classList.contains('stuck')) again.classList.toggle('stuck', lost);
     if (lost) { const r = again.getBoundingClientRect(), q = stage.getBoundingClientRect(); A.emoji('👆', r.left - q.left + r.width / 2 + 8, r.bottom - q.top + 16 + Math.sin(A.t * 5) * 5, 44); }
     // a finger shows how, at first and when she has not dug for a while

@@ -133,17 +133,25 @@ export function core(ctx, game) {
   // touch: where the finger is (x, y), and taps. Lucky follows the first finger only (another thumb resting on the
   // screen doesn't pull him away); in the tapping games (game.taps) every finger's tap counts. A finished game is deaf.
   let raf = 0, last = 0, running = true, paused = false, finger = null;
+  const held = new Map(); // every finger on the picture and where it is: when the one he follows goes, the next one leads
   const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (!running) return;
+    held.set(e.pointerId, pos(e));
     // in a pause the finger only takes its place: the game goes on under it
     if (paused) { if (finger === null) { finger = e.pointerId; A.down = true; game.move?.(...pos(e)); } return; }
     if (finger === null) { finger = e.pointerId; A.down = true; } else if (!game.taps) return;
     game.down?.(...pos(e));
   });
-  canvas.addEventListener('pointermove', (e) => { if (running && ((A.down && e.pointerId === finger) || e.pointerType === 'mouse')) game.move?.(...pos(e)); });
-  const up = (e) => { if (e.pointerId !== finger) return; finger = null; A.down = false; if (running) game.up?.(...pos(e)); };
+  canvas.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) held.set(e.pointerId, pos(e)); if (running && ((A.down && e.pointerId === finger) || e.pointerType === 'mouse')) game.move?.(...pos(e)); });
+  const up = (e) => {
+    held.delete(e.pointerId);
+    if (e.pointerId !== finger) return;
+    const next = [...held.keys()].pop();
+    if (next !== undefined && !game.taps) { finger = next; if (running && !paused) game.move?.(...held.get(next)); return; }
+    finger = null; A.down = false; if (running) game.up?.(...pos(e));
+  };
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
   // the loop; it pauses while the app is hidden or the phone is turned sideways, then 3, 2, 1 and it goes on (a game
@@ -152,7 +160,7 @@ export function core(ctx, game) {
   const watch = watchAway((away) => {
     uncount?.(); uncount = null;
     if (!running) return;
-    if (away) { paused = true; if (finger !== null) { finger = null; A.down = false; game.up?.(0, 0); } return; }
+    if (away) { paused = true; held.clear(); if (finger !== null) { finger = null; A.down = false; game.up?.(0, 0); } return; }
     const go = () => { uncount = null; paused = false; };
     if (game.calm || A.t < 0.3) go(); else uncount = countIn(stage, ctx.sfx, go);
   });

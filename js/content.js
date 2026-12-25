@@ -57,6 +57,19 @@ export const ALBUMS = [
 ];
 export const STICKERS = ALBUMS.flatMap((a) => a.stickers);
 
+// how each kind of badge is earned (a tap on one she hasn't got yet)
+export const BADGE_HOW = {
+  feeds: ['Корми Лаки', 'Feed Lucky'], washes: ['Мой Лаки', 'Wash Lucky'], hugs: ['Подержи палец на Лаки: это объятие', 'Hold your finger on Lucky: that is a hug'], binkies: ['Радуй Лаки, чтобы он прыгал от счастья', 'Make Lucky so happy that he jumps for joy'],
+  sneezes: ['Дотронься до его носа', 'Touch his nose'], tickles: ['Пощекочи ему животик', 'Tickle his tummy'], games: ['Играй в игры', 'Play the games'], brainGames: ['Играй в «Зарядку для ума»', 'Play the brain games'],
+  gamesGreat: ['Набери в игре много очков', 'Get a high score in a game'], talkRight: ['Отвечай в игре «Болтаем с Лаки»', 'Answer in Chat with Lucky'], quizRight: ['Ответь на вопросы викторины', 'Answer the quiz questions'], asks: ['Отвечай, когда Лаки спрашивает', 'Answer when Lucky asks you something'],
+  frogRight: ['Отгадай загадку лягушки', 'Solve the riddle of the frog'], missions: ['Выполняй ниндзя-задания в додзё', 'Do the ninja missions in the dojo'], care: ['Делай добрые дела в додзё', 'Do the good deeds in the dojo'], breaths: ['Дыши вместе с Лаки в додзё', 'Breathe with Lucky in the dojo'],
+  dogVisits: ['Жди в гости Тали', 'Wait for Tali to visit'], dogPlays: ['Играй с Тали', 'Play with Tali'], bugs: ['Лови тех, кто пролетает мимо', 'Catch whoever flies by'], surprises: ['Открывай подарки на траве', 'Open the presents on the grass'], decorPlaced: ['Ставь украшения в мире: меню → Украшать', 'Put things in the world: menu → Decorate'],
+  wearChanges: ['Переодевай Лаки', 'Change what Lucky wears'], plans: ['Сделай всё из плана на сегодня', "Finish today's plan"], worlds: ['Побывай в разных мирах', 'Visit different worlds'], days: ['Приходи к Лаки в разные дни', 'Visit Lucky on different days'], level: ['Собирай сердечки', 'Collect hearts'],
+  places: ['Найди вторые места миров: стрелки ‹ ›', 'Find the second places of the worlds: the arrows ‹ ›'], belt: ['Три задания дня — новый пояс', "Three of the day's missions bring a new belt"], stickers: ['Собирай наклейки', 'Collect stickers'], albums: ['Заполни альбом наклеек', 'Fill a sticker album'],
+  dreams: ['Укладывай Лаки спать: увидишь его сны', 'Put Lucky to bed and see his dreams'], naps: ['Делай Лаки гнёздышко', 'Make a nest for Lucky'], brushes: ['Расчёсывай Лаки', 'Brush Lucky'], wishes: ['Исполни желание Лаки', "Make Lucky's wish come true"], fluffies: ['Расчёсывай: из пуха выйдут друзья', 'Brush him: fluff turns into friends'],
+  trainings: ['Учи Лаки трюкам', 'Teach Lucky tricks'], jokes: ['Слушай шутки Тали', "Listen to Tali's jokes"], twisters: ['Проси у Тали скороговорки', 'Ask Tali for tongue twisters'], tricks: ['Выучи с Лаки трюк до конца', 'Teach Lucky a whole trick'], checkups: ['Проверяй здоровье Лаки', "Do Lucky's check-ups"],
+  idioms: ['Смотри, как Лаки показывает поговорки', 'Watch Lucky act out sayings'],
+};
 // Achievement badges: stat is a counter in S.stats (or a derived one: days, level, belt, stickers, albums)
 export const BADGES = [
   ['feed1', '🥕', ['Первый обед', 'First lunch'], 'feeds', 1],

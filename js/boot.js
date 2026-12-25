@@ -15,5 +15,13 @@
     if (n < 8) setTimeout(again, 3000 * (n + 1));
   }, true);
   addEventListener('online', () => setTimeout(again, 600));
+  // "Tap to try again" looks first: without a network the link would lead away to the browser's own page
+  addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('.boot-retry');
+    if (!a) return;
+    e.preventDefault();
+    a.style.opacity = .5;
+    fetch(location.href, { cache: 'no-store' }).then(() => location.reload(), () => { broken = true; a.style.opacity = ''; });
+  }, true);
   setTimeout(() => { if (ready()) try { sessionStorage.removeItem('boot-n'); } catch { /* private mode */ } }, 8000);
 })();

@@ -27,7 +27,7 @@ export const HOLIDAY_GAMES = {
       spot: '🎃', good: [{ e: '👻', pts: 10, w: 5 }, { e: '🦇', pts: 15, w: 3 }], gold: { e: '🍬', pts: 30 }, bad: [{ e: '🐈‍⬛' }], hit: ['✨', '💜', '⭐'], hitSfx: 'boing',
     } },
     { id: 'hw_memory', emoji: '🕸️', kind: 'memory', energy: 6, target: { easy: 550, normal: 800, hard: 1100 }, theme: {
-      faces: ['👻', '🎃', '🦇', '🕷️', '🍬', '🧙', '🌙', '🕸️', '🧹', '🍭'], back: '🦇',
+      faces: ['👻', '🎃', '🦇', '🕷️', '🍬', '🧙', '🌙', '🕸️', '🧹', '🍭'], back: '🕯️',
     } },
   ],
   christmas: [
@@ -69,7 +69,7 @@ export const HOLIDAY_GAMES = {
       boss: { e: '🪅', hp: 28, pts: 250, burst: ['🍬', '🍭', '🎊', '✨'] }, bossName: 'bossPinata',
     } },
     { id: 'ny_memory', emoji: '🎉', kind: 'memory', energy: 6, target: { easy: 550, normal: 800, hard: 1100 }, theme: {
-      faces: ['🎉', '🎈', '🎆', '✨', '🎁', '🕛', '🪅', '🎊', '🍰', '⭐'], back: '🎊',
+      faces: ['🎉', '🎈', '🎆', '✨', '🎁', '🕛', '🪅', '🎊', '🍰', '⭐'], back: '❄️',
     } },
   ],
   birthday: [
@@ -190,7 +190,7 @@ export const HOLIDAY_GAMES = {
       powers: [{ e: '🕊️', power: 'fly' }, { e: '🧲', power: 'magnet' }, { e: '🌈', power: 'star' }], hit: ['✨', '🌻'],
     } },
     { id: 'ua_memory', emoji: '🥟', kind: 'memory', energy: 6, target: { easy: 550, normal: 800, hard: 1100 }, theme: {
-      faces: ['🌻', '🌾', '🍒', '🥟', '🍯', '🐓', '🕊️', '🐝', '🍎', '🌽'], back: '🌻',
+      faces: ['🌻', '🌾', '🍒', '🥟', '🍯', '🐓', '🕊️', '🐝', '🍎', '🌽'], back: '💛',
     } },
   ],
 };

@@ -122,9 +122,9 @@ const RUN = {
     }
     R.ok(!errors.length, `sideways: no errors ${errors.slice(0, 2).join(' | ')}`);
   },
-  // Again!: the next game of the round starts by the same way and counts; after the third there is no such button
+  // Again!: the next game starts the same way; with the parents' strict breaks there is no such button after the third
   async again() {
-    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false; S.round={at:0,n:0};' }); await idle(p);
+    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false; S.settings.strict=true; S.round={at:0,n:0};' }); await idle(p);
     await start(p, 'memory', 'easy');
     for (let g = 1; g <= 3; g++) {
       await PLAY.memory(p); for (let i = 0; i < 20 && !await over(p); i++) await sleep(150);
@@ -149,9 +149,9 @@ const RUN = {
       R.ok(!errors.length, `${id}: no errors ${errors.slice(0, 2).join(' | ')}`);
     }
   },
-  // three in a round, then the big games rest and the brain games stay open
+  // strict breaks: three in a round, then the big games rest and the brain games stay open; without them nothing is closed (limits.mjs)
   async tired() {
-    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false; S.round={at:Date.now(),n:3};' }); await idle(p);
+    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false; S.settings.strict=true; S.round={at:Date.now(),n:3};' }); await idle(p);
     await tap(p, '.act[data-id="play"]'); await sleep(600);
     R.ok(await p.evaluate(() => [...document.querySelectorAll('.game-list:not(.brain-list) .game-item')].every((b) => b.disabled) && [...document.querySelectorAll('.brain-list .game-item')].every((b) => !b.disabled)), 'tired: the round is over, only the brain games are open');
     R.ok(!errors.length, `tired: no errors ${errors.slice(0, 2).join(' | ')}`);

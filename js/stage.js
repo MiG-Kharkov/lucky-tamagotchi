@@ -41,7 +41,8 @@ export function skyOf(key) {
   return new XMLSerializer().serializeToString(d);
 }
 // a small picture of a place for the collection (img/thumbs, made by tools/render/thumbs.mjs)
-export const thumb = (key) => (SPRITES.thumbs?.[key] ? `<img src="img/thumbs/${key}.webp" alt="" loading="lazy" draggable="false">` : scene(key));
+// in winter the garden's picture has its snow too: the tile must look like the place she comes to
+export const thumb = (id, now) => { const key = now?.winter && SPRITES.thumbs?.[id + '-snow'] ? id + '-snow' : id; return (SPRITES.thumbs?.[key] ? `<img src="img/thumbs/${key}.webp" alt="" loading="lazy" draggable="false">` : scene(id)); };
 
 function stretched(key) {
   let s = scene(key).replace(/ preserveAspectRatio="[^"]*"/, '');

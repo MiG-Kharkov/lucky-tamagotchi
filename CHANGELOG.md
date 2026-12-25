@@ -3,6 +3,58 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] – 2026-12-25
+
+Nothing is locked any more, and what she puts somewhere stays there. Six reviews walked through every order of actions
+(worlds, moving things, care, events, games, the clock), and what they found is fixed.
+
+### Changed
+- **No hard limits.** The phone's own screen-time limit decides how long she plays. After 25 minutes Lucky only suggests a
+  break; there is no nap that closes the game, no daily limit, no rounds of games. At night he sleeps, she can wake him
+  softly (*Wake him up*), he is sleepy, and lies down again when she has gone. Hearts are capped per day as before, so
+  playing longer gives more to do, not faster growth.
+- **Strict breaks**: one switch in the parents' area brings the old limits back (session, rest, daily limit, rounds). It is
+  on by itself only where a parent had made the limits tighter than they came.
+- **Tali's games are a list of all eight**, as many as she likes in a visit, and she can call him from the Play window.
+- More of the day's small things: up to four stories, six visits of Tali, five jokes a visit, five trainings, more missions
+  after the day's one, quiz questions after the third (hearts stay capped).
+- Tired or hungry, Lucky shows his nest or his food instead of closing the games.
+- Up to 50 things in one place (was 30).
+
+### Fixed
+- **Moving things.** A small move near the edge of the screen no longer turns the world away; carried to the edge and held
+  there, a thing still turns it, slower. Holiday decorations keep their places when she moves something. The camera stays
+  where she turned it while she decorates. A tap on a big thing no longer hides the small ones on it. A second finger no
+  longer makes the world jump, and in Chrome a finger can turn it all the way.
+- **Lucky and Tali go to the thing she sees** when the camera is turned.
+- Every decoration stands within the camera's reach; a new one is shown when it arrives, and one chosen from the
+  collection or the tray is shown where it stands. Old piles from the first versions go apart.
+- **The first world in winter.** From December the garden's tile in the collection was still a summer one, and in the
+  snowy garden a tap on it seemed to do nothing. The tile has its snow now, the world she is in is marked *we're here*,
+  and tapped again he answers and they look round. A locked world says at which level it opens.
+- **A quick double tap** no longer presses what has just opened under the finger (an outfit went on, a game started, the
+  sheet closed at once).
+- **Windows wait for a quiet moment**: a new level isn't shown while she strokes him, over a joke or over his sleep. The
+  present on the grass shows its number.
+- **Questions stay with their answers**: after "try again" the question comes back, and ✕ lets her out of it.
+- **Holidays.** The greeting and the birthday card come even if the game was closed in the middle of them; New Year comes
+  at midnight with the game open; the day after a holiday isn't greeted as the day itself.
+- **Care.** The sponge and the shower work exactly under the finger on an iPhone. Food can't stay hanging in the air. The
+  buttons at the top work in the middle of a bath, a brush, the nest, a training or a check-up. A trick learned with the
+  last click stays learned, a show can be started right after a training, and anywhere in the check-up's ring counts. A
+  child who only looks is told once more what to do before a bath or a brush ends.
+- **Games.** *Skip* and ✕ can always be tapped in the brain games, a second thumb takes over in the catching games, a
+  record isn't lost by leaving right after the last move, and a badge she hasn't got says how to earn it.
+- The frog and the surprise wait for her if she is busy; the salad story has a way out, the butterfly story an end; Tali
+  no longer goes home in the middle of a throw.
+- The world's light is right at once when the game is opened again in the morning; a picture that didn't come over a bad
+  network leaves no broken square.
+- His bed no longer catches the finger when she takes a sticker lying on it.
+- **A phone date set ahead and back** leaves nothing behind (Lucky could sleep, and the games stay closed, till that date).
+- A level's present waits by Lucky if the game was closed before its window opened.
+- A question comes back with its words after another app; two open copies no longer write over each other; a save with a
+  damaged part starts; when the phone's storage is full the later save is found.
+
 ## [2.1.0] – 2026-12-25
 
 After a full review of 2.0 by its mechanics, screens and events: less at once, and more to do in each thing.

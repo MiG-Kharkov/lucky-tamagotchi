@@ -52,7 +52,8 @@ export function createMind(api) {
     L.style.setProperty('--far', up.toFixed(3));
     if (!a._deep) { a._deep = true; kit.onEnd(a, () => L.style.removeProperty('--far')); }
   }
-  const here = () => (parseFloat(L.style.left) || (api.dogHere() ? 33 : 50));
+  // where he is on the screen, in % (the camera may be turned)
+  const here = () => (parseFloat(L.style.left) || (api.dogHere() ? 33 : 50)) + (life.panTo / (ui.scene.clientWidth || 390)) * 100;
   function walk(a, x, up = 0, then) {
     const ms = clamp(Math.abs(x - here()) * 16 + Math.abs(up) * 500, 350, 1300);
     kit.go(x, ms);
@@ -256,10 +257,10 @@ export function createMind(api) {
       const k = pick(['sniff', 'look', 'dig', 'glad']);
       if (k === 'sniff') { kit.pose('ok', 1500, 'sniff', 1500); sfx.sniff(); kit.line(MIND.comeSniff, 0.4, 40e3); }
       if (k === 'look') { atHer(4); kit.pose('happy', 2000, 'tilt', 1200); }
-      if (k === 'dig') show(SIGN_BY_ID.dig);
+      if (k === 'dig') { const s = SIGN_BY_ID.dig; api.hop(L, s.cls, s.ms); sfx.puff(); [0, 450, 900, 1350].forEach((d) => kit.at(a, d, () => api.fxAt(...kit.feet(), ['💨'], 2, 'spark'))); }
       if (k === 'glad') { atHer(3); kit.pose('laugh', 1400, 'hop'); }
       if (m.count.come >= 2) found('call');
-      if (k !== 'dig') kit.at(a, 5200, kit.end);
+      kit.at(a, 5200, kit.end);
     });
     return true;
   }
@@ -341,6 +342,7 @@ export function createMind(api) {
       });
     };
     function fly(px, up, ms, his, far = 0.6) {
+      if (his && !api.tali()) his = false; // he has just gone home
       const H = r().height, over = !his && far > 0.5 && n > 1 && Math.random() < 0.24;
       lastX = px;
       if (his) api.tali().catch(px, up, ms, () => {}); else { kit.go(over ? room(px * 0.8 + here() * 0.2, up) : px, ms * 0.8); depth(a, up); }
@@ -380,7 +382,7 @@ export function createMind(api) {
       throwTo(clamp(50 + lean(dx, dy) * 52, 8, 92), clamp(0.15 + v / 2, 0.25, 1));
     });
     b.addEventListener('pointercancel', () => { d = null; aim.classList.remove('held'); });
-    (function idle() { kit.at(a, 1000, () => { if (!busy && Date.now() - last > 11e3) { if (n > 3) kit.line(MIND.ballDone, 1, 0); kit.pose('happy', 1200, 'hop'); kit.end(); } else idle(); }); }());
+    (function idle() { kit.at(a, 1000, () => { if (!busy && !d && Date.now() - last > 11e3) { if (n > 3) kit.line(MIND.ballDone, 1, 0); kit.pose('happy', 1200, 'hop'); kit.end(); } else idle(); }); }());
     const start = () => { kit.pose('happy', 2200, 'hop'); atHer(3); back(); kit.line(brought ? MIND.wantPlay : MIND.ballCatch, 0.9, 60e3); };
     if (!brought) { depth(a, 0.15); start(); } else { b.style.opacity = 0; walk(a, room(pick([22, 78])), 0.5, () => { kit.pose('happy', 900, 'dig', 900); sfx.puff(); kit.at(a, 900, () => walk(a, room(50), 0.15, () => { b.style.opacity = ''; start(); })); }); }
   }

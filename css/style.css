@@ -134,6 +134,7 @@ input, select { font: inherit; }
 .tile-art.place { position: relative; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; }
 .tile-art.place svg, .tile-art.place img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile.locked .tile-art { filter: grayscale(1) contrast(.9) drop-shadow(0 1px 2px #3A2A4E80); opacity: .5; }
+.here { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-style: normal; background: var(--pink); color: #fff; border-radius: 10px; padding: 3px 9px; font-size: 12px; box-shadow: var(--shadow); white-space: nowrap; }
 .lock { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); font-style: normal; background: #fff; border-radius: 10px; padding: 3px 7px; font-size: 12px; box-shadow: var(--shadow); white-space: nowrap; }
 .stickers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .stk { aspect-ratio: 1; display: grid; place-items: center; font-size: 30px; border-radius: 16px; background: #F4ECF7; color: #D8C6DB; font-weight: 800; }
@@ -512,6 +513,7 @@ body.editing .pl.sel { outline: 3px solid var(--pink); background: #ffffff33; }
   width: min(calc(100% - 24px), 380px); display: flex; flex-direction: column; gap: 8px;
 }
 .choices[hidden] { display: none; }
+.ask-x { position: absolute; right: 2px; top: -50px; width: 40px; height: 40px; border-radius: 50%; background: #ffffffd9; color: var(--muted); font-size: 17px; font-weight: 800; box-shadow: var(--shadow); }
 .choice {
   background: #fff; border-radius: 18px; padding: 10px 14px; text-align: left; box-shadow: 0 4px 0 #E6D6EA, var(--shadow);
   display: flex; flex-direction: column; gap: 1px; animation: popIn .35s cubic-bezier(.3, 1.6, .5, 1) backwards;
@@ -840,6 +842,7 @@ body:not(.editing) .dec-rainbow { pointer-events: none; }
   padding: 14px 12px calc(env(safe-area-inset-bottom) + 14px); box-shadow: 0 -8px 30px #a03c7833; animation: mSlide .3s ease-out; }
 @keyframes mSlide { from { transform: translateY(100%); } }
 .m-pal h3 { margin: 0 0 10px; font-size: 17px; }
+.m-pal-x { position: absolute; right: 10px; top: 10px; width: 40px; height: 40px; border-radius: 50%; background: #F4ECF7; color: var(--ink); font-size: 15px; } .m-pal-x + h3 { padding: 0 40px; }
 .m-pal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .m-pal-it { background: #F4ECF7; border-radius: 16px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .m-pal-it span { font-size: 30px; }
