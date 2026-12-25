@@ -156,7 +156,6 @@ export function createTricks(api) {
         [4, 'purr', () => { face('happy', 1800); move('purr'); sfx.purr(); return A.purr; }],
         [1, 'melt', () => { face('hearts', 2200); move('melt', 2400); sfx.purr(); return A.purr; }],
         [1, 'stretch', () => { face('sleep', 1500); move('stretchUp', 1600); later(400, sfx.yawn); return A.stretch; }],
-        [0.8, 'roll', () => { face('laugh', 2000); move('roll', 1400); sfx.happy(); return said(A.purr, 'more strokes'); }],
         // stroked over and over: his fur crackles and fluffs up
         [3, 'static', () => { face('surprised', 1500); move('static', 1500); sfx.crackle(); api.fxAt(...head(), ['⚡', '✨'], 6, 'spark'); later(1300, () => face('laugh', 1200)); return [...A.fluffy, ...A.sparkly]; }, () => strokes() >= 3],
       ],

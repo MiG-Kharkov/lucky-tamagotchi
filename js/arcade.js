@@ -1,11 +1,11 @@
 // The holiday games' engine: an arcade core (a canvas, a loop that pauses when the app is hidden, touch, emoji sprites,
 // sparkles, floating points, a time bar) and the kinds of game built on it: a shooter, a catcher, a whack-a-mole,
-// fireworks and a runner. Each lasts two or three minutes, speeds up as it goes, and counts points with combos;
+// fireworks and a runner. Each lasts one and a half to three minutes, speeds up as it goes, and counts points with combos;
 // you can't lose, only score less. The themes in holigames.js give each its pictures, sounds and twists.
 //
 // A kind is kind(ctx, theme, level) → { stop() → points, cleanup() }; at the end it calls ctx.finish(points).
 
-import { bake, image, sprite as draw } from './gamekit.js';
+import { bake, paint, image, sprite as draw, watchAway, countIn } from './gamekit.js';
 import { SPRITES } from './sprites.js';
 
 export const LEVEL_IDS = ['easy', 'normal', 'hard'];
@@ -38,8 +38,9 @@ export function core(ctx, game) {
   const { stage } = ctx;
   stage.innerHTML = '<canvas class="arcade"></canvas>';
   const canvas = stage.querySelector('canvas'), g = canvas.getContext('2d');
-  const A = { W: 0, H: 0, dpr: 1, t: 0, g, parts: [], texts: [], shake: 0, k: 1, turbo: 1 };
+  const A = { W: 0, H: 0, dpr: 1, t: 0, g, parts: [], texts: [], shake: 0, k: 1, turbo: 1, top: 57 };
   const sprites = new Map();
+  let stale = false; // the size has changed: the picture has to be drawn again, even in a pause
   const resize = () => {
     A.dpr = Math.min(window.devicePixelRatio || 1, 2);
     A.W = stage.clientWidth; A.H = stage.clientHeight;
@@ -47,6 +48,9 @@ export function core(ctx, game) {
     canvas.style.width = A.W + 'px'; canvas.style.height = A.H + 'px';
     g.setTransform(A.dpr, 0, 0, A.dpr, 0, 0);
     A.k = clamp(Math.min(A.W / 390, A.H / 700), 0.8, 1.35); // sizes follow the screen
+    const x = stage.parentNode?.querySelector('.g-exit'); // the buttons along the top end here (lower on a phone with a notch)
+    if (x) A.top = Math.max(57, x.getBoundingClientRect().bottom - stage.getBoundingClientRect().top);
+    stale = true;
     sprites.clear();
     game.resize?.();
   };
@@ -76,7 +80,7 @@ export function core(ctx, game) {
     g.globalAlpha = alpha;
     g.translate(x, y);
     if (rot) g.rotate(rot);
-    g.drawImage(img, -w / 2, -h / 2, w, h);
+    paint(g, img, -w / 2, -h / 2, w, h);
     g.restore();
   };
   // sparkles: emoji or coloured dots flying out
@@ -112,14 +116,13 @@ export function core(ctx, game) {
     }
     A.texts = A.texts.filter((t) => t.life > 0);
   };
-  // the time bar along the top
   // the time left: a bar under the buttons along the top
   A.timeBar = (left, total) => {
     const w = A.W - 32, k = clamp(left / total, 0, 1);
     g.fillStyle = '#FFFFFF55';
-    rrect(g, 16, 66, w, 7, 4); g.fill();
+    rrect(g, 16, A.top + 9, w, 7, 4); g.fill();
     g.fillStyle = left < 10 ? '#FF5C5C' : '#FFE066';
-    rrect(g, 16, 66, Math.max(8, w * k), 7, 4); g.fill();
+    rrect(g, 16, A.top + 9, Math.max(8, w * k), 7, 4); g.fill();
   };
   A.shadowText = (text, x, y, size, color = '#fff') => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -133,7 +136,9 @@ export function core(ctx, game) {
   const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (!running || paused) return;
+    if (!running) return;
+    // in a pause the finger only takes its place: the game goes on under it
+    if (paused) { if (finger === null) { finger = e.pointerId; A.down = true; game.move?.(...pos(e)); } return; }
     if (finger === null) { finger = e.pointerId; A.down = true; } else if (!game.taps) return;
     game.down?.(...pos(e));
   });
@@ -141,8 +146,16 @@ export function core(ctx, game) {
   const up = (e) => { if (e.pointerId !== finger) return; finger = null; A.down = false; if (running) game.up?.(...pos(e)); };
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
-  // the loop; it pauses while the app is hidden or the phone is turned sideways (the "turn your phone" cover is up)
-  const sideways = matchMedia('(orientation: landscape) and (max-height: 540px)');
+  // the loop; it pauses while the app is hidden or the phone is turned sideways, then 3, 2, 1 and it goes on (a game
+  // with no hurry in it, game.calm, goes on at once)
+  let uncount = null;
+  const watch = watchAway((away) => {
+    uncount?.(); uncount = null;
+    if (!running) return;
+    if (away) { paused = true; if (finger !== null) { finger = null; A.down = false; game.up?.(0, 0); } return; }
+    const go = () => { uncount = null; paused = false; };
+    if (game.calm || A.t < 0.3) go(); else uncount = countIn(stage, ctx.sfx, go);
+  });
   const frame = (now) => {
     if (!running) return;
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -156,22 +169,20 @@ export function core(ctx, game) {
       game.frame(dt);
       drawParts(dt);
       g.restore();
-    }
+      stale = false;
+    } else if (stale && !watch.away) { stale = false; g.save(); game.frame(0); drawParts(0); g.restore(); }
     raf = requestAnimationFrame(frame);
   };
-  const onVis = () => { paused = document.hidden || sideways.matches; last = performance.now(); };
-  document.addEventListener('visibilitychange', onVis);
-  sideways.addEventListener?.('change', onVis);
   window.addEventListener('resize', resize);
-  A.start = () => { resize(); onVis(); raf = requestAnimationFrame(frame); };
+  A.start = () => { resize(); paused = watch.away; last = performance.now(); raf = requestAnimationFrame(frame); };
   A.cleanup = () => {
     running = false;
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
-    document.removeEventListener('visibilitychange', onVis);
-    sideways.removeEventListener?.('change', onVis);
+    watch.stop();
+    uncount?.();
   };
   return A;
 }
@@ -219,7 +230,6 @@ function backdrop(A, th) {
 export const peek = (get) => { if (typeof window !== 'undefined' && window.game) window.game.arcade = get; };
 const svgImage = (svg) => bake(svg);
 export const mmss = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
-const DROPPER_Y = 112; // the catcher's dropper sails under the score pill and the time bar
 const POWER_ICON = { rapid: '⚡', triple: '✳️', magnet: '🧲', shield: '🛡️', slow: '🐢', double: '✖️2', big: '⬆️', fly: '🎈', star: '🌟' };
 
 // HUD in the game's info pill: points, the combo multiplier, time left and the powers that are on
@@ -237,52 +247,64 @@ export function waves(A, ctx, onWave) {
 export const multOf = (combo) => (combo >= 25 ? 4 : combo >= 14 ? 3 : combo >= 6 ? 2 : 1);
 export const playSfx = (ctx, name, ...a) => { const f = ctx.sfx[name]; if (f) f(...a); };
 
-// ---------- the shooter: Lucky follows your finger and fires up at what comes down ----------
+// ---------- the shooter: Lucky follows her finger and fires up at what comes down while it is held ----------
+// Lifted off, he gathers one big shot instead: it flies at the next touch, goes through everything in its way and is
+// the only thing that breaks what must be dodged. So there is something to decide all the time: many small shots and a
+// bunny who can run, or a big one and a bunny who stands still.
+// The round is shorter than it was, so everything is worth more (worth): the old records can still be beaten.
+const SHOOT_TIME = { easy: 75, normal: 90, hard: 100 }, WORTH = { easy: 2, normal: 2, hard: 2.5 }, CHARGE = 1.1, BIG = 5;
 export function shooter(ctx, th, lvName) {
   const lv = LEVELS[lvName] || LEVELS.normal;
   const game = {};
   const A = core(ctx, game);
   const sky = backdrop(A, th);
   const img = { ok: svgImage(ctx.svgOk), happy: svgImage(ctx.svgHappy), sad: svgImage(ctx.svgSad) };
-  const P = { x: 0, tx: 0, size: 90, stun: 0, happy: 0 };
+  const P = { x: 0, tx: 0, size: 90, stun: 0, safe: 0, happy: 0, charge: 0, lift: 0 };
   const pw = { rapid: 0, triple: 0, magnet: 0, shield: 0, slow: 0 };
-  let shots = [], foes = [], drops = [], points = 0, combo = 0, fireIn = 0, spawnIn = 1.2, friendIn = rnd(14, 22), powerIn = rnd(10, 16), boss = null, bosses = 0;
-  let nextBoss = lv.time * 0.3, lastTick = 0, ended = false;
-  const total = lv.time;
+  const total = SHOOT_TIME[lvName] || SHOOT_TIME.normal, worth = WORTH[lvName] || WORTH.normal;
+  let shots = [], foes = [], drops = [], points = 0, combo = 0, fireIn = 0, spawnIn = 1.2, friendIn = rnd(7, 11), powerIn = rnd(10, 16), dropIn = rnd(4, 6), boss = null, bosses = 0;
+  let nextBoss = total * 0.3, lastTick = 0, ended = false, held = 0;
   const speed = () => (lv.speed[0] + (lv.speed[1] - lv.speed[0]) * clamp(A.t / total, 0, 1)) * (pw.slow > 0 ? 0.55 : 1);
   // Hard is faster and longer, with more hazards and stronger bosses, but no more crowded than Normal and the things
   // take as many hits as on Normal: one Lucky can shoot only so fast (he fires a little faster on Hard).
   const hard = lvName === 'hard';
   const crowd = (sp) => (hard ? LEVELS.normal.dense * Math.min(sp, LEVELS.normal.speed[1]) : lv.dense * sp);
   const fireGap = hard ? 0.24 : 0.28;
+  const glow = (x, y, r, al = 1) => { const { g } = A, q = g.createRadialGradient(x, y, r * 0.15, x, y, r); q.addColorStop(0, `rgba(255, 236, 150, ${0.85 * al})`); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   game.resize = () => { P.size = clamp(A.W * 0.26, 84, 124); if (!P.x) P.x = P.tx = A.W / 2; };
   game.down = (x) => { P.tx = x; };
   game.move = (x) => { P.tx = x; };
   const py = () => A.H - P.size * 0.62 - 26;
   const wave = waves(A, ctx, () => { for (let i = 0; i < 5; i++) spawn(i); });
   const add = (pts, x, y) => {
-    const m = multOf(combo), got = Math.round(pts * m);
+    const m = multOf(combo), got = Math.round(pts * m * worth);
     points += got;
     A.float(x, y, `+${got}`, m > 1 ? '#FFE066' : '#fff', m > 1 ? 24 : 20);
     if (m > multOf(combo - 1)) { A.float(A.W / 2, A.H * 0.4, `×${m}!`, '#FFE066', 40); playSfx(ctx, 'chime'); }
   };
-  const lose = (pts, x, y) => { points = Math.max(0, points - pts); combo = 0; A.float(x, y, `−${pts}`, '#FF8080', 22); };
+  const lose = (pts, x, y) => { pts = Math.round(pts * worth); points = Math.max(0, points - pts); combo = 0; A.float(x, y, `−${pts}`, '#FF8080', 22); };
   function spawn(slot = -1) {
     const f = pickW(th.targets), size = (f.size || 44) * 1.18 * A.k;
     const hp = f.hp || 1;
     // a group now and then: three in a row
     const n = slot < 0 && Math.random() < 0.22 ? 3 : 1, x0 = slot >= 0 ? (A.W / 6) * (slot + 1) : rnd(size, A.W - size * (n > 1 ? 3 : 1));
     for (let i = 0; i < n; i++) foes.push({ ...f, x: clamp(x0 + i * size * 1.15, size / 2, A.W - size / 2), y: -size - i * 18, size, hp, ph: rnd(0, 6), dir: Math.random() < 0.5 ? -1 : 1, kind: 'target', flash: 0 });
-    // now and then a hazard falls too
-    if (th.hazards && Math.random() < 0.28 * lv.bad) {
-      const h = pickW(th.hazards), hs = (h.size || 38);
-      foes.push({ ...h, x: rnd(hs, A.W - hs), y: -hs, size: hs * 1.15 * A.k, hp: 1, ph: 0, dir: 1, kind: 'hazard', flash: 0, top: 0 });
-    }
+  }
+  // what must be dodged: half of the time it comes down right over him
+  function danger(x = Math.random() < 0.5 ? P.x + rnd(-24, 24) : rnd(0, A.W), y = -40) {
+    const h = pickW(th.hazards), s = (h.size || 38) * 1.15 * A.k;
+    foes.push({ ...h, x: clamp(x, s, A.W - s), y, size: s, hp: 1, ph: 0, dir: 1, kind: 'hazard', flash: 0, top: 0 });
   }
   function fire() {
     const angles = pw.triple > 0 ? [-0.22, 0, 0.22] : [0];
     for (const a of angles) shots.push({ x: P.x, y: py() - P.size * 0.45, vx: Math.sin(a) * 620, vy: -Math.cos(a) * 620 });
     if (Math.random() < 0.3) playSfx(ctx, 'tap');
+  }
+  function bigShot() {
+    P.charge = 0; fireIn = fireGap;
+    shots.push({ x: P.x, y: py() - P.size * 0.5, vx: 0, vy: -760, big: new Set() });
+    A.burst(P.x, py() - P.size * 0.5, ['#FFE27A', '#FFFFFF'], 10, { speed: 150 });
+    playSfx(ctx, 'whoosh');
   }
   function power(p, x, y) {
     pw[p.kind] = p.kind === 'shield' ? 1 : 8;
@@ -299,7 +321,7 @@ export function shooter(ctx, th, lvName) {
   }
   function bossDown() {
     bosses++;
-    const m = multOf(combo), got = Math.round(th.boss.pts * m);
+    const m = multOf(combo), got = Math.round(th.boss.pts * m * worth);
     points += got;
     A.float(boss.x, boss.y, `+${got}`, '#FFE066', 36);
     A.burst(boss.x, boss.y, th.boss.burst || ['✨', '⭐', '💥'], 24, { speed: 260, size: 26 });
@@ -307,30 +329,40 @@ export function shooter(ctx, th, lvName) {
     A.shake = 0.4;
     playSfx(ctx, 'levelup');
     boss = null;
-    nextBoss = A.t + lv.time * 0.3;
+    nextBoss = A.t + total * 0.3;
   }
-  peek(() => ({ kind: 'shooter', P: { ...P, y: py() }, foes, drops, boss, points }));
+  peek(() => ({ kind: 'shooter', A, P: { ...P, y: py() }, foes, drops, boss, points }));
   game.frame = (dt) => {
     const { g, W, H } = A;
     const sp = speed(), left = total - A.t;
     sky(dt);
     for (const k in pw) if (k !== 'shield') pw[k] = Math.max(0, pw[k] - dt);
     // Lucky
-    P.x += (clamp(P.tx, P.size * 0.4, W - P.size * 0.4) - P.x) * Math.min(1, dt * 12);
-    P.stun -= dt; P.happy -= dt;
-    if (P.stun <= 0) { fireIn -= dt; if (fireIn <= 0) { fireIn = pw.rapid > 0 ? 0.12 : fireGap; fire(); } }
+    P.x += (clamp(P.tx, P.size * 0.48, W - P.size * 0.48) - P.x) * Math.min(1, dt * 12);
+    P.stun -= dt; P.safe -= dt; P.happy -= dt;
+    if (P.stun > 0) P.charge = 0;
+    else if (!A.down) { P.lift += dt; if (P.charge < 1 && (P.charge += dt / CHARGE) >= 1) { P.charge = 1; playSfx(ctx, 'chime'); } }
+    else {
+      P.lift = 0; held += dt; fireIn -= dt;
+      if (P.charge >= 1) bigShot();
+      P.charge = 0;
+      if (fireIn <= 0) { fireIn = pw.rapid > 0 ? 0.12 : fireGap; fire(); }
+    }
     // what comes down
     if (!boss) { spawnIn -= dt * crowd(sp); if (spawnIn <= 0) { spawn(); spawnIn = rnd(0.4, 0.8); } }
     else { spawnIn -= dt * crowd(sp) * 0.35; if (spawnIn <= 0) { spawn(); spawnIn = rnd(0.8, 1.3); } }
     wave();
     if (!boss && A.t >= nextBoss && left > 12) startBoss();
-    friendIn -= dt;
-    if (th.friend && friendIn <= 0) { friendIn = rnd(16, 26); const right = Math.random() < 0.5; foes.push({ e: th.friend.e, kind: 'friend', x: right ? -30 : W + 30, y: H * rnd(0.25, 0.5), size: 50 * A.k, dir: right ? 1 : -1, hp: 1, ph: 0, flash: 0 }); }
+    dropIn -= dt * lv.bad * (0.7 + sp * 0.3);
+    if (th.hazards && dropIn <= 0) { dropIn = rnd(2.6, 4.2); danger(); }
+    // a friend goes by, more and more often: hold the fire, or move away
+    friendIn -= dt * (0.6 + lv.bad * 0.4);
+    if (th.friend && friendIn <= 0) { friendIn = rnd(9, 14); const right = Math.random() < 0.5; foes.push({ e: th.friend.e, kind: 'friend', x: right ? -30 : W + 30, y: H * rnd(0.25, 0.5), size: 50 * A.k, dir: right ? 1 : -1, hp: 1, ph: 0, flash: 0 }); }
     powerIn -= dt;
     if (th.powers && powerIn <= 0) { powerIn = rnd(14, 22); const p = one(th.powers); drops.push({ ...p, power: true, x: rnd(40, W - 40), y: -30, vy: 90, size: 42 * A.k }); }
     // shots
-    for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; A.emoji(th.shot, s.x, s.y, 22 * A.k); }
-    shots = shots.filter((s) => s.y > -20 && !s.hit);
+    for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; if (s.big) glow(s.x, s.y, 46 * A.k); A.emoji(th.shot, s.x, s.y, (s.big ? 52 : 22) * A.k, { rot: s.big ? A.t * 6 : 0 }); }
+    shots = shots.filter((s) => s.y > A.top + 14 && !s.hit); // not behind the score: what she can't see can't be hit
     // foes move
     for (const f of foes) {
       f.flash -= dt;
@@ -345,22 +377,26 @@ export function shooter(ctx, th, lvName) {
     // shots hit things
     for (const s of shots) {
       for (const f of foes) {
-        if (f.dead || Math.abs(s.x - f.x) > f.size * 0.45 || Math.abs(s.y - f.y) > f.size * 0.45) continue;
-        s.hit = true;
+        const wide = s.big ? 12 * A.k : 0;
+        if (f.dead || s.big?.has(f) || Math.abs(s.x - f.x) > f.size * 0.45 + wide || Math.abs(s.y - f.y) > f.size * 0.45 + wide) continue;
+        if (s.big) s.big.add(f); else s.hit = true;
         if (f.kind === 'friend') { f.dead = true; lose(15, f.x, f.y); A.burst(f.x, f.y, ['💨'], 4); playSfx(ctx, 'bonk'); P.stun = 0.4; break; }
-        f.hp--; f.flash = 0.12;
-        if (f.hp > 0) { playSfx(ctx, 'tap'); break; }
+        // a small shot only sparks on what must be dodged
+        if (f.kind === 'hazard' && !s.big) { A.burst(s.x, s.y, ['#FFFFFF', '#FFE27A'], 3, { speed: 90, life: 0.35 }); break; }
+        f.hp -= s.big ? BIG : 1; f.flash = 0.12;
+        if (f.hp > 0) { playSfx(ctx, 'tap'); if (s.big) continue; break; }
         f.dead = true;
-        if (f.kind === 'hazard') { add(3, f.x, f.y); A.burst(f.x, f.y, ['💨', '✨'], 5); playSfx(ctx, 'pop'); break; }
+        if (f.kind === 'hazard') { add(10, f.x, f.y); A.burst(f.x, f.y, ['💨', '✨'], 7); playSfx(ctx, 'pop'); continue; }
         combo++;
         add(f.pts, f.x, f.y);
         A.burst(f.x, f.y, th.hit || ['✨', '⭐'], 7);
         playSfx(ctx, th.killSfx || 'pop');
         if (th.drop && Math.random() < (f.drops ?? th.drop.chance)) drops.push({ e: one(th.drop.e), pts: th.drop.pts, x: f.x, y: f.y, vy: 70, size: 36 * A.k });
-        break;
+        if (!s.big) break;
       }
       if (boss && !s.hit && Math.abs(s.x - boss.x) < boss.size * 0.42 && Math.abs(s.y - boss.y) < boss.size * 0.42) {
-        s.hit = true; boss.hp--; boss.flash = 0.08;
+        s.hit = true; boss.hp -= s.big ? BIG : 1; boss.flash = 0.08;
+        if (s.big) A.burst(s.x, s.y, ['#FFE27A', '#FFFFFF', '✨'], 12);
         if (boss.hp <= 0) bossDown(); else if (Math.random() < 0.35) playSfx(ctx, 'tap');
       }
     }
@@ -371,7 +407,7 @@ export function shooter(ctx, th, lvName) {
       if (f.kind === 'hazard' && Math.abs(f.x - P.x) < P.size * 0.42 && Math.abs(f.y - ly) < P.size * 0.45) {
         f.dead = true;
         if (pw.shield > 0) { pw.shield = 0; A.burst(f.x, f.y, ['🫧', '✨'], 8); playSfx(ctx, 'bubble'); }
-        else { P.stun = 0.9; lose(10, P.x, ly - P.size * 0.6); A.shake = 0.25; playSfx(ctx, 'bonk'); }
+        else if (P.safe <= 0) { P.stun = 0.9; P.safe = 2; lose(10, P.x, ly - P.size * 0.6); A.shake = 0.25; playSfx(ctx, 'bonk'); }
       }
       if (f.y > H + 40) { f.dead = true; if (f.kind === 'target') combo = 0; }
       if (f.kind === 'friend' && (f.x < -40 || f.x > W + 40)) f.dead = true;
@@ -394,7 +430,7 @@ export function shooter(ctx, th, lvName) {
       if (boss.enter) { boss.y += 90 * dt; if (boss.y >= Math.max(110, H * 0.2)) boss.enter = false; }
       else { boss.x += boss.vx * dt * sp; if (boss.x < boss.size / 2) boss.vx = Math.abs(boss.vx); else if (boss.x > W - boss.size / 2) boss.vx = -Math.abs(boss.vx); boss.y = Math.max(110, H * 0.2) + Math.sin(A.t * 1.3) * 18; }
       boss.dropIn -= dt;
-      if (!boss.enter && boss.dropIn <= 0 && th.hazards) { boss.dropIn = rnd(1.4, 2.2) / lv.bad; const h = one(th.hazards); foes.push({ ...h, x: boss.x, y: boss.y + boss.size * 0.4, size: h.size || 38, hp: 1, kind: 'hazard', ph: 0, dir: 1, flash: 0 }); }
+      if (!boss.enter && boss.dropIn <= 0 && th.hazards) { boss.dropIn = rnd(1.8, 2.8) / lv.bad; danger(boss.x, boss.y + boss.size * 0.4); }
       boss.flash -= dt;
       A.emoji(boss.e, boss.x, boss.y, boss.size, { alpha: boss.flash > 0 ? 0.6 : 1, rot: Math.sin(A.t * 2) * 0.08 });
       if (boss.crown) A.emoji(boss.crown, boss.x, boss.y - boss.size * 0.52, boss.size * 0.36);
@@ -405,7 +441,12 @@ export function shooter(ctx, th, lvName) {
     // Lucky himself (a bubble while the shield is on)
     const face = P.stun > 0 ? img.sad : P.happy > 0 ? img.happy : img.ok;
     if (pw.shield > 0) { g.fillStyle = '#9BF6FF33'; g.strokeStyle = '#9BF6FFAA'; g.lineWidth = 3; g.beginPath(); g.arc(P.x, ly, P.size * 0.62, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    if (P.charge > 0.12) glow(P.x, ly, P.size * (0.5 + 0.35 * P.charge), P.charge);
     A.image(face, P.x + (P.stun > 0 ? Math.sin(A.t * 50) * 4 : 0), ly, P.size, P.size * 1.05, { alpha: P.stun > 0 && Math.floor(A.t * 12) % 2 ? 0.5 : 1 });
+    // the big shot grows over his head; full, it trembles
+    if (P.charge > 0.12) A.emoji(th.shot, P.x + (P.charge >= 1 ? Math.sin(A.t * 40) * 1.5 : 0), ly - P.size * 0.72, (14 + 38 * P.charge) * A.k, { rot: A.t * 3 });
+    // a finger shows how: hold and move (until she has done it, and when she hasn't touched the screen for a while)
+    if (!A.down && (held < 1.2 || P.lift > 5)) { const x = P.x + Math.sin(A.t * 2.2) * P.size * 0.55, y = ly + P.size * 0.3; g.strokeStyle = '#FFFFFFCC'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, (17 + Math.sin(A.t * 7) * 3) * A.k, 0, 7); g.stroke(); A.emoji('👆', x + 7, y + 17, 42 * A.k); }
     // time
     A.timeBar(left, total);
     if (left < 10 && Math.floor(left) !== lastTick) { lastTick = Math.floor(left); playSfx(ctx, 'tick'); }
@@ -434,7 +475,7 @@ export function catcher(ctx, th, lvName) {
   game.move = (x) => { P.tx = x; };
   const py = () => A.H - P.size * 0.6 - 24;
   const wave = waves(A, ctx);
-  peek(() => ({ kind: 'catcher', P: { ...P, y: py() }, items, points }));
+  peek(() => ({ kind: 'catcher', A, P: { ...P, y: py() }, items, points }));
   game.frame = (dt) => {
     const { g, W, H } = A;
     const sp = speed(), left = total - A.t;
@@ -443,7 +484,8 @@ export function catcher(ctx, th, lvName) {
     // the dropper sails along the top
     dropper.x += dropper.dir * (60 + 40 * sp) * dt;
     if (dropper.x < 40) dropper.dir = 1; else if (dropper.x > W - 40) dropper.dir = -1;
-    if (th.dropper) A.emoji(th.dropper, dropper.x, DROPPER_Y + Math.sin(A.t * 2) * 6, 66 * A.k, { sx: th.dropperFlip ? -dropper.dir : 1 });
+    const dropY = A.top + 55; // it sails under the score and the time bar
+    if (th.dropper) A.emoji(th.dropper, dropper.x, dropY + Math.sin(A.t * 2) * 6, 66 * A.k, { sx: th.dropperFlip ? -dropper.dir : 1 });
     wave();
     // a rush now and then: lots at once
     rushIn -= dt;
@@ -456,12 +498,12 @@ export function catcher(ctx, th, lvName) {
       const it = bad ? one(th.bad) : pickW(th.good);
       // mostly from the dropper, sometimes from anywhere in the sky
       const fromTop = !th.dropper || Math.random() < 0.3;
-      items.push({ ...it, bad, x: fromTop ? rnd(30, W - 30) : dropper.x + rnd(-20, 20), y: fromTop ? -30 : DROPPER_Y + 28, vy: rnd(120, 170), size: (it.size || 40) * 1.15 * A.k, rot: rnd(-1, 1) });
+      items.push({ ...it, bad, x: fromTop ? rnd(30, W - 30) : dropper.x + rnd(-20, 20), y: fromTop ? -30 : dropY + 28, vy: rnd(120, 170), size: (it.size || 40) * 1.15 * A.k, rot: rnd(-1, 1) });
     }
     powerIn -= dt;
     if (th.powers && powerIn <= 0) { powerIn = rnd(14, 22); const p = one(th.powers); items.push({ ...p, power: true, x: rnd(40, W - 40), y: -30, vy: 110, size: 44 * A.k, rot: 0 }); }
     // Lucky
-    P.x += (clamp(P.tx, P.size * 0.4, W - P.size * 0.4) - P.x) * Math.min(1, dt * 12);
+    P.x += (clamp(P.tx, P.size * 0.48, W - P.size * 0.48) - P.x) * Math.min(1, dt * 12);
     P.stun -= dt; P.happy -= dt;
     const ly = py(), reach = P.size * (pw.big > 0 ? 0.85 : 0.5);
     for (const it of items) {
@@ -488,7 +530,7 @@ export function catcher(ctx, th, lvName) {
     items = items.filter((it) => !it.got);
     const face = P.stun > 0 ? img.sad : P.happy > 0 ? img.happy : img.ok;
     A.image(face, P.x + (P.stun > 0 ? Math.sin(A.t * 50) * 4 : 0), ly, P.size, P.size * 1.05);
-    A.emoji(th.basket || '🧺', P.x, ly + P.size * 0.3, P.size * (pw.big > 0 ? 0.95 : 0.62));
+    A.emoji(th.basket || '🧺', P.x, ly + P.size * (pw.big > 0 ? 0.36 : 0.4), P.size * (pw.big > 0 ? 0.9 : 0.54)); // on his tummy, his mouth stays in view
     A.timeBar(left, total);
     if (left < 10 && Math.floor(left) !== lastTick) { lastTick = Math.floor(left); playSfx(ctx, 'tick'); }
     hud(ctx, points, multOf(combo) * (pw.double > 0 ? 2 : 1), left, pw);
@@ -510,14 +552,18 @@ export function whacker(ctx, th, lvName) {
   const speed = () => lv.speed[0] + (lv.speed[1] - lv.speed[0]) * clamp(A.t / total, 0, 1);
   game.taps = true;
   game.resize = () => {
-    const top = A.H * 0.2, bottom = A.H - 70, gw = A.W / cols, gh = (bottom - top) / rows, old = spots;
+    // they stand on the ground, row behind row: the far ones smaller and closer together
+    const top = A.H * 0.62, bottom = A.H * 0.93, old = spots, wide = Math.min(A.W, A.H * 0.7);
     spots = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) spots.push({ x: gw * (c + 0.5), y: top + gh * (r + 0.6), size: Math.min(gw, gh) * 0.7, up: old[spots.length]?.up || null });
+    for (let r = 0; r < rows; r++) {
+      const q = r / (rows - 1), k = 0.74 + 0.26 * q, gw = wide / cols * (0.84 + 0.16 * q);
+      for (let c = 0; c < cols; c++) spots.push({ x: A.W / 2 + (c - (cols - 1) / 2) * gw + (r % 2 ? 1 : -1) * gw * 0.06, y: top + (bottom - top) * q ** 1.12, size: Math.min(wide / cols * 0.78, (bottom - top) / (rows - 1) * 0.96) * k, up: old[spots.length]?.up || null });
+    }
   };
   game.down = (x, y) => {
-    for (const s of spots) {
+    const far = (s) => Math.hypot((x - s.x) / s.size, (y - (s.y - s.size * 0.4)) / s.size);
+    for (const s of spots.filter((q) => q.up && !q.up.hit && far(q) < 0.85).sort((p, q) => far(p) - far(q))) { // the nearest one
       const u = s.up;
-      if (!u || u.hit || Math.abs(x - s.x) > s.size * 0.6 || Math.abs(y - (s.y - s.size * 0.35)) > s.size * 0.7) continue;
       u.hit = true;
       u.hitAt = u.t;
       if (u.bad) { combo = 0; points = Math.max(0, points - 15); A.float(s.x, s.y - s.size * 0.6, '−15', '#FF8080', 24); A.shake = 0.2; playSfx(ctx, 'bonk'); }
@@ -533,9 +579,9 @@ export function whacker(ctx, th, lvName) {
       return;
     }
   };
-  peek(() => ({ kind: 'whacker', spots, points }));
+  peek(() => ({ kind: 'whacker', A, spots, points }));
   game.frame = (dt) => {
-    const sp = speed(), left = total - A.t;
+    const { g } = A, sp = speed(), left = total - A.t;
     sky(dt);
     popIn -= dt * lv.dense * sp;
     if (popIn <= 0) {
@@ -550,8 +596,9 @@ export function whacker(ctx, th, lvName) {
       }
     }
     for (const s of spots) {
-      A.emoji(th.spot, s.x, s.y, s.size);
       const u = s.up;
+      g.fillStyle = '#10182440'; g.beginPath(); g.ellipse(s.x, s.y + s.size * 0.47, s.size * 0.5, s.size * 0.12, 0, 0, 7); g.fill();
+      A.emoji(th.spot, s.x, s.y, s.size);
       if (!u) continue;
       u.t += dt;
       const k = u.hit ? Math.max(0, 1 - (u.t - u.hitAt) / 0.25) : Math.min(1, u.t / 0.15, (u.life - u.t) / 0.15);
@@ -605,7 +652,7 @@ export function fireworks(ctx, th, lvName) {
     const k = Math.abs(best.vy) / best.v0;
     boom(best, k < 0.25 ? 'perfect' : k < 0.55 ? 'good' : 'early');
   };
-  peek(() => ({ kind: 'fireworks', rockets, points }));
+  peek(() => ({ kind: 'fireworks', A, rockets, points }));
   game.frame = (dt) => {
     const { g, W, H } = A;
     const sp = speed(), left = total - A.t;
@@ -665,6 +712,8 @@ export function fireworks(ctx, th, lvName) {
 }
 
 // ---------- the runner: the world runs by; tap to hop over what's in the way (tap again in the air to hop higher) ----------
+// Tapping all the time is no way through: after a high double hop he needs a moment to catch his breath, bees fly where
+// a double hop goes, and a hop just in time over something gives points of its own.
 export function runner(ctx, th, lvName) {
   const lv = LEVELS[lvName] || LEVELS.normal;
   const game = {};
@@ -672,7 +721,7 @@ export function runner(ctx, th, lvName) {
   const sky = backdrop(A, { ...th, ground: null });
   const wave = waves(A, ctx);
   const img = { ok: svgImage(ctx.svgOk), happy: svgImage(ctx.svgHappy), sad: svgImage(ctx.svgSad) };
-  const P = { x: 0, y: 0, vy: 0, size: 80, jumps: 0, stun: 0, happy: 0 };
+  const P = { x: 0, y: 0, vy: 0, size: 80, jumps: 0, stun: 0, happy: 0, rest: 0, want: -9 };
   const pw = { fly: 0, star: 0, magnet: 0 };
   let things = [], points = 0, combo = 0, dist = 0, nextObs = 1.6, nextItem = 0.8, powerIn = rnd(14, 20), lastTick = 0, ended = false;
   const total = lv.time;
@@ -682,12 +731,13 @@ export function runner(ctx, th, lvName) {
   game.taps = true;
   game.down = () => {
     if (pw.fly > 0) { P.vy = -A.H * 0.55; return; }
-    if (P.jumps >= 2) return;
+    if (P.jumps >= 2 || P.rest > 0) { P.want = A.t; return; } // a tap a little too early is kept for the landing
     P.vy = -A.H * (P.jumps ? 0.95 : 1.15);
+    if (!P.jumps) { const o = things.find((t) => t.kind === 'obs' && !t.done && !t.air && t.x > P.x); if (o && o.x - P.x < P.size * 1.7) o.neat = true; }
     P.jumps++;
     playSfx(ctx, 'boing');
   };
-  peek(() => ({ kind: 'runner', P, things, points }));
+  peek(() => ({ kind: 'runner', A, P, things, points }));
   game.frame = (dt) => {
     const { g, W, H } = A;
     const sp = speed(), left = total - A.t, run = W * 0.42 * sp;
@@ -712,6 +762,9 @@ export function runner(ctx, th, lvName) {
       nextObs = rnd(1.15, 2) / Math.min(1.3, 0.8 + lv.bad * 0.25);
       const o = pickW(th.obstacles), os = (o.size || 40) * 1.25 * A.k;
       things.push({ ...o, kind: 'obs', x: W + 40, y: top - os * 0.42 - (o.air ? H * 0.2 : 0), size: os });
+      // a bee high up, over what a single hop clears: a double hop would meet it
+      const bee = th.obstacles.find((q) => q.air);
+      if (bee && !o.air && Math.random() < 0.3 + lv.bad * 0.15) things.push({ ...bee, kind: 'obs', x: W + 40 + rnd(-20, 60), y: gy - H * rnd(0.3, 0.38), size: (bee.size || 32) * 1.25 * A.k });
     }
     nextItem -= dt * sp;
     if (nextItem <= 0) {
@@ -725,17 +778,22 @@ export function runner(ctx, th, lvName) {
     if (th.powers && powerIn <= 0) { powerIn = rnd(16, 24); const p = one(th.powers); things.push({ ...p, kind: 'power', x: W + 40, y: gy - H * 0.2, size: 46 * A.k }); }
     // Lucky hops
     P.stun -= dt; P.happy -= dt;
+    if (P.rest > 0 && (P.rest -= dt) <= 0 && A.t - P.want < 0.16) game.down();
     P.vy += H * (pw.fly > 0 ? 1.4 : 3.1) * dt;
     P.y += P.vy * dt;
     const ceil = 80 + P.size * (pw.fly > 0 ? 1.3 : 0.6); // below the score and the time bar, balloons and all
     if (P.y < ceil) { P.y = ceil; P.vy = Math.max(0, P.vy); }
-    if (P.y >= gy) { P.y = gy; P.vy = 0; P.jumps = 0; }
-    if (pw.fly > 0) P.y = Math.min(P.y, gy);
+    if (P.y >= gy) {
+      if (P.jumps && pw.fly <= 0) { P.rest = P.jumps > 1 ? 0.42 : 0.05; if (P.jumps > 1) A.burst(P.x, top - 6, ['#FFFFFF', '#EDE3D2'], 6, { speed: 80, life: 0.45, gravity: 60 }); }
+      P.y = gy; P.vy = 0; P.jumps = 0;
+    }
+    if (pw.fly > 0) { P.y = Math.min(P.y, gy); P.rest = 0; }
     for (const t of things) {
       t.x -= run * dt;
       if (pw.magnet > 0 && t.kind === 'item') { t.x += (P.x - t.x) * Math.min(1, dt * 2); t.y += (P.y - P.size * 0.3 - t.y) * Math.min(1, dt * 2); }
       A.emoji(t.e, t.x, t.y + (t.kind !== 'obs' ? Math.sin(A.t * 4 + t.x * 0.02) * 4 : 0), t.size);
       const near = Math.abs(t.x - P.x) < (t.size + P.size) * 0.34 && Math.abs(t.y - (P.y - P.size * 0.15)) < (t.size + P.size) * 0.36;
+      if (t.neat && !t.done && t.x < P.x - P.size * 0.5) { t.neat = false; combo++; const got = 10 * multOf(combo); points += got; A.float(P.x, P.y - P.size * 0.8, `+${got}`, '#9BF6FF', 24); playSfx(ctx, 'chime'); }
       if (!near || t.done) continue;
       t.done = true;
       if (t.kind === 'obs') {
@@ -757,7 +815,8 @@ export function runner(ctx, th, lvName) {
     const face = P.stun > 0 ? img.sad : P.happy > 0 ? img.happy : img.ok;
     if (pw.star > 0) { g.fillStyle = `hsla(${(A.t * 300) % 360}, 90%, 70%, .35)`; g.beginPath(); g.arc(P.x, P.y - P.size * 0.1, P.size * 0.6, 0, Math.PI * 2); g.fill(); }
     if (pw.fly > 0) { A.emoji('🎈', P.x - P.size * 0.25, P.y - P.size * 0.95, P.size * 0.45, { rot: Math.sin(A.t * 3) * 0.15 }); A.emoji('🎈', P.x + P.size * 0.2, P.y - P.size * 1.05, P.size * 0.42, { rot: Math.sin(A.t * 3 + 1) * 0.15 }); }
-    A.image(face, P.x, P.y - P.size * 0.1, P.size, P.size * 1.05, { rot: P.vy < 0 ? -0.12 : P.y < gy ? 0.08 : Math.sin(A.t * 16) * 0.05, alpha: P.stun > 0 && Math.floor(A.t * 12) % 2 ? 0.5 : 1 });
+    const puff = P.rest > 0.06 ? 0.08 : 0; // out of breath: lower and wider
+    A.image(face, P.x, P.y - P.size * (0.1 - puff * 0.5), P.size * (1 + puff), P.size * 1.05 * (1 - puff), { rot: P.vy < 0 ? -0.12 : P.y < gy ? 0.08 : Math.sin(A.t * 16) * 0.05, alpha: P.stun > 0 && Math.floor(A.t * 12) % 2 ? 0.5 : 1 });
     A.timeBar(left, total);
     if (left < 10 && Math.floor(left) !== lastTick) { lastTick = Math.floor(left); playSfx(ctx, 'tick'); }
     hud(ctx, points, multOf(combo), left, pw);

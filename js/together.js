@@ -4,15 +4,17 @@
 export const LINES = {
   lucky: {
     tgFetchThrow: [['Апорт, Тали!', 'Fetch, Tali!'], ['Лови мячик!', 'Catch the ball!'], ['Далеко-далеко!', 'Far, far away!']],
+    tgFetchHit: [['Прямо в круг! Вот это бросок!', 'Right in the ring! What a throw!'], ['Точно в цель!', 'Bullseye!']],
     tgFetchCarrot: [['Морковка? Мне? Тали, ты лучший!', "A carrot? For me? Tali, you're the best!"]],
     tgHideCount: [['Раз, два, три, четыре, пять… Я иду искать!', "One, two, three, four, five… Ready or not, here I come!"]],
     tgHideMiss: [['Тут никого. Ищем дальше!', 'Nobody here. Keep looking!'], ['Пусто! Где же он?', "Empty! Where is he?"]],
     tgHideFound: [['Нашли! Хвостик его выдал!', 'Found you! Your tail gave you away!'], ['Попался, Тали!', 'Gotcha, Tali!']],
     tgGoal: [['Гол! Гол! Го-о-ол!', 'Goal! Goal! Go-o-oal!'], ['Прямо в угол! Вот это удар!', 'Right into the corner! What a shot!']],
     tgSaved: [['Ой, поймал! Тали, ты настоящий вратарь.', "Oh, he caught it! Tali, you're a real goalie."]],
-    tgTugGo: [['Тяни-тяни! Помогай мне!', 'Pull, pull! Help me!']],
+    tgTugGo: [['Тянем, когда Тали переводит дух!', "Let's pull when Tali takes a breath!"]],
+    tgTugEarly: [['Уф! Рано! Подождём…', "Phew! Too early! Let's wait…"]],
     tgTugWin: [['Мы победили! Сила кроличьих лап!', 'We won! The power of bunny paws!']],
-    tgTugDraw: [['Ничья! Оба в траве. Ха-ха!', "It's a draw! We both fell in the grass. Ha-ha!"]],
+    tgTugLose: [['Плюх! Тали победил! Лапы мокрые, а мне смешно!', 'Splash! Tali won! Wet paws, happy bunny!']],
     tgDanceMine: [['Моя очередь! Повторяю!', 'My turn! Copy that!']],
     tgDanceOops: [['Ой, запутался в лапах! Ещё раз!', 'Oops, I tripped over my paws! Again!']],
     tgDanceAll: [['А теперь все вместе! Дискотека!', "And now all together! Disco time!"]],
@@ -20,11 +22,16 @@ export const LINES = {
     tgDigCarrot: [['Морковка! Это для меня!', "A carrot! That's for me!"]],
     tgDigBoot: [['Старый ботинок? Кто его тут закопал?', 'An old boot? Who buried that here?']],
     tgDigHearts: [['Сердечки! Настоящий клад!', 'Hearts! A real treasure!']],
-    tgRaceGo: [['Жми быстрее, помогай мне бежать!', 'Tap fast, help me run!']],
+    tgRaceGo: [['Бежим! Скажи мне, когда прыгать!', "Let's run! Tell me when to jump!"]],
     tgRaceWin: [['Я первый! Кроличья скорость!', 'I won! Bunny speed!']],
     tgRaceLose: [['Тали быстрее. В следующий раз догоню!', "Tali was faster. I'll catch him next time!"]],
     tgRacePhoto: [['Фотофиниш! Ничья! Мы оба чемпионы!', "Photo finish! It's a tie! We're both champions!"]],
-    tgPhotoGo: [['Корчим рожицы! Лови момент!', "Let's pull funny faces! Catch the moment!"]],
+    tgWishLaugh: [['Поймай, как мы оба смеёмся!', 'Catch us both laughing!']],
+    tgWishWow: [['Поймай, как мы оба удивились!', 'Catch us both surprised!']],
+    tgWishWink: [['Поймай, как я подмигиваю!', 'Catch me winking!']],
+    tgWishHearts: [['Поймай сердечки у меня в глазах!', 'Catch me with hearts in my eyes!']],
+    tgWishTongue: [['Поймай, как я показываю язык!', 'Catch me with my tongue out!']],
+    tgWishGot: [['Есть! Поймала!', 'Yes! You got it!']],
     tgPhotoDone: [['Вот это фото! Повесим на холодильник.', "What a photo! Let's put it on the fridge."], ['Мы такие смешные! Самое лучшее фото.', "We look so funny! The best photo ever."]],
   },
   dog: {
@@ -34,6 +41,7 @@ export const LINES = {
     tgHideGo: [['Закрой глаза, я прячусь!', "Close your eyes, I'm hiding!"]],
     tgHideOut: [['Ха! Ты меня нашла!', 'Ha! You found me!']],
     tgKeeper: [['Я вратарь! Ни один мяч не пройдёт!', "I'm the goalie! No ball gets past me!"]],
+    tgKeeperKnows: [['Ага! Я запомнил твой угол!', 'Aha! I remember your corner!']],
     tgTugGo: [['Р-р-р! Шарфик мой!', 'Grrr! The scarf is mine!']],
     tgDanceShow: [['Смотри и повторяй!', 'Watch and copy!']],
     tgDigGo: [['Копаю-копаю! Тут что-то есть!', "Digging, digging! There's something here!"]],
@@ -76,8 +84,11 @@ export const TALI_LINES = {
 
 // how he arrives (the entry animation, then a little scene); a joke straight away only some of the time
 export const ARRIVALS = [
-  { entry: 'enter', steps: (k) => [k.line('dog', 'taliBallHi'), () => { k.fly('🎾', k.dogAt(0.3, 0.5), k.luckyAt(0.6, 0.92), 700, { arc: 40, spin: 400, size: 26 }); k.sfx.boing(); return 800; },
-    () => { k.pose('laugh', 1200, 'kick', 900); k.fly('🎾', k.luckyAt(0.6, 0.92), k.dogAt(0.4, 0.4), 700, { arc: 60, spin: 400, size: 26 }); k.sfx.bonk(); return 900; }, k.line('lucky', 'taliBall')] },
+  { entry: 'enter', steps: (k) => { // the ball comes to one paw or the other; he kicks it back, or up and over his own head
+    const to = Math.random() < 0.5 ? 0.2 : 0.72, high = Math.random() < 0.5 ? 40 : 110, over = Math.random() < 0.5;
+    return [k.line('dog', 'taliBallHi'), () => { k.fly('🎾', k.dogAt(0.3, 0.5), k.luckyAt(to, 0.92), 700, { arc: high, spin: -400, size: 26 }); k.sfx.boing(); return 720; },
+      () => { k.pose('laugh', 1200, 'kick', 900); k.fly('🎾', k.luckyAt(to, 0.92), over ? k.luckyAt(to < 0.5 ? 0.95 : 0.05, 0.92) : k.dogAt(0.4, 0.4), over ? 850 : 700, { arc: over ? 230 : 60, spin: to < 0.5 ? 400 : -400, size: 26, stay: over ? 1200 : 0 }); k.sfx.bonk(); return 1000; }, k.line('lucky', 'taliBall')];
+  } },
   { entry: 'tgSneak', steps: (k) => [() => 400, () => { k.dogDo('hop', 600); k.sfx.bark(); return 100; }, k.line('dog', 'taliBoo'), () => { k.pose('surprised', 1400, 'startle', 1100); return 700; }, k.line('lucky', 'taliBooed')] },
   { entry: 'enter', steps: (k) => [() => { k.dogWear('😎', 9000); k.sfx.sparkle(); return 500; }, k.line('dog', 'taliShades'), k.line('lucky', 'taliCool')] },
   { entry: 'enterJump', steps: (k) => [k.line('dog', 'taliLetter'), () => { k.fly('✉️', k.dogAt(0.3, 0.45), k.luckyAt(0.7, 0.7), 700, { arc: 50, size: 28, stay: 2600 }); k.sfx.pop(); return 900; },
@@ -105,7 +116,12 @@ export const DEPARTURES = [
   null, // the usual "Bye!" and off he runs
   (k) => [() => { k.dogDo('tgNap', 1800); k.sfx.yawn(); return 600; }, k.line('dog', 'taliYawn')],
   (k) => [() => { k.dogDo('perk', 1400); k.sfx.note(880); return 700; }, k.line('lucky', 'taliCalled'), k.line('dog', 'taliMum')],
-  (k) => [() => { k.fly('⚽', k.luckyAt(0.4, 0.95), [k.dogAt(0.5, 0.9)[0] + 200, k.dogAt(0.5, 0.9)[1]], 1200, { spin: 720, size: 26 }); k.sfx.bonk(); return 400; }, k.line('dog', 'taliBallBye')],
+  (k) => { // Lucky kicks the ball away past him, or first off to the left, and it comes flying back over the two of them
+    const away = () => [k.dogAt(0.5, 0.9)[0] + 200, k.dogAt(0.5, 0.9)[1] - Math.random() * 150], y = () => k.luckyAt(0.4, 0.95)[1];
+    const last = (from, arc) => { k.fly('⚽', from, away(), 1200, { arc, spin: 720, size: 26 }); k.sfx.bonk(); return 400; };
+    return [...(Math.random() < 0.5 ? [() => { k.pose('laugh', 1000, 'kick', 900); k.fly('⚽', k.luckyAt(0.4, 0.95), [-40, y() - 60], 600, { spin: -500, size: 26 }); k.sfx.bonk(); return 620; }, () => last([-40, y() - 60], 220)]
+      : [() => { k.pose('laugh', 1000, 'kick', 900); return last(k.luckyAt(0.4, 0.95), Math.random() < 0.5 ? 0 : 120); }]), k.line('dog', 'taliBallBye')];
+  },
 ];
 
 export const TALI_CSS = `

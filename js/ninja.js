@@ -34,7 +34,12 @@ export function openMission(host, m, ctx) {
   </div>`;
   const $ = (s) => host.querySelector(s);
   const luckyEl = $('.m-lucky'), stage = $('.m-stage'), btns = $('.m-btns');
-  const draw = (face) => { $('.l-art').innerHTML = ctx.luckyArt(face); };
+  // his feet are one picture: cut in two here, so that he can stand on one of them
+  const draw = (face) => {
+    $('.l-art').innerHTML = ctx.luckyArt(face);
+    const feet = $('.l-art .feet'), pic = feet?.innerHTML;
+    if (pic) feet.innerHTML = [['l', 0], ['r', 100]].map(([s, x]) => `<g class="foot-${s}"><clipPath id="mFoot${s}"><rect x="${x}" y="150" width="100" height="70"/></clipPath><g clip-path="url(#mFoot${s})">${pic}</g></g>`).join('');
+  };
   const props = (list) => { $('.l-props').innerHTML = list.map(([id, arg]) => `<g class="pp pp-in">${PROPS[id].art(arg)}</g>`).join(''); };
   draw('happy');
 

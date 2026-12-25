@@ -10,10 +10,10 @@ import { enrich } from './icons.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);
-const PER_DAY = 2, GAP = 9 * 60e3, FIRST = 70e3, WAIT = 32e3;
+const PER_DAY = 2, GAP = 9 * 60e3, FIRST = 60e3, WAIT = 32e3;
 
 // api: S(), T0() today's record, ui, kit (antics), life, hop, fxAt, hearts, point(fx, fy) on Lucky, xy(e) in the scene,
-// free(), quiet(), active(), playedMs(), wide(), outside(), light(), winter(), air(), dogHere(), icon(id, emoji), say(list),
+// free(), quiet(), may({ id }) it is this event's turn (pace.js), active(), playedMs(), wide(), outside(), light(), winter(), air(), dogHere(), icon(id, emoji), say(list),
 // boost(stat, n), done(id) the reward and the book, L(pair), row(html, fn) the bar as a tray, bar() the usual bar back
 export function createStories(api) {
   const { ui, kit, life } = api, L = ui.lucky, root = () => ui.fx.parentNode;
@@ -54,7 +54,8 @@ export function createStories(api) {
     h.animate(pts.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: ms, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
     a.hand = h;
   }
-  const touched = (a) => { a.at = Date.now(); a.hand?.remove(); a.hand = null; };
+  // (a story she let pass comes another day: it counts for the day from her first touch)
+  const touched = (a) => { if (!a.mine) { a.mine = true; const T0 = api.T0(); T0.stories = (T0.stories || 0) + 1; } a.at = Date.now(); a.hand?.remove(); a.hand = null; };
   function open(id) {
     kit.end();
     const a = kit.begin('story');
@@ -67,9 +68,11 @@ export function createStories(api) {
     return a;
   }
   // the happy end
+  // how he is glad: each story has its own way
+  const GLAD = { towel: ['happy', 'shakeOff', 1200], burr: ['laugh', 'pirouette', 800], lost: ['hearts', 'hug', 1800], butterfly: ['shy', 'sway', 2200], salad: ['happy', 'loaf', 2400], storm: ['hearts', 'melt', 2200], castle: ['cheeky', 'starjump', 800], treat: ['laugh', 'bigjump', 1100], dig: ['stars', 'binky', 1200] };
   function close(a, id, ms = 3200, after) {
     a.at = Date.now() + 60e3;
-    kit.at(a, 250, () => { sfx.happy(); kit.pose('laugh', 1800, 'binky', 1200); api.hearts(...kit.head(), 7); say(id, 'end'); api.done(id, !seen()[id]); after?.(); });
+    kit.at(a, 250, () => { sfx.happy(); const [f, cls, cms] = GLAD[id]; kit.pose(f, Math.max(1800, cms), cls, cms); api.hearts(...kit.head(), 7); say(id, 'end'); api.done(id, !seen()[id]); after?.(); });
     kit.at(a, ms, kit.end);
   }
   const px = (p, w = ui.scene.clientWidth) => (p / 100) * w;
@@ -82,7 +85,7 @@ export function createStories(api) {
       const a = open('towel');
       kit.pose('sad', 2600, 'shiver', 900); sfx.shake?.();
       const spots = [[0.4, 0.68], [0.6, 0.68], [0.29, 0.92], [0.71, 0.92]].map(([fx, fy]) => { const [x, y] = api.point(fx, fy); return { x, y, left: 5, el: thing(a, 'st-drop', '💧', x, y) }; });
-      const t = thing(a, 'st-towel', api.icon('towel', '<i class="towel"></i>'), px(50), ground(0.8));
+      const t = thing(a, 'st-towel', api.icon('towel', '<i class="towel"></i>'), px(84), ground(0.9));
       hand(a, [[spots[2].x - 20, spots[2].y], [spots[3].x, spots[3].y]], 1300);
       pad(a, { move(x, y) {
         t.style.left = x + 'px'; t.style.top = y + 'px';
@@ -117,7 +120,7 @@ export function createStories(api) {
       kit.pose('surprised', 2200, 'look', 1500);
       const t = thing(a, 'st-toy', e, x + '%', ground(0.72 + Math.random() * 0.14), 'button', ui.cam); // in the picture itself: it moves with the camera
       life.lookAt(left ? 0 : innerWidth, innerHeight * 0.7, 3);
-      const w = ui.scene.clientWidth, y = ground(0.5);
+      const w = ui.scene.clientWidth, y = ground(0.66);
       hand(a, left ? [[w * 0.3, y], [w * 0.7, y]] : [[w * 0.7, y], [w * 0.3, y]], 1400);
       a.keep = setInterval(() => { // she turned the camera: the hand goes; near it he says "warm!"
         if (Math.abs(life.panX) > 40) touched(a);
@@ -152,13 +155,13 @@ export function createStories(api) {
       (function wait() { kit.at(a, 100, () => {
         if (sits) { a.at = Date.now(); still += 100; ring.querySelector('.go').style.strokeDasharray = `${Math.min(100, still / 55)} 100`; }
         if (still < 5500) return wait();
-        a.ok = true; ring.classList.remove('on'); L.classList.remove('frozen'); sfx.magic(); to(n[0] - 30, n[1] - 150, 1200); kit.at(a, 1250, () => to(px(110), n[1] - 330, 1700)); close(a, 'butterfly', 4200);
+        a.ok = true; ring.classList.remove('on'); L.classList.remove('frozen'); sfx.magic(); a.at = Date.now(); to(n[0] + 90, n[1] - 40, 900); kit.at(a, 950, () => { to(px(114), n[1] - 90, 1500); close(a, 'butterfly', 3800); }); // it goes first, then he tells
       }); }());
     },
     // the salad: three things a rabbit may eat out of six
     salad() {
       const a = open('salad'), good = shuffle(GREENS).slice(0, 3), bad = shuffle(NOT_FOR_BUNNIES).slice(0, 3), all = shuffle([...good, ...bad]);
-      const f = kit.feet(), bowl = thing(a, 'st-bowl', api.icon('feed', '🥣'), f[0], f[1] - 4);
+      const f = kit.feet(), bowl = thing(a, 'st-bowl', '<i class="bowl0"></i>', f[0], f[1] - 4);
       let n = 0;
       kit.pose('happy', 2600, 'hop');
       api.row(all.map(([e, name], i) => `<button class="act" data-id="${i}"><span class="a-ico">${e}</span><span class="a-name">${api.L(name)}</span></button>`).join(''), (id, btn) => {
@@ -168,7 +171,7 @@ export function createStories(api) {
         btn.disabled = true; btn.classList.add('used'); n++;
         kit.fly(it[0], [f[0], ui.scene.clientHeight], [f[0] + (n - 2) * 13, f[1] - 26], 520, { arc: 90, spin: 200, size: 28, stay: 60e3, cls: 'st-leaf' });
         sfx.pop(); kit.pose('happy', 1200, 'hop');
-        if (n === 3) { a.ok = true; kit.at(a, 900, () => { kit.pose('eat', 2200); sfx.crunch(); kit.at(a, 700, () => sfx.yum()); ui.fx.querySelectorAll('.st-leaf').forEach((x, i) => setTimeout(() => x.remove(), 500 + i * 400)); api.boost('hunger', 14); kit.at(a, 1900, () => { bowl.classList.add('gone'); close(a, 'salad'); }); }); }
+        if (n === 3) { a.ok = true; kit.at(a, 560, () => { bowl.innerHTML = api.icon('feed', '🥣'); ui.fx.querySelectorAll('.st-leaf').forEach((x) => x.remove()); }); kit.at(a, 900, () => { kit.pose('eat', 2200); sfx.crunch(); kit.at(a, 700, () => sfx.yum()); api.boost('hunger', 14); kit.at(a, 1900, () => { bowl.classList.add('gone'); close(a, 'salad'); }); }); }
       });
       kit.onEnd(a, () => { ui.fx.querySelectorAll('.st-leaf').forEach((x) => x.remove()); api.bar(); });
     },
@@ -185,7 +188,7 @@ export function createStories(api) {
         if (a.ok || Math.hypot(mx - x, my - y) > 80) return;
         k = Math.min(1, k + d / 1500); h.style.setProperty('--k', k);
         if (Math.random() < 0.25) { api.fxAt(mx, my, ['🟤', '💨'], 1, 'spark'); if (Math.random() < 0.4) sfx.puff(); }
-        if (k >= 1) { a.ok = true; h.classList.add('found'); sfx.sparkle(); kit.pose('stars', 1800); kit.at(a, 700, () => close(a, 'dig')); }
+        if (k >= 1) { a.ok = true; h.classList.add('found'); sfx.sparkle(); api.found(find); kit.pose('stars', 1800); kit.at(a, 700, () => close(a, 'dig')); }
       } });
     },
     // a storm: he is calm again when she strokes him slowly
@@ -261,13 +264,13 @@ export function createStories(api) {
   }
   function tick(now) {
     const T0 = api.T0();
-    if ((T0.stories || 0) >= PER_DAY || now - last < GAP || api.dogHere() || !api.active() || api.playedMs() < FIRST || !api.free() || !api.quiet()) return;
+    if ((T0.stories || 0) >= PER_DAY || (T0.storyTries || 0) > PER_DAY || now - last < GAP || api.dogHere() || !api.active() || api.playedMs() < FIRST || !api.free() || !api.quiet() || !api.may({ id: 'story' })) return;
     start(choose());
   }
   function start(id) {
     last = Date.now();
     const T0 = api.T0(), S = api.S();
-    T0.stories = (T0.stories || 0) + 1;
+    T0.storyTries = (T0.storyTries || 0) + 1;
     S.storiesLast = [...(S.storiesLast || []).filter((k) => k !== id), id].slice(-5);
     RUN[id]();
   }

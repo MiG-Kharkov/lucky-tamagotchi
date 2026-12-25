@@ -12,14 +12,16 @@ const asData = (href) => {
   }
   return files.get(href);
 };
-// the svg as a canvas (2× the sheet of 200×210); empty until it is ready, `complete` says so
-export function bake(svg, w = 400, h = 420) {
-  const c = document.createElement('canvas');
+// Lucky's svg as a canvas (2× his sheet of 200×210, with room round it for tall hats and ears in the air); empty until
+// it is ready, `complete` says so. paint() draws it as if it were the sheet alone.
+const ROOM = { x: 40, top: 80, w: 280, h: 300 };
+export function bake(svg) {
+  const w = ROOM.w * 2, h = ROOM.h * 2, c = document.createElement('canvas');
   c.width = w; c.height = h; c.complete = false;
   (async () => {
     const hrefs = [...new Set([...svg.matchAll(/href="(img\/[^"]+)"/g)].map((m) => m[1]))];
     const data = await Promise.all(hrefs.map(asData));
-    let s = svg;
+    let s = svg.replace('viewBox="0 0 200 210"', `viewBox="${-ROOM.x} ${-ROOM.top} ${ROOM.w} ${ROOM.h}"`);
     hrefs.forEach((x, i) => { s = s.replaceAll(`href="${x}"`, `href="${data[i]}"`); });
     if (!/<svg[^>]* width=/.test(s)) s = s.replace('<svg ', `<svg width="${w}" height="${h}" `);
     const img = new Image();
@@ -33,6 +35,8 @@ export function bake(svg, w = 400, h = 420) {
   })();
   return c;
 }
+
+export const paint = (g, im, x, y, w, h) => g.drawImage(im, x - (w * ROOM.x) / 200, y - (h * ROOM.top) / 210, (w * ROOM.w) / 200, (h * ROOM.h) / 210);
 
 // one emoji as a small canvas: its rendered icon when there is one (drawn as soon as it has loaded), else the letter
 const icons = new Map();
@@ -51,3 +55,29 @@ export function sprite(e, size, dpr = 2) {
   return c;
 }
 export const image = (src) => { const i = new Image(); i.src = src; return i; };
+
+// A game waits while the app is hidden or the phone is sideways (the "turn your phone" cover is up): on(true) when it
+// is covered, on(false) when it is back; .away says how it is now, .stop() ends the watching
+export function watchAway(on = () => {}) {
+  const side = matchMedia('(orientation: landscape) and (max-height: 540px)');
+  let away = document.hidden || side.matches;
+  const look = () => { const v = document.hidden || side.matches; if (v !== away) { away = v; on(v); } };
+  document.addEventListener('visibilitychange', look);
+  side.addEventListener?.('change', look);
+  return { get away() { return away; }, stop() { document.removeEventListener('visibilitychange', look); side.removeEventListener?.('change', look); } };
+}
+// Back in a quick game: 3, 2, 1 over it, then go(). The result stops the count.
+export function countIn(stage, sfx, go) {
+  const el = document.createElement('div');
+  let n = 3, id = 0;
+  el.className = 'g-count';
+  const step = () => {
+    if (!n) { el.remove(); return go(); }
+    el.innerHTML = `<b>${n--}</b>`;
+    sfx.tick?.();
+    id = setTimeout(step, 650);
+  };
+  stage.appendChild(el);
+  step();
+  return () => { clearTimeout(id); el.remove(); };
+}

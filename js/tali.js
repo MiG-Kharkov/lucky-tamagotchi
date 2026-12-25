@@ -10,7 +10,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const HOME = 78;
 
-// api: ui, kit (antics), life, hop, fxAt, hearts, here() he is here, free() nothing else goes on, active(), svg(face), wide()
+// api: ui, kit (antics), life, hop, fxAt, hearts, here() he is here, free() nothing else goes on, may(rank) it can begin now (pace.js), active(), svg(face), wide()
 export function createTali(api) {
   const { ui, kit, life } = api, D = ui.dog;
   let run = 0, busy = null, nextAt = 0, last = '', x = HOME;
@@ -86,14 +86,14 @@ export function createTali(api) {
     [0, 380, 760, 1140].forEach((d) => at(s, d, () => { api.fxAt(...feet(), ['💨', '🟤'], 2, 'spark'); sfx.puff(); }));
     at(s, 1600, () => {
       const [fx, fy] = feet();
-      kit.popUp(pick(['🦴', '🦴', '🧦', '🥕', '🪶']), fx + 26, fy - 14, 2400, 30); sfx.sparkle(); face('happy'); kit.line(TALI.found, 0.8, 60e3, 'dog');
+      kit.popUp(pick(['🦴', '🦴', '🧦', '🥕', '🪶']), fx + 26, fy - 14, 2400, 30); sfx.sparkle(); face('happy'); if (api.may(1)) kit.line(TALI.found, 0.8, 60e3, 'dog');
       at(s, 2100, () => home(s));
     });
   }
 
   function tick(now) {
-    if (!api.here() || busy || now < nextAt || !api.free()) return;
-    nextAt = now + (api.active() ? 9000 + Math.random() * 9000 : 16000 + Math.random() * 14000);
+    if (!api.here() || busy || now < nextAt || !api.free() || !api.may(0)) return;
+    nextAt = now + (api.active() ? 17000 + Math.random() * 14000 : 24000 + Math.random() * 20000);
     const list = Object.entries(HABITS).filter(([k]) => k !== last);
     let r = Math.random() * list.reduce((a, [, h]) => a + h.w, 0);
     want((list.find(([, h]) => (r -= h.w) < 0) || list[0])[0]);

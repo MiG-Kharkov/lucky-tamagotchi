@@ -36,7 +36,7 @@ async function story(id) {
 async function alone() {
   const { page: p, errors } = await phone(); await setup(p, { level: 40 }); await idle(p);
   await p.evaluate(() => { game.mind.wait(600e3); game.stories.start('salad'); }); await sleep(1500);
-  await p.clock.fastForward(20000); await sleep(1700); await p.clock.fastForward(16000); await sleep(2500);
+  await p.clock.runFor(36000); await sleep(2500); // (two jumps with fastForward sometimes stop the page's timers)
   R.ok(await p.evaluate(() => !game.stories.running() && !document.querySelector('.st-thing:not(.gone)') && document.querySelectorAll('.actions .act').length === 4), 'left alone: over, the bar is back');
   R.ok(!errors.length, `alone: no errors ${errors.slice(0, 2)}`);
 }

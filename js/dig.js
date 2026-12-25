@@ -3,7 +3,7 @@
 // Four boards a game, no clock; the next game goes on from the board after (the boards and how things roll: digboard.js).
 //   dig(ctx) → { stop() → points, cleanup() }; a board is worth up to 100 points
 import { core, playSfx, clamp, peek, rrect } from './arcade.js';
-import { bake, image, sprite } from './gamekit.js';
+import { bake, paint, image, sprite } from './gamekit.js';
 import { board, Ground, BALL, DIG, FLOOR } from './digboard.js';
 
 export const DIG_LINES = {
@@ -23,7 +23,7 @@ export const landOf = (key) => (/beach|reef|pier/i.test(key) ? 'sand' : /winter|
 const soilOf = (im, or) => { try { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'), h = im.naturalHeight; g.drawImage(im, 0, h * 0.72, im.naturalWidth, h * 0.24, 0, 0, 1, 1); const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${gg}, ${b})`; } catch { return or; } };
 
 export function dig(ctx) {
-  const game = {}, A = core(ctx, game), { stage } = ctx;
+  const game = { calm: true }, A = core(ctx, game), { stage } = ctx;
   const world = stage.parentNode.querySelector('.game-world');
   const me = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), sad: bake(ctx.svgSad) };
   const land = landOf(ctx.key || ''), C = EARTH[land], strip = image(`img/run/ground-${land}.webp`), mush = image('img/run/mushroom.webp'), rock = image('img/run/rock.webp');
@@ -156,9 +156,13 @@ export function dig(ctx) {
     for (let i = 0; i < Math.min(5, came); i++) A.emoji('🥕', W * side + (i - 2) * q * 0.11, H - 8 - q * (0.62 + (i % 2) * 0.05), q * 0.4, { rot: (i - 2) * 0.25 });
     const im = sad > 0 ? me.sad : face > 0 || over ? me.happy : me.ok, s = Math.min(h * 1.0, 150), hop = over ? Math.abs(Math.sin(A.t * 9)) * 10 : 0, k = Math.sin(chew * 12) * 0.03 * chew;
     g.fillStyle = '#0000004d'; g.beginPath(); g.ellipse(cx, H - 9, s * 0.4, s * 0.07, 0, 0, 7); g.fill();
-    if (im.complete) { g.save(); g.translate(cx + (sad > 0 ? Math.sin(A.t * 50) * 3 : 0), H - 8 - hop); g.scale(1 + k, 1 - k); g.drawImage(im, -s / 2, -s * 1.02, s, s * 1.05); g.restore(); }
+    if (im.complete) { g.save(); g.translate(cx + (sad > 0 ? Math.sin(A.t * 50) * 3 : 0), H - 8 - hop); g.scale(1 + k, 1 - k); paint(g, im, -s / 2, -s * 1.02, s, s * 1.05); g.restore(); }
+    // carrots have fallen where they can't go on, and she has stopped: the board can be started again
+    const lost = !over && !A.down && idle > 6 && digs > 0.5 && G.balls.every((b) => b.still > 1 || b.rest > 3) && G.balls.some((b) => b.kind === 'carrot' && b.y > b.from + 14);
+    if (lost !== again.classList.contains('stuck')) again.classList.toggle('stuck', lost);
+    if (lost) { const r = again.getBoundingClientRect(), q = stage.getBoundingClientRect(); A.emoji('👆', r.left - q.left + r.width / 2 + 8, r.bottom - q.top + 16 + Math.sin(A.t * 5) * 5, 44); }
     // a finger shows how, at first and when she has not dug for a while
-    if (!over && !A.down && ((digs < 1 && A.t > 0.8) || idle > 18) && G.balls.some((b) => b.kind === 'carrot')) {
+    else if (!over && !A.down && ((digs < 1 && A.t > 0.8) || idle > 18) && G.balls.some((b) => b.kind === 'carrot')) {
       const b = G.balls.filter((x) => x.kind === 'carrot').sort((x, y) => y.y - x.y)[0], t = (A.t % 2.4) / 2.4, e = Math.min(1, t * 1.25), ex = e * e * (3 - 2 * e), y1 = Math.min(FLOOR - 14, b.y + (digs ? 22 : 60));
       A.emoji('👆', X(b.x + (G.h - b.x) * ex * (digs ? 0.3 : 0.7)) + 6, Y(b.y + 3 + (y1 - b.y - 3) * ex) + 16, 42, { alpha: t > 0.86 ? (1 - t) / 0.14 : Math.min(1, t * 6) });
     }

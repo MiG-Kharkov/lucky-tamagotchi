@@ -16,7 +16,8 @@ the phone only shows pictures: real fur, grass and light, and nothing to compute
 | `preview.mjs` | the layers put together: `LUCKY=1 node preview.mjs /tmp/g /tmp/g.png` |
 | `pack.mjs` | takes the layers into the game: `node pack.mjs garden-day /tmp/g` → `img/garden-day/`, `js/sprites.js` |
 | `grade.mjs` | dusk and night made from the day's pictures, for a world whose own aren't rendered |
-| `thumbs.mjs` | the small pictures of the worlds in the Collection |
+| `thumbs.mjs` | the small pictures of the worlds in the Collection (only the world: words, buttons and guests are hidden) |
+| `softedge.mjs` | melts the straight side of a cloud that the edge of the picture has cut |
 | `appicon.mjs` | the app's icon and the bunny of the waking-up screen, from Lucky as the game draws him |
 
 ## A world

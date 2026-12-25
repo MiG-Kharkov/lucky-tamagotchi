@@ -3,6 +3,47 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] – 2026-12-25
+
+After a full review of 2.0 by its mechanics, screens and events: less at once, and more to do in each thing.
+
+### Added
+- **The nest is Lucky's own bed.** What she puts into it stays, he sleeps in it at night, and it stands in his world. The
+  bedding, the pillow and the toy bring his dreams (💭 marks one she hasn't seen), and he has a favourite bedding to find
+  out. She strokes him slowly and he falls asleep; quick strokes tickle.
+- **A present by Lucky keeps what has come for her** (a level, a full collection, a holiday's present), with a number on
+  it. She opens it when she likes; no window opens by itself any more.
+- **Again!** on a game's end card, and how many points the next star needs.
+- "What we dug up" and signs still to guess in *What I know about Lucky*.
+
+### Changed
+- **Events take turns** (`js/pace.js`). After she opens the game she has time to look round: about three things happen in
+  the first minute instead of seven to twelve. Then one event at a time with a pause after it, and nobody talks into her
+  play. A story she hasn't touched isn't spent.
+- **The ball goes where she aims**: a swinging arrow, a tap to one side and then the other, a tap on the ground to throw
+  it there. It bounces and rolls over him, he brings it back to different places, and with Tali they pass it.
+- **Care in steps she can see.** The bath: soap, foam, then the shower, then he shakes himself dry. The brush: the way
+  the fur grows, five dots to fill. The check-up: a ring shows where to listen. Lucky's show: she chooses the tricks and
+  their order, and claps. Food goes to him from her hand.
+- **Today's wish and an unknown sign are shown over his head**, and answer a tap.
+- **The games with Tali are about watching and choosing the moment**, not about tapping fast: a ring to throw the ball
+  into, a scarf to pull when he takes a breath, a goalie who remembers her corner, long and short jumps in the race, a
+  wag that lasts longer over the right heap, a face to catch in the photo.
+- **The shooting games**: Lucky fires while the finger is down and gathers one big shot when it is lifted. **Runners**:
+  tapping all the time doesn't carry her through. **Copy Lucky**: three hearts, and the same tune again after a mistake.
+  **Carrot Rain**: combos. Points for three stars are measured anew; her records stay and can be beaten.
+- A covered game (another app, the phone sideways) waits and goes on after 3, 2, 1.
+
+### Fixed
+- **The pictures of the places** in the Collection had words and buttons over the worlds: all 24 are taken anew.
+- **Lucky's ears and tall hats were cut off** when they went up, in the world, in Safari and in the games.
+- Tired and shy, he looked cross: his lids now hang the other way.
+- Clouds with a straight cut side.
+- The speech bubble went over his raised ears; the brain games' bubble over the last row.
+- Memory cards could show their faces from the start in Safari's engine; the last column of Remember! went off a small
+  screen; carrots could get stuck in Carrot Tunnels.
+- Foam no longer covers his eyes.
+
 ## [2.0.0] – 2026-12-25
 
 Practically a new game: a real-looking world with room in it, a Lucky who thinks for himself, and games made anew.

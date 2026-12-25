@@ -121,7 +121,6 @@
 .tg-edge { position: absolute; top: 44%; z-index: 3; width: 46px; height: 74px; display: grid; place-items: center; border-radius: 23px; background: #ffffffd9; box-shadow: var(--lift); color: var(--pink-d); font-size: 42px; font-weight: 800; line-height: 1; padding-bottom: 7px; pointer-events: none; animation: tgPulse .7s ease-in-out infinite; } .tg-edge.l { left: 8px; } .tg-edge.r { right: 8px; }
 /* football */
 .tg-goal { pointer-events: none; transform-origin: 50% 100%; } .tg-goal.net { animation: tgNet .5s ease-out; } @keyframes tgNet { 25% { scale: 1.03 .95; } 55% { scale: .99 1.03; } }
-#scene.tg-goal .dog { z-index: 2; }
 /* tug of war */
 .tg-puddle { pointer-events: none; }
 .tg-scarf { position: absolute; left: 0; top: 0; z-index: 8; height: 24px; margin-top: -12px; transform-origin: 0 50%; pointer-events: none !important; filter: drop-shadow(0 4px 3px #1e14324d); transition: opacity .2s; } .tg-scarf img { position: absolute; left: -4%; top: 50%; width: 108%; height: 32px; translate: 0 -50%; }
@@ -181,3 +180,73 @@
 .ninja-mission .m-btns .btn.ghost { align-self: center; width: auto; padding: 8px 26px; border-radius: 999px; background: #ffffffe0; text-decoration: none; color: var(--ink); }
 @media (max-height: 700px) { .m-lucky { width: min(48vw, 25vh); } .m-big { font-size: 92px; } }
 .ninja-mission .m-btns .btn:disabled { opacity: 1; background: #ffffffe0; color: var(--muted); box-shadow: 0 4px 12px #28143226; }
+
+/* 2.1 games with Tali */
+/* the ring on the grass */
+.tg-ring { pointer-events: none; transition: opacity .35s; animation: tgUp .5s cubic-bezier(.3, 1.5, .5, 1) backwards; } .tg-ring svg { animation: tgRing 1.4s ease-in-out infinite; } @keyframes tgRing { 50% { opacity: .55; } }
+.tg-ring i { position: absolute; width: 15%; aspect-ratio: 1; margin: -11% 0 0 -7.5%; background: center / contain no-repeat; filter: drop-shadow(0 2px 1px #1e143240); }
+.tg-ring.hit i { animation: tgBloom .5s cubic-bezier(.3, 1.6, .5, 1) 2 alternate; } @keyframes tgBloom { to { scale: 1.5; translate: 0 -30%; } } .tg-ring.off { opacity: 0; }
+/* the goalie: a step to one side that may be a trick */
+#scene.tg-kick .dog { z-index: 2; }
+.dog-body.tgLeanL { animation: tgLeanL .64s ease-in-out; transform-origin: 50% 100%; } .dog-body.tgLeanR { animation: tgLeanR .64s ease-in-out; transform-origin: 50% 100%; }
+@keyframes tgLeanL { 45% { transform: rotate(-20deg); } } @keyframes tgLeanR { 45% { transform: rotate(20deg); } }
+/* tug of war: Tali out of breath, the button that says when, the knot in the middle of the scarf */
+.dog-body.tgPant { animation: tgPant .3s ease-in-out infinite alternate; transform-origin: 50% 100%; } @keyframes tgPant { from { transform: scale(1.03, .9); } to { transform: scale(.98, .99); } }
+.tg-tug { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(280px, 74vw); height: 86px; border-radius: 43px; color: var(--ink); background: linear-gradient(#F3EDF6, #DDD2E4); box-shadow: 0 8px 0 #B7A6C2, 0 16px 26px #2814324d; transition: transform .08s, box-shadow .08s; }
+.tg-tug i { font-style: normal; font-size: 40px; line-height: 1; } .tg-tug i .em { width: 50px; height: 50px; } .tg-tug span { display: grid; min-width: 132px; text-align: left; line-height: 1.1; } .tg-tug b { font-size: 25px; font-weight: 900; } .tg-tug small { font-size: 13px; font-weight: 600; opacity: .72; }
+.tg-tug .go, .tg-tug.now .no { display: none; } .tg-tug.now .go { display: grid; } .tg-tug:not(.now) i { opacity: .45; }
+.tg-tug.now { background: linear-gradient(#FFF3B0, #FFC93A); box-shadow: 0 8px 0 #DB9E12, 0 0 0 9px #FFD23F66, 0 16px 26px #2814324d; animation: tgPulse .5s ease-in-out infinite; }
+.tg-tug:active { transform: translateY(6px); } .tg-tug.early { animation: tgNo .3s ease-in-out; } @keyframes tgNo { 25% { translate: -7px 0; } 75% { translate: 7px 0; } }
+.tg-scarf b { position: absolute; left: 50%; top: 50%; width: 22px; height: 30px; margin: -6px 0 0 -11px; background: #FFC93A; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+/* nobody in this bush: the others keep still for a moment */
+.scene.tg-wait .tg-bush { opacity: .78; transition: opacity .15s; }
+/* photo time: which faces to catch, closer than in the photo itself */
+.tg-wish .ph-l { left: -6%; bottom: -10%; width: 76%; } .tg-wish .ph-d { right: -8%; bottom: -8%; width: 58%; }
+.tg-wish { left: auto; right: 12px; top: calc(var(--safe-t) + 104px - var(--above)); bottom: auto; width: 128px; padding: 6px 6px 8px; border-radius: 8px; background: #fff; box-shadow: var(--lift); rotate: 3deg; z-index: 3; pointer-events: none !important; animation: tgUp .5s .3s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.tg-wish::before { content: ""; position: absolute; left: 50%; top: -9px; width: 34px; height: 16px; margin-left: -17px; background: #FFD84Fcc; rotate: -4deg; } .tg-wish.got { box-shadow: 0 0 0 4px #35B86B, var(--lift); }
+.tg-wish.got::after { content: ""; position: absolute; right: -10px; bottom: -10px; width: 36px; height: 36px; background: url(../img/icons/star.webp) center / contain no-repeat; }
+.tg-card { position: relative; } .tg-card em, .tg-print em { position: absolute; right: -8px; top: -10px; font-style: normal; font-size: 30px; line-height: 1; } .tg-card em .em { width: 40px; height: 40px; } .tg-print em { right: -6px; top: -8px; font-size: 18px; } .tg-print em .em { width: 24px; height: 24px; }
+
+/* 2.1 games */
+/* after a pause: 3, 2, 1 over the game */
+.g-count { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; background: #28143233; }
+.g-count b { color: #fff; font-size: 128px; font-weight: 900; line-height: 1; text-shadow: 0 6px 0 var(--pink), 0 0 30px #28143266; animation: gCount .65s ease-out backwards; }
+@keyframes gCount { from { scale: 1.7; opacity: 0; } 35% { scale: 1; opacity: 1; } }
+/* the end card: how far the next star is, and once more */
+.g-more { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: var(--muted); }
+.game-card .g-again { min-width: 62%; line-height: 1.15; } .g-again small { display: block; font-size: 12px; font-weight: 700; opacity: .9; }
+.game-card .btn:disabled { opacity: 1; }
+/* a small phone: the whole card with its Start button on the screen, long rules too */
+@media (min-height: 621px) and (max-height: 700px) { .game-card .g-rules { font-size: 14px; line-height: 1.25; margin: 0; } .game-card .g-sub { font-size: 11px; line-height: 1.2; } .game-card .row { margin-top: 6px; } .game-card:has(.g-demo) h2 { margin: 2px 0; } }
+/* he is drawn whole: long ears and tall hats stand out of the picture's frame */
+.simon-lucky svg, .talk-lucky svg, .bgl-pic svg, .gc-lucky svg, .m-lucky svg { overflow: visible; }
+/* Copy Lucky: the hearts, and what was wrong and right */
+.game-hud .g-lives { letter-spacing: 1px; font-size: 14px; padding: 0; background: none; box-shadow: none; } .g-lives .em { width: 1.1em; height: 1.1em; }
+.pad.wrong { animation: shake .4s; filter: grayscale(.8) brightness(.95); }
+.pad.right { opacity: 1; filter: saturate(1.2) brightness(1.08); box-shadow: 0 0 0 6px #fff, 0 0 0 11px #35B86B; animation: padRight .45s ease-in-out 2; }
+@keyframes padRight { 50% { transform: scale(1.07); } }
+/* Memory on Hard: four in a row and five rows, so that the pictures stay big */
+.mem.mem-10 { grid-template-columns: repeat(4, 1fr); gap: 9px; width: min(94%, 420px, calc((100dvh - 150px) * .78)); }
+.mem.mem-10 .mem-card span { font-size: 36px; border-radius: 16px; }
+/* a card shows one side at a time even where a turned-away side isn't hidden by itself (WebKit without 3D) */
+.mem-card span { transition: transform .35s, visibility 0s .16s; }
+.mem-card .mc-face, .mem-card.flip .mc-back { visibility: hidden; } .mem-card.flip .mc-face { visibility: visible; }
+/* Carrot Tunnels: nothing moves any more, the board can be started again */
+.dg-again.stuck { color: #fff; background: var(--pink); animation: dgAgain .9s ease-in-out infinite; }
+@keyframes dgAgain { 50% { scale: 1.18; box-shadow: 0 0 0 9px #ff5ba33d; } }
+/* the dojo: he stands the way he says (.foot-l and .foot-r: js/ninja.js) */
+.m-lucky .foot-l, .m-lucky .foot-r { transform-box: view-box; transform-origin: 64px 194px; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); } .m-lucky .foot-r { transform-origin: 136px 194px; }
+.m-lucky[class*="ps-"] .paw { transition-duration: .5s; }
+.m-lucky.ps-oneleg, .m-lucky.ps-tree { transform-origin: 40% 100%; animation: poseSway 2.4s ease-in-out infinite; }
+.m-lucky.ps-oneleg .foot-r { transform: translate(-22px, -24px) rotate(-16deg); }
+.m-lucky.ps-oneleg .paw-l { transform: translate(-34px, -20px) rotate(-60deg); } .m-lucky.ps-oneleg .paw-r { transform: translate(34px, -20px) rotate(60deg); }
+.m-lucky.ps-tree .foot-r { transform: translate(-34px, -26px) rotate(-58deg); }
+.m-lucky.ps-tree .paw-l { transform: translate(9px, -30px) rotate(14deg); } .m-lucky.ps-tree .paw-r { transform: translate(-9px, -30px) rotate(-14deg); }
+.m-lucky.ps-plane { rotate: 0deg; transform-origin: 40% 100%; animation: posePlane 2.4s ease-in-out infinite; }
+.m-lucky.ps-plane .foot-r { transform: translate(30px, -26px) rotate(-36deg); }
+.m-lucky.ps-plane .paw-l { transform: translate(-46px, -26px) rotate(-82deg); } .m-lucky.ps-plane .paw-r { transform: translate(46px, -26px) rotate(82deg); }
+.m-lucky.ps-stretch { translate: 0 -6%; scale: .95 1.08; }
+.m-lucky.ps-stretch .foot-l, .m-lucky.ps-stretch .foot-r { transform: translateY(6px) scale(.74, 1.12); }
+.m-lucky.ps-stretch .paw-l { transform: translate(-60px, -112px) rotate(-164deg); } .m-lucky.ps-stretch .paw-r { transform: translate(60px, -112px) rotate(164deg); }
+@keyframes poseSway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2deg; } }
+@keyframes posePlane { 0%, 100% { rotate: -9deg; } 50% { rotate: -4deg; } }

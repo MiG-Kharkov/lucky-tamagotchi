@@ -64,6 +64,35 @@ async function ball() {
   R.ok(away, 'ball: put away when she stops');
   R.ok(!errors.length, `ball: no errors ${errors.slice(0, 2)}`);
 }
+// the ball goes where the finger goes: left, right, a tap now here and now there, a tap on the ground: there
+async function aim(dog) {
+  const { page: p, errors } = await phone(dog ? { device: 'se' } : {}); await setup(p, { level: 40 }); await idle(p);
+  if (dog) { await p.evaluate(() => game.dog()); await p.waitForFunction(() => document.querySelector('#scene').classList.contains('has-dog')); await sleep(6000); await idle(p, 60); }
+  await p.evaluate(() => game.mind.ball(false));
+  const land = [], who = dog ? 'with Tali' : 'alone';
+  for (const g of [[-70, -110], [70, -110], [-45, -80], [45, -80], [0, 0], [0, 0], 'ground']) {
+    if (!(await p.waitForSelector('.mind-ball.wait', { timeout: 9000 }).catch(() => 0))) break;
+    const at = await p.evaluate(() => { const r = document.querySelector('.mind-ball').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    if (g === 'ground') await p.evaluate(() => { const r = document.querySelector('#scene').getBoundingClientRect(); game.mind.come({ clientX: r.left + r.width * 0.2, clientY: r.top + r.height * 0.8 }); });
+    else { await p.mouse.move(...at); await p.mouse.down(); for (let i = 1; i <= 5 && g[1]; i++) { await p.mouse.move(at[0] + (g[0] * i) / 5, at[1] + (g[1] * i) / 5); await sleep(50); } await p.mouse.up(); }
+    land.push(await p.evaluate(async () => { const n0 = document.querySelector('.ball-n').textContent, W = innerWidth; for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 25)); const t = document.querySelector('.ball-n'); if (!t) return -1; if (t.textContent !== n0) { const r = document.querySelector('.mind-ball').getBoundingClientRect(); return Math.round(((r.left + r.width / 2) / W) * 100); } } return -2; }));
+  }
+  const [l, r, l2, r2, t1, t2, gr] = land;
+  R.ok(l < 38 && l2 < 40 && r > 60 && r2 > 58 && gr >= 0 && gr < 40, `ball ${who}: it lands where it is thrown (left ${l} ${l2}, right ${r} ${r2}, the ground at 20: ${gr})`);
+  R.ok(Math.abs(t1 - t2) > 14, `ball ${who}: two taps, two sides (${t1}, ${t2})`);
+  R.ok(!errors.length, `aim ${who}: no errors ${errors.slice(0, 2)}`);
+}
+// what he offers and she may take: today's wish as a thought, "what did he say?" as a question mark
+async function offers() {
+  const { page: p, errors } = await phone(); await setup(p, { level: 40, js: 'S.today.wishDone=false;' }); await idle(p);
+  await p.evaluate(() => { game.mind.wait(90e3); game.mind.want('dream'); }); await p.waitForSelector('.mind-thing.dreamy', { timeout: 5000 }).catch(() => 0); await sleep(600);
+  R.ok(await tap(p, '.mind-thing.dreamy'), 'wish: a thought by his head'); await sleep(900);
+  R.ok(await p.evaluate(() => !!document.querySelector('#actions .act.wish')), 'wish: a tap opens his care, the wish is lit'); await tap(p, '.act.back');
+  await sleep(5000); await idle(p); await p.evaluate(() => { game.mind.wait(120e3); game.mind.riddle('binky'); }); await sleep(900);
+  R.ok(!(await p.$('.choice')) && await tap(p, '.mind-thing.riddle'), 'sign: a "?" by his head, no question by itself'); await sleep(1500);
+  R.ok((await p.$$('.choice')).length === 3, 'sign: a tap on it, and he asks');
+  R.ok(!errors.length, `offers: no errors ${errors.slice(0, 2)}`);
+}
 async function touch() {
   const { page: p, errors } = await phone(); await setup(p, { level: 40 });
   await idle(p);
@@ -118,6 +147,6 @@ async function alone() {
   R.ok(seen.length >= 5, `alone: in 45 s he does ${seen.filter((c) => c !== 'lucky').join(', ')}`);
   R.ok(!errors.length, `alone: no errors ${errors.slice(0, 2)}`);
 }
-const blocks = { wishes, answers, ball, touch, book, alone }, only = process.argv.slice(2);
+const blocks = { wishes, answers, ball, aim: () => aim(false), aimdog: () => aim(true), offers, touch, book, alone }, only = process.argv.slice(2);
 await few(Object.entries(blocks).filter(([k]) => !only.length || only.includes(k)), ([k, f]) => f().catch((e) => R.ok(false, `${k}: ${e.message.split('\n')[0]}`)));
 await R.end();

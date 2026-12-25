@@ -62,7 +62,7 @@ export class Ground {
     const pocket = ([x, y, n], kind) => {
       const r = n > 4 ? 10.5 : n > 2 ? 9 : n > 1 ? 7.4 : 5.4;
       this.hole(x, y, r);
-      for (let i = 0; i < n; i++) this.balls.push({ kind, x: x + ((i % 3) - 1) * 4.2 * (n > 1 ? 1 : 0) + (i > 2 ? 2 : 0) * (n > 4 ? 0.5 : 1), y: y + r - 4 - Math.floor(i / 3) * 5.6, vx: 0, vy: 0, a: i * 2.1, still: 0 });
+      for (let i = 0; i < n; i++) this.balls.push({ kind, x: x + ((i % 3) - 1) * 4.2 * (n > 1 ? 1 : 0) + (i > 2 ? 2 : 0) * (n > 4 ? 0.5 : 1), y: y + r - 4 - Math.floor(i / 3) * 5.6, from: y, vx: 0, vy: 0, a: i * 2.1, still: 0 });
     };
     b.c.forEach((p) => pocket(p, 'carrot')); (b.o || []).forEach((p) => pocket(p, 'onion'));
     for (const [x1, y1, x2, y2, r] of b.s || []) this.stroke(x1, y1, x2, y2, r, STONE);
@@ -85,7 +85,7 @@ export class Ground {
   // she digs from one point to the next; how much earth went (in cells)
   dig(x1, y1, x2, y2, r = DIG) {
     const had = this.stroke(x1, Math.max(r - 1, y1), x2, Math.max(r - 1, y2), r, 0);
-    this.balls.forEach((b) => { b.still = 0; });
+    this.balls.forEach((b) => { b.still = 0; b.tries = 0; });
     return had;
   }
   solid(x, y) { const i = Math.floor(x * N), j = Math.floor(y * N); return i < 0 || i >= GW || j >= GH || (j >= 0 && this.m[j * GW + i] > 0); }
@@ -95,6 +95,7 @@ export class Ground {
       for (const b of this.balls) {
         if (b.still > 1.2) continue;
         b.vy += 120 * h; b.vx *= 1 - 0.25 * h;
+        if (b.floor) b.vx += Math.sign(this.h - b.x) * 70 * h;
         const sp = Math.hypot(b.vx, b.vy); if (sp > 90) { b.vx *= 90 / sp; b.vy *= 90 / sp; }
         b.x += b.vx * h; b.y += b.vy * h;
         this.wall(b);
@@ -102,6 +103,8 @@ export class Ground {
       }
       for (let i = 0; i < this.balls.length; i++) for (let j = i + 1; j < this.balls.length; j++) {
         const a = this.balls[i], b = this.balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        // what lay on another one wakes up when that one rolls away
+        if (d < BALL * 2.5 && (a.still > 1 || b.still > 1) && Math.max(Math.hypot(a.vx, a.vy), Math.hypot(b.vx, b.vy)) > 4) { a.still = 0; b.still = 0; }
         if (d >= BALL * 2 || d < 1e-4) continue;
         const nx = dx / d, ny = dy / d, p = (BALL * 2 - d) / 2, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         a.x -= nx * p; a.y -= ny * p; b.x += nx * p; b.y += ny * p;
@@ -115,10 +118,26 @@ export class Ground {
     }
     for (const b of this.balls) {
       const v = Math.hypot(b.vx, b.vy); b.still = v < 2.2 ? b.still + dt : 0; b.a += (b.vx / BALL) * dt;
+      // the lowest earth slopes to the burrow: a carrot that lies there rolls in as soon as the way is open
+      b.floor = b.kind === 'carrot' && b.y > FLOOR - 17 && this.open(b); if (b.floor && b.still < 3) b.still = Math.min(b.still, 1);
+      // in one place for a moment though there is a way on: a little hop, and they come apart
+      if (!(Math.hypot(b.x - b.ax, b.y - b.ay) < 0.8)) { b.ax = b.x; b.ay = b.y; b.rest = 0; } else b.rest += dt;
+      if (b.kind === 'carrot' && b.rest > 0.6 && (b.tries || 0) < 6 && this.jammed(b)) { b.tries = (b.tries || 0) + 1; b.still = b.rest = 0; b.vy = -40; b.vx = (Math.random() - 0.5) * 24; }
       this.gems = this.gems.filter((q) => { if (Math.hypot(q.x - b.x, q.y - b.y) > BALL + 3.4) return true; this.got++; this.events.push({ t: 'gem', x: q.x, y: q.y }); return false; });
       if (b.y > FLOOR - 16 && Math.abs(b.x - this.h) < 11) { b.in = true; if (b.kind === 'carrot') this.caught++; else this.bad++; this.events.push({ t: b.kind, x: b.x, y: b.y }); }
     }
     this.balls = this.balls.filter((b) => !b.in);
+  }
+  // two side by side over a hole that would let them through one by one, or one leaning on another that wants to roll away
+  jammed(b) {
+    if ([1, 4, 7].every((d) => !this.solid(b.x, b.y + BALL + d))) return true;
+    return !b.floor && b.y > FLOOR - 20 && this.balls.some((q) => q.floor && q !== b && q.y > b.y && Math.hypot(q.x - b.x, q.y - b.y) < BALL * 2.3);
+  }
+  // is there a way along the floor from this ball to the burrow
+  open(b) {
+    const to = Math.sign(this.h - b.x);
+    for (let x = b.x + to * BALL; (this.h - x) * to > 11; x += to * 0.8) { let free = false; for (let y = b.y - 5; y <= b.y + 2 && !free; y += 0.7) free = !this.solid(x, y) && !this.solid(x, y - 2); if (!free) return false; }
+    return true;
   }
   // out of the earth: away from the solid cells round it, losing most of the speed into it
   wall(b) {

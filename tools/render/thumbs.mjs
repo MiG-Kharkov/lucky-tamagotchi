@@ -8,7 +8,8 @@ const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(W
 const to = path.join(ROOT, 'img/thumbs'); fs.mkdirSync(to, { recursive: true });
 const { ctx, page } = await phone({ when: '2026-06-10T12:00:00', device: 'i15' });
 await setup(page, { level: 60, js: 'S.layout={};S.settings.holidays=false;' });
-await page.addStyleTag({ content: '#top,.actions,.bubble,.toast,#toast,.lucky,.dog,.decor,.loc-arrow,#fx,#air,#tray{visibility:hidden!important}' });
+// only the world's own layers are seen: nothing the game may show in the meantime (a question, a window) gets in
+await page.addStyleTag({ content: 'body *{visibility:hidden!important}.bg,.bg *,.near,.near *{visibility:visible!important}' });
 const own = path.join(to, 'places.json'), P = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own)) : {};
 for (const id of ids) {
   const world = LOCATIONS.find?.((l) => l.id === id)?.world || id;

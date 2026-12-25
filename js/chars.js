@@ -7,13 +7,17 @@ import { SPRITES } from './sprites.js';
 
 const INK = '#2B1710';
 let n = 0;
+// Safari paints only as far as it thinks a picture reaches: this clear sheet tells it about ears and hats up in the air
+const REACH = '<rect x="-70" y="-130" width="340" height="350" fill="#fff" fill-opacity="0" pointer-events="none"/>';
 const uid = () => 'c' + (n++).toString(36);
 const pic = (who, part, extra = '') => { const [x, y, w, h] = SPRITES[who][part]; return `<image href="img/${who}/${part}.webp" x="${x}" y="${y}" width="${w}" height="${h}" pointer-events="none" ${extra}/>`; };
 
 // ---------- Lucky's face ----------
 const EY = 90, EL = 79.5, ER = 120.5;
 // one open eye: the dark ball, a brown iris lit from below, a pupil that widens, a window's light that stays put
-function eye(cx, u, { r = 11.6, look = 0, lid = 0 } = {}) {
+// (droop: how much the lid hangs at the outer corner; a level or an inward one looks cross, not sleepy)
+function eye(cx, u, { r = 11.6, look = 0, lid = 0, droop = 0 } = {}) {
+  const hang = droop ? `transform="rotate(${cx < 100 ? -droop : droop} ${cx} ${EY - r + lid * 2 * r})"` : '';
   return `<g class="eye"><ellipse cx="${cx}" cy="${EY}" rx="${r + 1.7}" ry="${r + 1.1}" fill="${INK}"/>
     <g clip-path="url(#${u}${cx < 100 ? 'l' : 'r'})"><g class="gaze" ${look ? `transform="translate(${look} 0)"` : ''}>
       <circle cx="${cx}" cy="${EY + 0.4}" r="${r - 0.2}" fill="url(#${u}iris)"/>
@@ -21,7 +25,7 @@ function eye(cx, u, { r = 11.6, look = 0, lid = 0 } = {}) {
       <ellipse cx="${cx}" cy="${EY + r * 0.86}" rx="${r * 0.72}" ry="${r * 0.42}" fill="#FFC48A" opacity=".34"/>
       <ellipse cx="${cx}" cy="${EY - r}" rx="${r * 1.2}" ry="${r * 0.55}" fill="#000" opacity=".32"/></g>
     <ellipse cx="${cx - 3.9}" cy="${EY - 4.7}" rx="3.9" ry="4.3" fill="#fff"/><circle cx="${cx + 4.4}" cy="${EY + 4.6}" r="1.75" fill="#fff" opacity=".85"/>
-    ${lid ? `<g clip-path="url(#${u}${cx < 100 ? 'l' : 'r'}o)"><path d="M${cx - r - 4} ${EY - r - 4} h${2 * r + 8} v${lid * 2 * r + 4} q${-r - 4} ${lid > 0.4 ? 3.5 : 5.5} ${-2 * r - 8} 0z" fill="url(#${u}lid)"/></g><path d="M${cx - r - 1.2} ${EY - r + lid * 2 * r} q${r + 1.2} ${lid > 0.4 ? 3.5 : 5.5} ${2 * r + 2.4} 0" stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}</g>`;
+    ${lid ? `<g clip-path="url(#${u}${cx < 100 ? 'l' : 'r'}o)"><path ${hang} d="M${cx - r - 4} ${EY - r - 8} h${2 * r + 8} v${lid * 2 * r + 8} q${-r - 4} ${lid > 0.4 ? 3.5 : 5.5} ${-2 * r - 8} 0z" fill="url(#${u}lid)"/></g><path ${hang} d="M${cx - r - 1.2} ${EY - r + lid * 2 * r} q${r + 1.2} ${lid > 0.4 ? 3.5 : 5.5} ${2 * r + 2.4} 0" stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}</g>`;
 }
 // a closed eye: a soft tapered line, up (laughing) or down (asleep)
 const shut = (cx, up) => (up
@@ -39,13 +43,13 @@ function luckyEyes(face, u) {
     case 'happy': case 'laugh': case 'grin': return shut(EL, true) + shut(ER, true);
     case 'smug': return `<g class="eyes">${e(EL, { look: 3, lid: 0.42 })}${e(ER, { look: 3, lid: 0.42 })}</g>`;
     case 'wink': case 'cheeky': return shut(EL, true) + `<g class="eyes">${e(ER)}</g>`;
-    case 'shy': return `<g class="eyes">${e(EL, { look: -2.5, lid: 0.5 })}${e(ER, { look: -2.5, lid: 0.5 })}</g>`;
+    case 'shy': return `<g class="eyes">${e(EL, { look: -2.5, lid: 0.34, droop: 11 })}${e(ER, { look: -2.5, lid: 0.34, droop: 11 })}</g>` + brow(EL, 2, -10) + brow(ER, 2, 10);
     case 'surprised': return `<g class="eyes">${e(EL, { r: 13.4 })}${e(ER, { r: 13.4 })}</g>` + brow(EL, 5, -5) + brow(ER, 5, 5);
     case 'stars': return star(EL) + star(ER);
     case 'hearts': return heart(EL) + heart(ER);
     case 'dizzy': return spiral(EL) + spiral(ER);
     case 'sleep': return shut(EL, false) + shut(ER, false);
-    case 'tired': return `<g>${e(EL, { lid: 0.56 })}${e(ER, { lid: 0.56 })}</g>`;
+    case 'tired': return `<g>${e(EL, { lid: 0.52, droop: 13 })}${e(ER, { lid: 0.52, droop: 13 })}</g>` + brow(EL, 0, -13) + brow(ER, 0, 13);
     case 'sad': return `<g class="eyes">${e(EL, { r: 12.2 })}${e(ER, { r: 12.2 })}</g>` + brow(EL, 1, -17) + brow(ER, 1, 17);
     default: return `<g class="eyes">${e(EL)}${e(ER)}</g>`;
   }
@@ -92,7 +96,7 @@ const hit = 'fill="transparent" pointer-events="all"';
 export function luckySvg({ face = 'ok', W, extra = '' }) {
   const u = uid();
   const clip = (id, cx) => `<clipPath id="${u}${id}"><ellipse cx="${cx}" cy="${EY}" rx="${face === 'surprised' ? 13.6 : 12}" ry="${face === 'surprised' ? 13.2 : 11.8}"/></clipPath><clipPath id="${u}${id}o"><ellipse cx="${cx}" cy="${EY}" rx="14" ry="13.400"/></clipPath>`;
-  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="lucky-svg" data-u="${u}">
+  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="lucky-svg" data-u="${u}">${REACH}
 <defs>
   <radialGradient id="${u}iris" cx="50%" cy="72%" r="66%"><stop offset="0" stop-color="#C47A3C"/><stop offset=".5" stop-color="#7C431F"/><stop offset="1" stop-color="#31170D"/></radialGradient>
   <linearGradient id="${u}lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E09A55"/><stop offset="1" stop-color="#EFB981"/></linearGradient>
@@ -146,7 +150,7 @@ export function dogSvg({ face = 'ok', extra = '', wear = '' } = {}) { // wear: o
     : face === 'sad' ? '<path d="M100 113.500 v3.500 M93.500 121 q6.500 -5.500 13 0" stroke="#3A2426" stroke-width="1.800" fill="none" stroke-linecap="round"/>'
       : face === 'surprised' ? '<path d="M100 113.500 v2.500" stroke="#3A2426" stroke-width="1.800" stroke-linecap="round"/><ellipse cx="100" cy="120.500" rx="3.800" ry="4.800" fill="#7C2436"/>' : smile;
   const clip = (id, cx) => `<clipPath id="${u}${id}"><circle cx="${cx}" cy="${Y}" r="${face === 'surprised' ? 12.7 : 11.3}"/></clipPath>`;
-  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="dog-svg">
+  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="dog-svg">${REACH}
 <defs><radialGradient id="${u}iris" cx="50%" cy="74%" r="66%"><stop offset="0" stop-color="#A2622F"/><stop offset=".5" stop-color="#5E3017"/><stop offset="1" stop-color="#220E08"/></radialGradient>
   <radialGradient id="${u}sh"><stop offset="0" stop-color="#1B1030" stop-opacity=".42"/><stop offset=".6" stop-color="#1B1030" stop-opacity=".2"/><stop offset="1" stop-color="#1B1030" stop-opacity="0"/></radialGradient>
   <linearGradient id="${u}col" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7EB5"/><stop offset="1" stop-color="#D92B78"/></linearGradient>${clip('l', LX)}${clip('r', RX)}</defs>

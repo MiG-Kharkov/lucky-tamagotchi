@@ -1,6 +1,10 @@
 // The eight games Lucky plays with Tali, each played to the end the way a child would: with a finger, by what is seen.
-//   node together.mjs [fetch hide football tug dance dig race photo leave]   PICS=1 pictures, BROWSER=webkit
-import { few, phone, setup, sleep, idle, shot, report } from './lib.mjs';
+// The same games without looking (hammering the button) may not bring the third star.
+//   node together.mjs [fetch hide football tug dance dig race photo corner mash rush snap dance3 leave]   PICS=1 pictures,
+//   BROWSER=webkit, DEVICE=se
+import fs from 'node:fs';
+import path from 'node:path';
+import { few, phone, setup, sleep, idle, shot, report, ROOT } from './lib.mjs';
 const R = report('together'), PICS = process.env.PICS;
 const box = (p, sel, i = 0) => p.evaluate(([s, n]) => { const r = document.querySelectorAll(s)[n]?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }, [sel, i]);
 const has = (p, sel) => p.evaluate((s) => !!document.querySelector(s), sel);
@@ -11,51 +15,95 @@ async function flick(p, x0, y0, x1, y1, steps = 5) {
   for (let i = 1; i <= steps; i++) { await p.mouse.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps); await sleep(16); }
   await p.mouse.up();
 }
+// a flick with an exact speed: dx, dy from the ball in ms, felt by the scene like a real finger
+const fling = (p, dx, dy, ms) => p.evaluate(([X, Y, T]) => {
+  const pad = document.querySelector('.tg-touch'), r = document.querySelector('.tg-ball').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const o = (type, k) => pad.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: x + X * k, clientY: y + Y * k }));
+  const t0 = performance.now(); o('pointerdown', 0);
+  for (let i = 1; i <= 8; i++) { while (performance.now() < t0 + (T * i) / 8); o('pointermove', i / 8); }
+  o('pointerup', 1);
+}, [dx, dy, ms]);
+// all of Lucky is on the screen (his ears, not the empty edge of his box)
+const whole = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#lucky .r-ear-l, #lucky .r-ear-r, #lucky .r-body')].map((e) => e.getBoundingClientRect()); return Math.min(...r.map((q) => q.left)) >= -2 && Math.max(...r.map((q) => q.right)) <= innerWidth + 2; });
+const ready = (p) => until(p, () => !!document.querySelector('.tg-touch') && !!document.querySelector('.tg-ball'));
+const tapPad = (p) => p.evaluate(() => { document.querySelector('.tg-btn')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); });
 const BOT = {
   async fetch(p) {
+    const seen = [];
     for (let i = 0; i < 3; i++) {
-      if (!await until(p, () => !!document.querySelector('.tg-touch') && !!document.querySelector('.tg-ball'))) return;
-      const b = await box(p, '.tg-ball'); await sleep(250);
-      if (i === 1) { await p.mouse.click(b.x, b.y); } else await flick(p, b.x, b.y, b.x + (i ? -60 : 70), b.y - 190, i ? 9 : 4);
-      await sleep(1500); if (PICS) await shot(p, 'tg-fetch' + i);
+      if (!await ready(p)) return;
+      await sleep(900);
+      const q = await p.evaluate(() => { const c = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, r: r.right, z: r.width }; }, a = c('.tg-ring'), b = c('.tg-ball'), at = document.elementsFromPoint(a.x, a.y).map((e) => e.closest('.lucky, .dog') && 1); return { a, b, w: innerWidth, dog: c('.dog-body').x > innerWidth / 2 ? 1 : -1, lucky: c('#lucky').x > innerWidth / 2 ? 1 : -1, hid: at.includes(1), far: parseFloat(document.querySelector('.tg-ring').style.width) }; });
+      if (PICS) await shot(p, 'tg-fetch' + i);
+      seen.push(`${q.dog > 0 ? 'right' : 'left'} ${Math.round(q.a.x / q.w * 100)}%`);
+      R.ok(q.a.l >= 0 && q.a.r <= q.w && !q.hid && q.dog === -q.lucky, `fetch: the ring is in sight, Lucky and Tali on two sides (${seen.at(-1)})`);
+      // the way: 46% of the width across for 45°; how far: from the size of the ring
+      const lean = ((q.a.x - q.b.x) / q.w * 100) / 46, unit = Math.min(q.w * 0.33, 165) * 1.5, far = (1 - q.far / unit) * 2, v = (far - 0.35) / 0.56;
+      if (i === 1) await fling(p, 0, -150, 110); else await fling(p, lean * 150, -150, Math.hypot(lean * 150, 150) / v); // the second one straight up: past the ring
+      await sleep(620 + far * 420 + 400); if (i !== 1) await until(p, () => !!document.querySelector('.tg-ring.hit'), null, 1500); if (PICS) await shot(p, 'tg-fetch' + i + 'b');
+      R.ok(await has(p, '.tg-ring.hit') === (i !== 1), `fetch: ${i === 1 ? 'straight up goes past the ring' : 'aimed at the ring, it lands there'}`);
     }
   },
   async hide(p) {
     for (let i = 0; i < 3; i++) {
       if (!await until(p, () => !!document.querySelector('.tg-veil:not(.off)'))) return;
       if (!await until(p, () => !!document.querySelector('.dogHid, .dog-body.tgHid.tgPeep'))) return;
+      if (!i) R.ok(await whole(p), 'hide: all of Lucky is on the screen');
       await sleep(350); if (PICS) await shot(p, 'tg-hide' + i);
-      const at = () => p.evaluate(() => { const d = document.querySelector('.dog').getBoundingClientRect(), x = d.left + d.width / 2, b = [...document.querySelectorAll('.tg-bush')].map((e) => { const r = e.getBoundingClientRect(); return [Math.abs(r.left + r.width / 2 - x), r.left + r.width / 2, r.top + r.height * 0.5]; }).sort((a, c) => a[0] - c[0])[0]; return { x: b[1], y: b[2] }; });
-      let q = await at();
+      const at = (far) => p.evaluate((k) => { const d = document.querySelector('.dog').getBoundingClientRect(), x = d.left + d.width / 2, b = [...document.querySelectorAll('.tg-bush')].map((e) => { const r = e.getBoundingClientRect(); return [Math.abs(r.left + r.width / 2 - x), r.left + r.width / 2, r.top + r.height * 0.5]; }).sort((a, c) => a[0] - c[0])[k]; return { x: b[1], y: b[2] }; }, far);
+      let q = await at(0);
       const w = p.viewportSize().width;
-      for (let k = 0; k < 4 && (q.x < 30 || q.x > w - 30); k++) { const l = q.x < 30; await flick(p, w * (l ? 0.2 : 0.8), 300, w * (l ? 0.85 : 0.15), 300, 8); await sleep(250); q = await at(); }
+      if (i === 2) { // a wrong bush: for a second nothing answers
+        const n = await at(1); if (n.x > 20 && n.x < w - 20) { await p.mouse.click(n.x, n.y); await sleep(120); const wait = await has(p, '.scene.tg-wait'); q = await at(0); if (q.x > 20 && q.x < w - 20) await p.mouse.click(q.x, q.y); await sleep(150); R.ok(wait && await has(p, '.dog-body.tgHid'), 'hide: after a wrong bush the search stops for a second'); await sleep(1100); }
+      }
+      for (let k = 0; k < 4 && (q.x < 30 || q.x > w - 30); k++) { const l = q.x < 30; await flick(p, w * (l ? 0.2 : 0.8), 300, w * (l ? 0.85 : 0.15), 300, 8); await sleep(250); q = await at(0); }
       if (PICS) await shot(p, 'tg-hide' + i + 'b');
       await p.mouse.click(q.x, q.y); await sleep(1500);
       if (!await has(p, '.dog-body:not(.tgHid)')) R.ok(false, 'hide: the bush did not answer');
     }
   },
   async football(p) {
+    let n = 0;
     for (let i = 0; i < 5; i++) {
-      if (!await until(p, () => !!document.querySelector('.tg-touch') && !!document.querySelector('.tg-ball'))) return;
-      await sleep(300);
-      const b = await box(p, '.tg-ball'), g = await box(p, '.tg-goal'), d = await box(p, '.dog-body'), side = d.x > g.x ? -1 : 1, tx = g.x + side * g.w * 0.34;
-      const dy = -150, dx = (tx - b.x) * (150 / (b.y - (g.y + g.h / 2)));
-      await flick(p, b.x, b.y, b.x + dx, b.y + dy, 5);
-      await sleep(420); if (PICS && i < 3) await shot(p, 'tg-football' + i);
-      await sleep(900);
+      if (!await ready(p)) return;
+      await sleep(400);
+      if (!i) R.ok(await has(p, '.tg-thing.tg-goal') && await p.evaluate(() => !document.querySelector('#scene').matches('.tg-goal')) && await whole(p), 'football: a goal, and all of Lucky');
+      const k = await p.evaluate(async () => { const { keeper, mid } = window.game.tg; for (let j = 0; j < 80 && Math.abs(keeper() - mid) < 9; j++) await new Promise((r) => { setTimeout(r, 30); }); return keeper() - mid; });
+      await fling(p, k > 0 ? -76 : 76, -150, 120);
+      await sleep(430); if (PICS && i < 4) await shot(p, 'tg-football' + i);
+      await sleep(700); n = await p.evaluate(() => window.game.tg.score.filter(Boolean).length);
     }
+    R.ok(n >= 4, `football: ${n} goals of 5, shooting away from the goalie`);
+  },
+  // the corners are in reach of a natural flick, 45° goes wide
+  async corner(p) {
+    for (const dx of [-78, 78, 150, 78, -78]) {
+      if (!await ready(p)) return;
+      await sleep(400);
+      await fling(p, dx, -150, 120); await sleep(1200);
+    }
+    const { score, land } = await p.evaluate(() => ({ score: window.game.tg.score, land: window.game.tg.land }));
+    R.ok(land.length === 5 && land.every((x, i) => (i === 2 ? x > 32 && !score[i] : Math.abs(x) >= 23 && Math.abs(x) <= 27 && x > 0 === [0, 1, 0, 1, 0][i] > 0)), `football: 27° is a corner, 45° goes wide (${land.join(' ')}; the posts at ±28)`);
   },
   async tug(p) {
-    await until(p, () => !!document.querySelector('.dog-body.tgPull'));
-    let n = 0; while (await has(p, '.tg-pull')) { const b = await box(p, '.tg-pull'); if (!b) break; await p.mouse.click(b.x, b.y); await sleep(130); if (++n === 12 && PICS) await shot(p, 'tg-tug'); if (n > 200) break; }
+    let k = 0, all = true;
+    await p.evaluate(() => { window.pulls = 0; });
+    while (!await over(p) && k++ < 900) {
+      const s = await p.evaluate(() => { const b = document.querySelector('.tg-tug'); return b && { now: b.classList.contains('now'), pant: !!document.querySelector('.dog-body.tgPant') }; });
+      if (!s) break;
+      if (s.now) { all &&= s.pant; await tapPad(p); if (k > 8 && PICS && !p.a) { p.a = 1; await shot(p, 'tg-tug-now'); } await sleep(190); } else { if (!p.b && k > 30) { p.b = 1; if (PICS) await shot(p, 'tg-tug-wait'); R.ok(await whole(p), 'tug: all of Lucky is on the screen'); } await sleep(40); }
+    }
+    R.ok(all, 'tug: the button and his breath say the same');
+    const won = await p.evaluate(() => window.game.tg.won); R.ok(won.filter(Boolean).length === 2, `tug: pulled in his breaths, won ${won.map(Number).join(' ')}`);
     await sleep(900); if (PICS) await shot(p, 'tg-tug-end');
   },
-  async dance(p) {
+  async mash(p) { while (await has(p, '.tg-tug') || !await p.evaluate(() => window.game.tg?.won)) { await tapPad(p); await sleep(120); } const won = await p.evaluate(() => window.game.tg.won); R.ok(won.filter(Boolean).length < 2, `tug: hammering all the time does not win (${won.map(Number).join(' ')})`); },
+  async dance(p, from = 2) {
     await p.evaluate(() => { window.seq = []; const pads = () => [...document.querySelectorAll('.tg-pad')]; new MutationObserver((l) => l.forEach((m) => { if (!document.querySelector('.tg-bar.mine') && m.target.matches('.tg-pad.on') && !/\bon\b/.test(m.oldValue || '')) window.seq.push(pads().indexOf(m.target)); })).observe(document.querySelector('.tg-bar'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
     for (let i = 0; i < 3; i++) {
       if (!await until(p, () => !!document.querySelector('.tg-bar.mine'))) return;
       const seq = await p.evaluate(() => window.seq.splice(0));
-      R.ok(seq.length === i + 2, `dance: ${seq.length} moves shown in round ${i + 1}`);
+      R.ok(seq.length === i + from, `dance: ${seq.length} moves shown in round ${i + 1}`);
       if (PICS && i === 1) await shot(p, 'tg-dance');
       for (const m of seq) { const b = await box(p, '.tg-pad', m); await p.mouse.click(b.x, b.y); await sleep(500); }
       await until(p, () => !document.querySelector('.tg-bar.mine'));
@@ -63,42 +111,58 @@ const BOT = {
     }
     await sleep(2500); if (PICS) await shot(p, 'tg-disco');
   },
+  dance3: (p) => BOT.dance(p, 3),
   async dig(p) {
-    await p.evaluate(() => { window.good = -1; new MutationObserver(() => { const b = document.querySelector('.dog-body.tgWag'); if (!b) return; const r = b.getBoundingClientRect(), x = r.left + r.width / 2, l = [...document.querySelectorAll('.tg-mound:not(.off)')].map((e, i) => { const q = e.getBoundingClientRect(); return [Math.abs(q.left + q.width / 2 - x), i]; }).sort((a, c) => a[0] - c[0]); if (l[0]) window.good = l[0][1]; }).observe(document.querySelector('#dog'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+    // how long the tail wagged at each heap
+    await p.evaluate(() => { window.wag = []; let t = 0, i = -1; new MutationObserver(() => { const b = document.querySelector('.dog-body.tgWag'); if (b && !t) { const r = b.getBoundingClientRect(), x = r.left + r.width / 2; t = performance.now(); i = [...document.querySelectorAll('.tg-mound:not(.off)')].map((e, k) => { const q = e.getBoundingClientRect(); return [Math.abs(q.left + q.width / 2 - x), k]; }).sort((a, c) => a[0] - c[0])[0]?.[1]; } else if (!b && t) { window.wag.push([i, Math.round(performance.now() - t)]); t = 0; } }).observe(document.querySelector('#dog'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
     for (let i = 0; i < 3; i++) {
       if (!await until(p, () => !!document.querySelector('.tg-mound.ask'))) return;
-      const k = await p.evaluate(() => window.good), b = await box(p, '.tg-mound:not(.off)', i === 2 ? (k + 1) % 3 : k); // the last one wrong on purpose
-      if (PICS && !i) await shot(p, 'tg-dig');
+      const w = (await p.evaluate(() => window.wag.splice(0))).sort((a, c) => c[1] - a[1]), k = w[0][0];
+      R.ok(w.length === (i ? 2 : 1) && (!i || w[0][1] - w[1][1] > 250), `dig: round ${i + 1}, the tail wags at ${w.map(([a, ms]) => `${a + 1} (${ms} ms)`).join(' and ')}`);
+      const b = await box(p, '.tg-mound:not(.off)', i === 2 ? (k + 1) % 3 : k); // the last one wrong on purpose
+      if (PICS && i < 2) await shot(p, 'tg-dig' + i);
       for (let n = 0; n < 3; n++) { await p.mouse.click(b.x, b.y + 4); await sleep(230); }
-      await sleep(700); if (PICS) await shot(p, 'tg-dig' + i);
+      await sleep(700); if (PICS) await shot(p, 'tg-dig' + i + 'b');
+      R.ok(await p.evaluate(() => !!document.querySelector('.tg-mound.open')), `dig: heap ${i + 1} is open`);
       await until(p, () => !document.querySelector('.tg-mound.open'));
     }
   },
   async race(p) {
     await until(p, () => window.game.tg?.L.v > 0);
-    let n = 0;
-    while (!await over(p) && n++ < 900) {
-      const s = await p.evaluate(() => { const { L, things, len } = window.game.tg, t = things.find((q) => q.d > L.d + 4); if (t && L.y <= 0.5 && t.d - L.d < 60 + L.v * 0.13) document.querySelector('.tg-race').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return { d: L.d, len }; });
-      if (PICS && (n === 60 || n === 160)) await shot(p, 'tg-race' + n);
+    // a tap for one log, a finger that stays down for two
+    await p.evaluate(() => { const ev = (t) => document.querySelector('.tg-race')?.dispatchEvent(new PointerEvent(t, { bubbles: true })); (function f() { if (!document.querySelector('.tg-race')) return; const { L, things } = window.game.tg, t = things.find((q) => q.d > L.d + 4), two = t && things.some((q) => q.two && q.d > t.d && q.d - t.d < 260); if (t && L.y <= 0.5 && t.d - L.d < 88) { ev('pointerdown'); setTimeout(() => ev('pointerup'), two ? 650 : 100); } requestAnimationFrame(f); }()); });
+    let n = 0, hits = 0;
+    while (!await over(p) && n++ < 500) {
+      const s = await p.evaluate(() => { const { L, things, len } = window.game.tg, two = things.find((q) => q.two && q.d > L.d - 60); return { d: L.d, len, hits: things.filter((t) => t.l).length, two: two && L.y > 60 && two.d - L.d < 120 }; });
+      hits = s.hits;
+      if (PICS && ((n === 20) || (s.two && !p.a))) { if (s.two) p.a = 1; await shot(p, s.two ? 'tg-race-two' : 'tg-race'); }
       if (s.d > s.len) break;
-      await sleep(16);
+      await sleep(50);
     }
+    R.ok(hits <= 2, `race: ${hits} bumps, a long jump gets over two logs`);
     await sleep(900); if (PICS) await shot(p, 'tg-race-end');
   },
+  async rush(p) { await until(p, () => window.game.tg?.L.v > 0); while (!await over(p)) { await p.evaluate(() => { const e = document.querySelector('.tg-race'); e?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); setTimeout(() => e?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), 90); }); await sleep(180); } },
   async photo(p) {
-    await sleep(2200);
-    for (let i = 0; i < 3; i++) { const b = await box(p, '.tg-shot'); await p.mouse.click(b.x, b.y); await sleep(1300); if (PICS && i === 1) await shot(p, 'tg-photo'); }
+    if (PICS) { await sleep(1500); await shot(p, 'tg-photo'); }
+    for (let i = 0; i < 3; i++) { await until(p, () => window.game.tg?.ok?.() || document.querySelector('.tg-wish.got'), null, 20000); await sleep(250); const b = await box(p, '.tg-shot'); await p.mouse.click(b.x, b.y); await sleep(1400); if (PICS && !i) await shot(p, 'tg-photo-got'); }
+    R.ok(await p.evaluate(() => window.game.tg.shots[0]?.ok), 'photo: the wish is caught');
     await until(p, () => !!document.querySelector('.tg-card')); await sleep(600); if (PICS) await shot(p, 'tg-wall');
     const b = await box(p, '.tg-card', 1); await p.mouse.click(b.x, b.y); await sleep(700);
-    R.ok(await p.evaluate(() => (window.game.S().photos || []).length === 1), 'photo: one is kept');
+    R.ok(await p.evaluate(() => { const l = window.game.S().photos || []; return l.length === 1 && !('ok' in l[0]) && !!l[0].f && !!l[0].d; }), 'photo: one is kept');
   },
+  async snap(p) { await sleep(500); while (!await has(p, '.tg-card')) { await tapPad(p); await sleep(150); } R.ok(await p.evaluate(() => !window.game.tg.shots.some((s) => s.ok)), 'photo: hammering the button does not catch the wish'); await sleep(500); const b = await box(p, '.tg-card', 1); await p.mouse.click(b.x, b.y); },
 };
+// a game played without looking, the hearts it may bring, and what must be there before it
+const AS = { corner: 'football', mash: 'tug', rush: 'race', snap: 'photo', dance3: 'dance', leave: 'tug' }, MOST = { mash: 4, rush: 4, snap: 4 }, LEAST = { fetch: 5, football: 5, tug: 5, dance: 5, dance3: 5, dig: 4, race: 5, photo: 5 };
 async function play(id) {
-  const { page: p, errors, ctx } = await phone();
-  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true;" }); await idle(p, 6);
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true;" + (id === 'dance3' ? " (S.games ||= { level: {}, best: {} }).best.tg_dance = 3;" : '') }); await idle(p, 6);
   await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
-  const before = await p.evaluate(() => window.game.S().hearts);
-  await p.evaluate((k) => { window.game.tali.wait(600e3); window.game.together(k); }, id === 'leave' ? 'tug' : id);
+  const before = await p.evaluate(() => window.game.S().hearts), said = await p.evaluate(() => document.querySelector('.bubble.show')?.innerText || '');
+  await p.evaluate((k) => { window.game.tali.wait(600e3); window.game.together(k); }, AS[id] || id);
+  const left = await p.evaluate((t) => t && document.querySelector('.bubble.show')?.innerText === t, said);
+  R.ok(!left, `${id}: what they said before is gone (${said.split('\n')[0].slice(0, 40) || 'nobody spoke'})`);
   await sleep(300);
   R.ok(await has(p, '.tg-layer'), `${id}: it starts`);
   if (id === 'leave') { await sleep(1800); const x = await box(p, '.tg-x'); await p.mouse.click(x.x, x.y); } else await BOT[id](p);
@@ -106,11 +170,14 @@ async function play(id) {
   await sleep(1100);
   const s = await p.evaluate(() => { const l = document.querySelector('#lucky'), d = document.querySelector('.dog-body'); return { hearts: window.game.S().hearts, left: l.style.left, far: l.style.getPropertyValue('--far'), cls: [...document.querySelector('#scene').classList].filter((c) => c.startsWith('tg')).join(), dog: d?.className || '', things: document.querySelectorAll('.tg-thing, .tg-layer').length, bar: getComputedStyle(document.querySelector('#actions')).visibility, dx: document.querySelector('#dog').style.getPropertyValue('--dx') }; });
   R.ok(!s.left && !s.far && !s.cls && !/tg|d-/.test(s.dog) && !s.things && s.bar === 'visible' && s.dx === '78%', `${id}: everything is back in its place ${JSON.stringify(s)}`);
-  R.ok(id === 'leave' ? s.hearts === before : s.hearts >= before + 2 && s.hearts <= before + 5, `${id}: +${s.hearts - before} hearts`);
+  R.ok(id === 'leave' ? s.hearts === before : s.hearts >= before + (LEAST[id] || 2) && s.hearts <= before + (MOST[id] || 5), `${id}: +${s.hearts - before} hearts`);
   R.ok(!errors.length, `${id}: no errors ${errors.slice(0, 2)}`);
   if (PICS && id === 'photo') { await idle(p); await p.evaluate(() => { document.querySelector('#stats').click(); }); await sleep(500); await p.evaluate(() => { document.querySelector('.book-open')?.click(); }); await sleep(700); await p.evaluate(() => { document.querySelector('.bk-photos')?.scrollIntoView({ block: 'center' }); }); await sleep(400); await shot(p, 'tg-book'); }
   await ctx.close();
 }
+// main.js keeps her stars in the games with Tali: without that Dance-off always starts with two moves
+const hooked = /best: \(id\) => S\.games\.best/.test(fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'));
+if (!hooked) console.log('  – dance3 is left out: main.js does not keep the stars yet');
 const only = process.argv.slice(2), ids = [...Object.keys(BOT), 'leave'].filter((k) => !only.length || only.includes(k));
-await few(ids, (k) => play(k).catch((e) => R.ok(false, `${k}: ${e.message.split('\n')[0]}`)));
+await few(ids.filter((k) => k !== 'dance3' || only.includes(k) || hooked), (k) => play(k).catch((e) => R.ok(false, `${k}: ${e.message.split('\n')[0]}`)));
 await R.end();

@@ -52,7 +52,11 @@ He is not a list of lines, he wants things (`js/mind.js`). Every few quiet secon
 and the season, what is around him and what he hasn't done for a while. **His body says it first** (his bowl, an itch,
 the glass, a snowflake), then his words; the thing he shows can be answered with one tap.
 
-- **She can call him and play when she likes**: a tap on the ground, the ball. These aren't counted.
+- **She can call him and play when she likes**: a tap on the ground, the ball. These aren't counted. The ball goes where she
+  aims (a swinging arrow shows it, a tap throws it to one side and then the other, a tap on the ground throws it there),
+  it may bounce or roll over him, and he brings it back to a different place each time; with Tali they pass it.
+- **What he asks is shown**: today's wish is a thought over his head; a sign of a rabbit's body she doesn't know yet is a
+  "?" she can tap to guess.
 - **Memory only grows**: what she feeds him, when she comes, what they did yesterday. His tastes come from the day his
   game began, so every Lucky is different, and she finds them out by trying.
 - **What I know about Lucky** is the reward for watching him: 8 pages about him, 11 signals of a rabbit's body (true of a
@@ -60,6 +64,32 @@ the glass, a snowflake), then his words; the thing he shows can be answered with
 - **Stories of the day** (`js/stories.js`): at most two a day, each solved with a gesture of its own (rub, pull slowly,
   look round, keep still, stroke). Nothing can go wrong; if she doesn't join in, it ends quietly and comes another day.
 - No new bars, no extra hearts beyond the day's limits, nothing gets worse when she is away.
+
+### When things happen
+
+Everybody has something to say: Lucky, Tali, the frog, the presents, the day's stories. If each of them follows only its own clock, they all
+come at once, most of all when she opens the game. So one director (`js/pace.js`) decides who may begin:
+
+- **First she looks round.** After the hello nothing is said for the first minute unless he really needs something (hungry,
+  mucky, tired); an event that wants her (Tali, a story, a question, the frog) comes after a minute at the earliest.
+- **One event, then a pause**: about two minutes from the end of one to the next. A story she has only seen, without
+  touching it, isn't spent: it comes again.
+- **Her turn comes first**: after she touches something nobody talks into it. An event that has waited long needs only
+  a short breath in her play, so Tali comes even to a child who never stops tapping.
+- **No window opens by itself.** Whatever has come for her (a level, a full collection, a holiday's present) waits in one
+  present by Lucky with a number on it, and she opens it when she likes.
+- **Small notices** (a badge, a page in the book) come one at a time, and several together become one.
+
+### Every care has a point she can see
+
+| | What she does | What it is for |
+|---|---|---|
+| **Bath** | soap him until the foam grows, then rinse it off with the shower, then he shakes himself dry | the mud and the foam show how far she is; a half-washed bunny isn't rewarded |
+| **Brush** | stroke downwards, the way the fur grows | five dots fill up; the wrong way he says so |
+| **Nest** | it is **his bed**: what she puts in stays, he sleeps in it at night, naps in it and it stands in his world | what is in it brings his dreams (💭 marks a thing with a dream she hasn't seen), and he has a favourite bedding to find out. She strokes him slowly and he falls asleep; quick strokes tickle |
+| **Check-up** | listens, looks, weighs: a ring shows where | a real fact at each step |
+| **Show** | she chooses the tricks and their order | he performs, she claps by tapping |
+| **Food** | gives it from her hand | what he loves goes into the book |
 
 ## Mood
 
@@ -102,14 +132,9 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
   there they have little moments now and then (nose to nose, a butterfly, a stick as a present, Tali dozing off, a
   snack); he leaves waving, yawning, called home, or after a ball.
 - **🐾 Play together** (one game a visit): it starts one of eight games straight away, new ones first (in Turbo a
-  list of all eight, for testing), each with the child in it, on a clean stage (the decorations step away for it;
-  `js/together.js`): **Fetch** (tap the ball; Tali brings back the ball, a sock, a stick, and a carrot for Lucky),
-  **Hide and seek** (three bushes, his tail gives him away, later each round), **Football** (Tali in goal leans before
-  he dives: kick to the other corner), **Tug of war** (tap fast; somebody ends up in the grass, often both),
-  **Dance-off** (repeat Tali's moves with three buttons, then a disco), **Treasure** (pick one of three holes: a bone,
-  a carrot, an old boot or hearts), **Race** (3-2-1 to the flag in two lanes, tap fast; sometimes a photo finish),
-  **Photo** (they pull faces, catch the moment with 📸 and get a polaroid). Lucky's moves, Tali's lines; 2–5 hearts a
-  game, 15 a day; he doesn't go home in the middle of a game; ✕ ends it.
+  list of all eight, for testing), each with the child in it, on a clean stage (the decorations step away for it). How each
+  is played is in the table below. Lucky's moves, Tali's lines; 2–5 hearts a game, 15 a day; he doesn't go home in the
+  middle of a game; ✕ ends it.
 - **Tali's jokes** (102, 14 of them knock-knock): one when he arrives some of the time (always when Lucky is sad), more with the 😂 button next to him
   (3 a visit), and a cheering-up one when Lucky is sad. A joke is a small scene: the question (Lucky tilts his head),
   the punchline with a *ba-dum-tss*, Lucky laughs, does something that fits (glasses for a clever joke, soaked
@@ -193,8 +218,8 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
 
 | Action | Mechanics |
 |---|---|
-| 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (rub with a finger; after a muddy world mud spots to scrub off, sometimes a rubber duck, and now and then he shakes himself dry and splashes the screen), **Brush** (stroke him: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (the one care that gives energy: three quick choices, bedding, a pillow and a toy, then he naps in it and dreams; the dream floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
-| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. Games come in rounds: 3 in a row, then new ones 2 hours after the round's first game (the Play sheet says when; both numbers are in the parents' area). Back before starting doesn't use a game. Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), open any time and not part of the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
+| 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (soap, foam, then the shower; after a muddy world mud spots to scrub off, sometimes a rubber duck, and now and then he shakes himself dry and splashes the screen), **Brush** (stroke him the way his fur grows: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (his bed, and the one care that gives energy: bedding, a pillow and a toy, which stay in it until she changes them, then slow strokes till he falls asleep and dreams; the dream depends on what is in the bed, floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
+| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes and he has three hearts: a mistake shows the right pad and he plays the same tune again. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. Games come in rounds: 3 in a row, then new ones 2 hours after the round's first game (the Play sheet says when; both numbers are in the parents' area). Back before starting doesn't use a game. Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), open any time and not part of the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
 | 🥷 Dojo | A daily real-world ninja mission (pick one of two), caring for a real bunny, ninja breathing |
 | 🎀 Collection | Outfits, places, home decorations, sticker albums, badges |
 | ✏️ Decorate | Drag items and stickers anywhere, resize, flip, delete. Each world has its own layout; lower items stand in front of Lucky. The tray has categories (⭐ super, 🏡 home, 🌍 this world, 🗺️ other worlds, 📒 sticker albums) and a grid; a decoration already on the scene is marked ✓ and selected when tapped again |
@@ -208,38 +233,42 @@ breathing. His questions lean to "would you rather", quizzes and little stories;
 
 | Game | How it plays |
 |---|---|
-| **The Big Run** (`js/run.js`; 1600 / 2800 / 3800) | Lucky runs through the worlds she has opened. A tap jumps, a second one in the air spreads his ears and he glides while the finger is down, a swipe down slides. Hay and logs can be run on, mushrooms throw him to the stars, a bone calls Tali, who picks up what is left behind, a burrow leads into the next world. A bump costs a little, only the clock ends the run |
+| **The Big Run** (`js/run.js`; 3300 / 4300 / 5900) | Lucky runs through the worlds she has opened. A tap jumps, a second one in the air spreads his ears and he glides while the finger is down, a swipe down slides. Hay and logs can be run on, mushrooms throw him to the stars, a bone calls Tali, who picks up what is left behind, a burrow leads into the next world. A bump costs a little, only the clock ends the run |
 | **Up to the Moon** (`js/hop.js`; 1800 / 2700 / 3400) | He bounces up by himself, she steers with a finger: clouds, leaves, biscuits that break, stars, a mushroom and balloons that throw him high; the day turns into a sunset and the stars, and the Moon is at the top. When he falls, Tali catches him on a cloud |
 | **Carrot Tunnels** (`js/dig.js`, `js/digboard.js`; 340 / 340 / 330) | She digs in the ground with a finger and the carrots roll down the tunnels to Lucky. 60 boards, ten for each step, checked by a solver, each also mirrored; four a game, and she goes on from where she stopped |
 
-**Games with Tali** (`js/tgames.js`): eight, one a visit, new ones first, played in the world itself. The bars step
+**Games with Tali** (`js/tgames.js`): eight, one a visit, new ones first, played in the world itself. Each has something to
+watch for and a moment to choose; tapping without looking gives one star. The bars step
 aside, what to do stands at the top all the time, a hand shows the gesture until she makes it.
 
 | Game | How it plays |
 |---|---|
-| Fetch | Flick the ball up: the quicker, the further (the metres are shown). Tali brings back the ball, or a sock |
-| Hide and seek | She closes her eyes while he hides, then turns the camera round the whole world. He can't sit still: his ears pop up. Other bushes have other guests |
-| Football | Five kicks; the ball goes where the finger points, the goalie walks along the line and dives after it |
-| Tug of war | Tap fast, best while Tali takes a breath. Whoever loses lands in the puddle |
-| Dance-off | Tali dances in coloured light, she repeats it on the pads; a mistake: once more the same |
-| Treasure hunt | Tali sniffs at three heaps, his tail goes wild at the right one: watching pays |
-| Race | From the side, over logs and rocks; carrots give speed, Tali keeps close |
-| Photo time | Three pictures of funny faces, she keeps the best one in the book |
+| Fetch | A ring lies on the grass, each time in another place: flick the ball into it. The way of the flick says where, its speed how far. Tali brings back the ball, a sock, a stick, and a carrot for Lucky. Lucky and Tali change sides |
+| Hide and seek | She closes her eyes while he hides, then turns the camera round the whole world. He can't sit still: his ears pop up. Other bushes have other guests, and a wrong one costs a second, so looking first is quicker |
+| Football | Five kicks; the ball flies the way she flicks it. The goalie walks along the line and dives after it, remembers the side she used last, and from the third kick on he feints |
+| Tug of war | The best of three, and it's about rhythm: "Wait…" while Tali pulls, "PULL!" when he takes a breath (his breaths get shorter). Too early, and Lucky is out of breath. Whoever loses lands in the puddle |
+| Dance-off | Tali dances in coloured light, she repeats it on the pads; a mistake: once more the same. After three stars the next dance is one move longer |
+| Treasure hunt | Tali sniffs at three heaps, his tail wags at the right one; from the second round on it wags at another one too, only shorter. Watching pays |
+| Race | From the side, over logs and rocks: a tap is a jump, a held finger a long one, for two logs close together. A clean jump and carrots give speed, a jump over nothing costs some; Tali keeps close |
+| Photo time | Lucky has a wish ("Catch us both laughing!", with a small picture); she waits for that moment among the funny faces. Three pictures, and she keeps the best one in the book |
 
-**Holiday games** (`js/arcade.js`, `js/holigames.js`): three for each holiday. Two or three minutes long, they speed up
+**Holiday games** (`js/arcade.js`, `js/holigames.js`): three for each holiday. One and a half to three minutes long, they speed up
 smoothly and in waves every 30 seconds, and count points: a combo of good catches or hits raises a multiplier (×2 from
 6, ×3 from 14, ×4 from 25) that a mistake resets; mistakes cost points but never end the game. The difficulty (easy,
 normal, hard: time, speed, how much comes and how many hazards) is chosen on the start card and remembered per game.
-The end card shows 1–3 stars against the game's target for that difficulty, the points and the best; a new best is
+The end card shows 0–3 stars against the game's target for that difficulty, the points and the best, and how many more
+are needed for the next star; **Again!** starts another one while the round has games left. The targets are measured with
+bots on the real code: tapping without looking gives two stars at most, a clumsy player gets two, a good one three.
+Covered (another app, the phone sideways), a game waits, and goes on after 3, 2, 1. A new best is
 celebrated. Hearts come from the points against the target, as before.
 
 | Kind | How it plays | Games |
 |---|---|---|
-| Shooter | Lucky follows the finger and fires on his own; targets come down alone or three in a row, a friend crosses (don't hit it), hazards drop (dodge or shoot them), treats and power-ups fall (rapid fire, three shots, a shield, a magnet), a boss with a health bar every few waves | Ghost Zapper, Snow Storm, Balloon Pop, Cupid's Arrows, Leprechaun's Gold, Water Fight |
+| Shooter | Lucky follows the finger and fires while it is down; with the finger lifted for a second he gathers one big shot, the only thing that breaks hazards. A round lasts 75, 90 or 100 seconds; targets come down alone or three in a row, a friend crosses (don't hit it), hazards drop, half of them right at him (dodge them, or use the big shot), treats and power-ups fall (rapid fire, three shots, a shield, a magnet), a boss with a health bar every few waves | Ghost Zapper, Snow Storm, Balloon Pop, Cupid's Arrows, Leprechaun's Gold, Water Fight |
 | Catcher | Something sails along the top dropping things; catch the good ones in the basket, not the bad; rushes of many; power-ups (magnet, double points, slow motion, a big basket) | Santa's Presents, Birthday Presents (not the socks!), Love Letters, Egg Catch, The Elephant's Bucket, Sunflower Field |
 | Whack | Things peek out of pumpkins, cakes, shamrocks or grass for a moment; tap the right ones, a golden one is worth more, leave the decoy | Pumpkin Peekaboo, Blow Out the Candles, Leprechaun Hide-and-Seek, Egg Hunt |
 | Fireworks | Rockets rise from the town; a tap near the top of the flight is a perfect burst, and a burst sets off the rockets next to it | Fireworks |
-| Runner | The world runs by; tap to hop, again in the air to hop higher; collect coins or eggs (in arcs), power-ups (balloons to fly, a magnet, a rainbow star) | Rainbow Run, Bunny Hop, Splash Dash, Wheat Field Run |
+| Runner | The world runs by; tap to hop, again in the air to hop higher (after that he needs a breath, and bees fly up there); a hop at the last moment gives a bonus; collect coins or eggs (in arcs), power-ups (balloons to fly, a magnet, a rainbow star) | Rainbow Run, Bunny Hop, Splash Dash, Wheat Field Run |
 | Memory | Pairs (6, 8 or 10 by difficulty); pairs in a row score more, fewer moves and less time add a bonus | Spooky, Party, Heart and Ukrainian Memory |
 | Copy me | The pads play a tune a note more each round | Jingle Bells; Birthday Song on eight pads ("Happy Birthday to You": two lines on Easy, three on Normal, the whole song on Hard) |
 

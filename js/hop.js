@@ -3,7 +3,7 @@
 // Tali is there with a cloud and tosses him back up (only the row of catches is broken).
 //   hop(ctx) → { stop() → points, cleanup() }; ctx.finish(points) when the Moon is reached or the time is up
 import { core, hud, multOf, playSfx, clamp, rnd, pickW, peek } from './arcade.js';
-import { bake, image } from './gamekit.js';
+import { bake, paint, image } from './gamekit.js';
 
 // tall: how many screens up the Moon is; secs: the time for it; gap: how far apart the pads are; bad: rain clouds
 const LEVEL = {
@@ -23,7 +23,7 @@ export const ZONES = [
 const STAND = { cloud: 0.3, leaf: 0.56, cookie: 0.33, cracked: 0.21, star: 0.41, balloons: 0.86, mush: 0.075, moon: 0.065 };
 export const HOP_LINES = { moon: ['Мы на Луне! Ура!', 'We are on the Moon! Hooray!'], caught: ['Тали поймал меня!', 'Tali caught me!'] };
 const ITEMS = [{ e: '🥕', pts: 5, w: 6 }, { e: '🍓', pts: 10, w: 2.5 }, { e: '⭐', pts: 15, w: 1.4 }];
-const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const hex = (c) => (c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number));
 const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
 const soft = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
@@ -32,6 +32,7 @@ export function hop(ctx) {
   const game = {};
   const A = core(ctx, game);
   const world = ctx.stage.parentNode.querySelector('.game-world');
+  const top0 = (getComputedStyle(document.querySelector('#app')).getPropertyValue('--sky-top').trim().match(/^#[0-9a-f]{6}$/i) || [null])[0]; // the colour its sky ends with
   const me = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), sad: bake(ctx.svgSad) };
   const pads = Object.fromEntries(['cloud', 'leaf', 'cookie', 'cracked', 'star', 'balloons'].map((k) => [k, image(`img/run/pad-${k}.webp`)]));
   const mush = image('img/run/mushroom.webp');
@@ -46,7 +47,7 @@ export function hop(ctx) {
   // smaller sideways on a wide screen: everything is measured from a phone's width
   const wide = () => Math.min(A.W, A.H * 0.62), px = (x) => A.W / 2 + (x - 0.5) * wide(), py = (y) => A.H * 0.9 - (y - cam) * A.H;
   game.resize = () => { P.size = clamp(A.W * 0.27, 88, 128); };
-  game.down = game.move = (x) => { goal = clamp((x - A.W / 2) / wide() + 0.5, 0.06, 0.94); };
+  game.down = game.move = (x) => { const half = P.size * 0.47; goal = (clamp(x, half, A.W - half) - A.W / 2) / wide() + 0.5; goal = clamp(goal, 0.06, 0.94); }; // all of him stays on the screen
 
   // the next pads and what hangs over them, a screen ahead of him
   function build() {
@@ -78,14 +79,16 @@ export function hop(ctx) {
     while (i > 0 && k < ZONES[i].at) i--;
     const a = ZONES[Math.max(1, i)], b = ZONES[Math.min(ZONES.length - 1, i + 1)], m = i === 0 ? 0 : soft((k - a.at) / Math.max(0.01, b.at - a.at) * 1.5 - 0.5);
     // out of the world: its picture slides down and the open sky takes its place
-    const out = soft((cam - 0.12) / 0.75);
+    const away = soft(cam / 1.1), low = top0 ? (c) => mix(top0, c, away) : (c) => c; // near it the sky keeps its colour
     if (world) { world.style.transform = `translate3d(0, ${Math.min(105, cam * 92)}%, 0)`; world.style.visibility = cam > 1.2 ? 'hidden' : ''; }
-    g.globalAlpha = out;
+    g.globalAlpha = 1;
     const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, mix(a.sky[0], b.sky[0], m)); grd.addColorStop(1, mix(a.sky[1], b.sky[1], m));
+    grd.addColorStop(0, low(mix(a.sky[0], b.sky[0], m))); grd.addColorStop(1, low(mix(a.sky[1], b.sky[1], m)));
     g.fillStyle = grd;
-    const edge = world && cam < 1.2 ? Math.min(H, H * cam * 0.92 + 60) : H; // the sky above the sinking world
-    g.fillRect(0, 0, W, cam < 1.2 ? edge : H);
+    const sunk = world && cam < 1.2 ? H * cam * 0.92 : H; // the sky above the sinking world melts into the world's own
+    const melt = 260 * Math.min(1, cam * 3);
+    g.fillRect(0, 0, W, Math.min(H, sunk + melt));
+    if (sunk < H && melt > 1) { const q = g.createLinearGradient(0, sunk, 0, sunk + melt); q.addColorStop(0, '#0000'); q.addColorStop(0.1, '#0000'); q.addColorStop(1, '#000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = q; g.fillRect(0, sunk, W, melt + 2); g.globalCompositeOperation = 'source-over'; }
     const night = soft((k - 0.42) / 0.2);
     if (night > 0) {
       if (nebula.complete && nebula.naturalWidth) { g.globalAlpha = night * 0.75; const s = Math.max(W, H) * 1.3; g.drawImage(nebula, W / 2 - s / 2, -s * 0.25 + ((cam * 0.1) % 1) * H * 0.4, s, s); }
@@ -194,12 +197,12 @@ export function hop(ctx) {
     const st = landed ? Math.sin(A.t * 9) * 0.05 : clamp(P.vy * 0.09, -0.06, 0.13) - P.squash * 0.2;
     if (P.magnet > 0) { g.strokeStyle = `rgba(255, 120, 160, ${0.35 + 0.2 * Math.sin(A.t * 8)})`; g.lineWidth = 4; g.beginPath(); g.arc(x, y - s * 0.5, s * 0.72, 0, 7); g.stroke(); }
     if (P.lift > 0) for (const [dx, dy, e] of [[-0.24, -1.5, '🎈'], [0.2, -1.62, '🎈']]) A.emoji(e, x + dx * s, y + dy * s, s * 0.52, { rot: Math.sin(A.t * 4 + dx) * 0.12 });
-    if (im.complete) { g.save(); g.translate(x, y - (landed ? Math.abs(Math.sin(A.t * 5)) * 22 : 0)); g.rotate(clamp(P.vx * 0.13, -0.2, 0.2)); g.scale(1 - st, 1 + st); g.drawImage(im, -s / 2, -s * 1.05, s, s * 1.05); g.restore(); }
+    if (im.complete) { g.save(); g.translate(x, y - (landed ? Math.abs(Math.sin(A.t * 5)) * 22 : 0)); g.rotate(clamp(P.vx * 0.13, -0.2, 0.2)); g.scale(1 - st, 1 + st); paint(g, im, -s / 2, -s * 1.05, s, s * 1.05); g.restore(); }
     // how far it is to the Moon
     const x1 = W - 20, y1 = H * 0.2, h1 = H * 0.5;
     g.strokeStyle = '#ffffff80'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1 + 16); g.lineTo(x1, y1 + h1); g.stroke();
     g.strokeStyle = '#FFE27A'; g.beginPath(); g.moveTo(x1, y1 + h1); g.lineTo(x1, y1 + h1 - (h1 - 16) * k); g.stroke();
-    A.emoji('🌙', x1 - 2, y1, 26); if (me.ok.complete) g.drawImage(me.ok, x1 - 15, y1 + h1 - (h1 - 16) * k - 15, 30, 31.5);
+    A.emoji('🌙', x1 - 2, y1, 26); if (me.ok.complete) paint(g, me.ok, x1 - 15, y1 + h1 - (h1 - 16) * k - 15, 30, 31.5);
     list = list.filter((p) => p.y > cam - 0.4 && !(p.gone && !p.dip)); things = things.filter((t) => !t.done && t.y > cam - 0.4);
 
     hud(ctx, points, multOf(combo), Math.max(0, left), { magnet: P.magnet });

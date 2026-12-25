@@ -26,7 +26,7 @@ const run = async (page) => { // a bot jumps over what comes
 };
 
 const PICS = {
-  '01-home': { when: '2026-10-05T12:00', act: async (p) => { await p.evaluate(() => window.game.dog()); await sleep(9000); } },
+  '01-home': { when: '2026-10-05T12:00', act: async (p) => { await p.evaluate(() => window.game.dog()); await sleep(9000); await p.waitForFunction(() => +getComputedStyle(document.querySelector('#bubble')).opacity < 0.01, null, { timeout: 15e3 }); } },
   '02-question': { world: 'fairy', act: async (p) => { await p.evaluate(() => window.game.askById('wyr-fly')); await sleep(3500); } },
   '03-wardrobe': { js: 'S.wear={head:"cowboy",face:"moustache",neck:"scarf"};', act: async (p) => { await act(p, 'collection'); await sleep(1500); } },
   '04-albums': { js: 'S.stickers=["🌸","🌻","🌷","🦋","🐞","🐝","🍀","🐣","🌈","🍓","🧁","🍩","🍭","🍪","🎂","🍦","🥷","⭐","🥋","🐉","🏮","🍙","🐚","🐬","🐠"];', act: async (p) => { await act(p, 'collection'); await p.evaluate(() => document.querySelector('.tab[data-t="stickers"]').click()); await sleep(1200); } },

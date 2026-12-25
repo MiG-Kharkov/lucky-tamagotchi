@@ -1,7 +1,7 @@
 // How a game goes, as a little moving picture on its card: a finger plays a few seconds of it, with the game's own
 // pictures (the holiday games bring theirs). One picture for each kind of game: catch, zap, tap-what-peeks, pairs,
-// copy-me, hop, fireworks, and the chat. No words, so it says the same in any language; the rules are under it.
-// kind: 'catch' | 'shoot' | 'whack' | 'pairs' | 'copy' | 'run' | 'fire' | 'talk'; t: the game's theme (or {})
+// copy-me, hop, the big run, fireworks, and the chat. No words, so it says the same in any language; the rules are under it.
+// kind: 'catch' | 'shoot' | 'whack' | 'pairs' | 'copy' | 'run' | 'bigrun' | 'fire' | 'talk'; t: the game's theme (or {})
 
 const bad = (e) => `<span class="gd-bad">${e}<i>✕</i></span>`;
 
@@ -14,7 +14,8 @@ export function cardDemo(kind, t = {}, me = '🐰') {
       html = `<span class="gd-a gd-item">${good || '🥕'}</span>${bad(nope || '🍕')}<span class="gd-a gd-basket">${t.basket || me}</span><span class="gd-a gd-yes">+5</span><span class="gd-hand">👆</span>`;
       break;
     case 'shoot':
-      html = `<span class="gd-a gd-target">${t.targets?.[0]?.e || '👻'}</span><span class="gd-a gd-boom">✨</span>${t.friend ? bad(t.friend.e) : ''}<span class="gd-a gd-shot">${t.shot || '⭐'}</span><span class="gd-a gd-me">${me}</span><span class="gd-hand">👆</span>`;
+      // the finger is held and moved: many small shots. Lifted, he gathers a big one, and it breaks what the small ones can't
+      html = `<span class="gd-a gd-target">${t.targets?.[0]?.e || '👻'}</span><span class="gd-a gd-hard">${t.hazards?.[0]?.e || '🕷️'}</span><span class="gd-a gd-boom">✨</span><span class="gd-a gd-boom b2">💥</span>${t.friend ? bad(t.friend.e) : ''}<span class="gd-stream">${[0, 1, 2].map(() => `<i>${t.shot || '⭐'}</i>`).join('')}</span><span class="gd-a gd-shot">${t.shot || '⭐'}</span><span class="gd-a gd-me">${me}</span><span class="gd-ring"></span><span class="gd-hand">👆</span>`;
       break;
     case 'whack':
       html = `<span class="gd-a gd-peek">${t.good?.[0]?.e || '👻'}</span><span class="gd-a gd-peek2">${bad(nope || '🐈')}</span>${[0, 1, 2].map((i) => `<span class="gd-spot s${i}">${t.spot || '🕳️'}</span>`).join('')}<span class="gd-a gd-boom">✨</span><span class="gd-hand">👆</span>`;
@@ -33,8 +34,12 @@ export function cardDemo(kind, t = {}, me = '🐰') {
     case 'run':
       html = `<span class="gd-ground"></span><span class="gd-a gd-coin">${t.items?.[0]?.e || '🥕'}</span><span class="gd-a gd-rock">${t.obstacles?.[0]?.e || '🪨'}</span><span class="gd-a gd-runner">${me}</span><span class="gd-hand">👆</span>`;
       break;
+    case 'bigrun':
+      // tap: a jump; tap again and hold: he glides; swipe down: he slides
+      html = `<span class="gd-ground"></span><span class="gd-rock">🪨</span><span class="gd-rock gd-far">🪨</span><span class="gd-rock gd-far f2">🪨</span><span class="gd-fly">🐝</span><span class="gd-coin">🥕</span><span class="gd-runner">${me}</span><span class="gd-ring"></span><span class="gd-hand">👆</span>`;
+      break;
     case 'fire':
-      html = `<span class="gd-a gd-rocket">🎇</span><span class="gd-a gd-burst">✨</span><span class="gd-a gd-burst b2">⭐</span><span class="gd-hand">👆</span>`;
+      html = `<span class="gd-a gd-rocket"><i>🚀</i></span><span class="gd-a gd-burst">✨</span><span class="gd-a gd-burst b2">⭐</span><span class="gd-hand">👆</span>`;
       break;
     case 'hop':
       html = `<span class="gd-a gd-star">⭐</span><span class="gd-cl c0"></span><span class="gd-cl c1"></span><span class="gd-cl c2"></span><span class="gd-a gd-hopper">${me}</span><span class="gd-hand">👆</span>`;
@@ -91,18 +96,29 @@ export const HOWTO_CSS = `
 @keyframes gdTun { 0%, 8% { height: 24px; } 45%, 100% { height: 66px; } }
 @keyframes gdDigHand { 0%, 8% { top: 42px; opacity: 1; } 45% { top: 84px; opacity: 1; } 56%, 100% { top: 84px; opacity: 0; } }
 @keyframes gdRoll { 0%, 12% { top: 34px; rotate: 0deg; } 50% { top: 62px; rotate: 160deg; } 66% { top: 88px; rotate: 320deg; opacity: 1; } 72%, 96% { top: 88px; opacity: 0; } 100% { top: 34px; opacity: 0; } }
-/* shoot */
-.d-shoot .gd-target { left: 58%; top: 10px; animation-name: gdHit; }
-.d-shoot .gd-boom { left: 58%; top: 8px; opacity: 0; animation-name: gdBoom; }
+/* shoot: hold and move, then lift for the big one (a longer loop) */
+.gd-ring { width: 30px; height: 30px; margin: -9px 0 0 -11px; border-radius: 50%; border: 3px solid #FF5BA3; box-sizing: border-box; background: #ff5ba326; opacity: 0; z-index: 3; }
+.d-shoot > span { animation-duration: 6s; }
+.d-shoot .gd-target { left: 58%; top: 8px; animation-name: gdHit; }
+.d-shoot .gd-hard { left: 59%; top: -34px; font-size: 26px; animation-name: gdHard; }
+.d-shoot .gd-boom { left: 58%; top: 6px; opacity: 0; animation-name: gdBoom; } .d-shoot .gd-boom.b2 { top: 12px; animation-name: gdBoomB; }
+.d-shoot .gd-stream { left: 62%; bottom: 40px; width: 18px; height: 44px; opacity: 0; animation-name: gdStream; animation-timing-function: linear; }
+.gd-stream i { position: absolute; left: 0; bottom: 0; font-size: 15px; font-style: normal; animation: gdUp .54s linear infinite; } .gd-stream i:nth-child(2) { animation-delay: -.18s; } .gd-stream i:nth-child(3) { animation-delay: -.36s; }
 .d-shoot .gd-bad { left: 14%; top: 12px; }
 .d-shoot .gd-me { left: 30%; bottom: 6px; animation-name: gdSlideS; }
-.d-shoot .gd-shot { left: 62%; bottom: 30px; font-size: 18px; opacity: 0; animation-name: gdShot; }
-.d-shoot .gd-hand { left: 32%; bottom: -16px; animation-name: gdSlideSH; }
-@keyframes gdSlideS { 0%, 10% { left: 30%; } 30%, 90% { left: 58%; } 100% { left: 30%; } }
-@keyframes gdSlideSH { 0%, 10% { left: 32%; } 30%, 90% { left: 60%; } 100% { left: 32%; } }
-@keyframes gdShot { 0%, 32% { bottom: 30px; opacity: 0; } 34% { opacity: 1; } 50% { bottom: 78px; opacity: 1; } 52%, 100% { bottom: 80px; opacity: 0; } }
-@keyframes gdHit { 0%, 50% { opacity: 1; transform: none; } 54%, 92% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; } }
-@keyframes gdBoom { 0%, 50% { opacity: 0; transform: scale(.4); } 56% { opacity: 1; transform: scale(1.3); } 75%, 100% { opacity: 0; transform: scale(1.5); } }
+.d-shoot .gd-shot { left: 62%; bottom: 38px; font-size: 16px; opacity: 0; animation-name: gdShot; }
+.d-shoot .gd-ring { left: 36%; bottom: -4px; animation-name: gdHoldS; }
+.d-shoot .gd-hand { left: 34%; bottom: -16px; animation-name: gdSlideSH; }
+@keyframes gdSlideS { 0%, 8% { left: 30%; } 24%, 94% { left: 58%; } 100% { left: 30%; } }
+@keyframes gdSlideSH { 0% { left: 34%; bottom: -44px; } 6%, 8% { left: 34%; bottom: -16px; } 24%, 50% { left: 62%; bottom: -16px; } 56%, 76% { left: 70%; bottom: -44px; } 80%, 90% { left: 62%; bottom: -16px; } 96%, 100% { left: 62%; bottom: -44px; } }
+@keyframes gdHoldS { 0%, 5% { left: 36%; opacity: 0; } 7%, 8% { left: 36%; opacity: 1; } 24%, 50% { left: 64%; opacity: 1; } 53%, 78% { left: 64%; opacity: 0; } 80%, 90% { left: 64%; opacity: 1; } 93%, 100% { left: 64%; opacity: 0; } }
+@keyframes gdStream { 0%, 7% { left: 34%; opacity: 0; } 8% { left: 34%; opacity: 1; } 24%, 48% { left: 62%; opacity: 1; } 51%, 100% { left: 62%; opacity: 0; } }
+@keyframes gdUp { from { bottom: -4px; opacity: 1; } 80% { opacity: 1; } to { bottom: 40px; opacity: 0; } }
+@keyframes gdShot { 0%, 55% { bottom: 38px; opacity: 0; scale: .4; } 58% { opacity: 1; scale: .7; } 74%, 80% { bottom: 40px; opacity: 1; scale: 2; } 87% { bottom: 78px; opacity: 1; scale: 2; } 88%, 100% { bottom: 80px; opacity: 0; scale: 2; } }
+@keyframes gdHit { 0%, 42% { opacity: 1; transform: none; } 45%, 95% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
+@keyframes gdHard { 0%, 50% { top: -34px; opacity: 1; } 84% { top: 14px; opacity: 1; } 87%, 100% { top: 14px; opacity: 0; } }
+@keyframes gdBoom { 0%, 42% { opacity: 0; transform: scale(.4); } 46% { opacity: 1; transform: scale(1.3); } 56%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes gdBoomB { 0%, 85% { opacity: 0; transform: scale(.4); } 88% { opacity: 1; transform: scale(1.4); } 97%, 100% { opacity: 0; transform: scale(1.6); } }
 /* whack */
 .d-whack .gd-spot { bottom: 6px; font-size: 34px; z-index: 2; }
 .d-whack .s0 { left: 10%; } .d-whack .s1 { left: 42%; } .d-whack .s2 { left: 74%; }
@@ -141,19 +157,37 @@ export const HOWTO_CSS = `
 @keyframes gdLight1 { 0%, 6% { opacity: .55; transform: none; } 9%, 16% { opacity: 1; transform: scale(1.12); } 20%, 52% { opacity: .55; transform: none; } 55%, 62% { opacity: 1; transform: scale(1.12); } 66%, 100% { opacity: .55; transform: none; } }
 @keyframes gdLight3 { 0%, 22% { opacity: .55; transform: none; } 25%, 32% { opacity: 1; transform: scale(1.12); } 36%, 72% { opacity: .55; transform: none; } 75%, 82% { opacity: 1; transform: scale(1.12); } 86%, 100% { opacity: .55; transform: none; } }
 @keyframes gdTapC { 0%, 40% { left: 84px; top: 112px; } 50% { left: 84px; top: 60px; transform: none; } 55% { transform: scale(.8); } 60% { left: 84px; top: 60px; transform: none; } 70% { left: 192px; top: 60px; } 75% { transform: scale(.8); } 80%, 88% { left: 192px; top: 60px; transform: none; } 100% { left: 84px; top: 112px; } }
-/* hop */
+/* a run: tap, and he hops over */
 .d-run .gd-ground { left: 0; right: 0; bottom: 0; height: 18px; background: repeating-linear-gradient(90deg, #7ACB6B 0 16px, #6BBE5C 16px 32px); animation: gdGround 1.2s linear infinite; }
-.d-run .gd-runner { left: 30px; bottom: 16px; font-size: 32px; animation-name: gdHop; transform: scaleX(-1); }
+.d-run .gd-runner { left: 30px; bottom: 16px; font-size: 32px; animation-name: gdJump; transform: scaleX(-1); }
 .d-run .gd-rock { bottom: 16px; left: 110%; animation: gdRock 3.6s linear infinite; }
 .d-run .gd-hand { z-index: 5; }
 .d-run .gd-coin { top: 18px; left: 110%; font-size: 22px; animation: gdCoin 3.6s linear infinite; }
 .d-run .gd-hand { left: 196px; top: 116px; animation-name: gdTapR; }
 @keyframes gdGround { to { background-position: -32px 0; } }
-@keyframes gdHop { 0%, 34% { bottom: 16px; } 46% { bottom: 64px; } 60%, 100% { bottom: 16px; } }
+@keyframes gdJump { 0%, 34% { bottom: 16px; } 46% { bottom: 64px; } 60%, 100% { bottom: 16px; } }
 @keyframes gdRock { 0%, 10% { left: 110%; } 60%, 100% { left: -20%; } }
 @keyframes gdCoin { 0% { left: 110%; opacity: 1; } 42% { left: 18%; opacity: 1; } 44%, 100% { left: 14%; opacity: 0; } }
 @keyframes gdTapR { 0%, 20% { top: 116px; transform: none; } 28% { top: 30px; transform: none; } 33% { transform: scale(.8); } 38% { top: 30px; transform: none; } 55%, 100% { top: 116px; } }
+/* the big run: a tap, a tap and hold, a swipe down, each in a third of the loop */
+.d-bigrun > span { animation-duration: 9s; animation-timing-function: linear; }
+.d-bigrun .gd-ground { left: 0; right: 0; bottom: 0; height: 18px; background: repeating-linear-gradient(90deg, #7ACB6B 0 16px, #6BBE5C 16px 32px); animation: gdGround .5s linear infinite; }
+.d-bigrun .gd-runner { left: 40px; bottom: 14px; font-size: 32px; transform-origin: 50% 100%; animation-name: gdRunB; animation-timing-function: ease-in-out; }
+.d-bigrun .gd-rock { left: 110%; bottom: 14px; font-size: 25px; animation-name: gdRockB; } .d-bigrun .gd-far { animation-name: gdRockB2; } .d-bigrun .f2 { animation-name: gdRockB3; }
+.d-bigrun .gd-fly { left: 110%; bottom: 46px; font-size: 25px; animation-name: gdFlyB; }
+.d-bigrun .gd-coin { left: 110%; bottom: 72px; font-size: 20px; animation-name: gdCoinB; }
+.d-bigrun .gd-hand { left: 176px; top: 116px; animation-name: gdHandB; animation-timing-function: ease-in-out; }
+.d-bigrun .gd-ring { left: 182px; top: 44px; animation-name: gdRingB; }
+@keyframes gdRockB { 0%, 4% { left: 110%; } 24%, 100% { left: -16%; } }
+@keyframes gdRockB2 { 0%, 34% { left: 110%; } 54%, 100% { left: -16%; } }
+@keyframes gdRockB3 { 0%, 40% { left: 110%; } 60%, 100% { left: -16%; } }
+@keyframes gdFlyB { 0%, 71% { left: 110%; } 92%, 100% { left: -16%; } }
+@keyframes gdCoinB { 0%, 38% { left: 110%; opacity: 1; } 51% { left: 24%; opacity: 1; } 52%, 100% { left: 20%; opacity: 0; } }
+@keyframes gdRunB { 0%, 11% { bottom: 14px; scale: 1; } 16% { bottom: 58px; } 21%, 41% { bottom: 14px; } 45% { bottom: 52px; } 47% { bottom: 64px; scale: 1.18 .94; } 55% { bottom: 50px; scale: 1.18 .94; } 59%, 80% { bottom: 14px; scale: 1; } 82%, 88% { bottom: 12px; scale: 1.25 .55; } 91%, 100% { bottom: 14px; scale: 1; } }
+@keyframes gdHandB { 0%, 4% { top: 116px; scale: 1; } 9% { top: 48px; scale: 1; } 11% { top: 48px; scale: .82; } 13% { top: 48px; scale: 1; } 24%, 36% { top: 70px; scale: 1; } 40% { top: 48px; scale: 1; } 41.5% { scale: .82; } 43.5% { scale: 1; } 45.5%, 56% { top: 48px; scale: .82; } 58% { top: 48px; scale: 1; } 70%, 76% { top: 26px; scale: 1; } 78% { top: 26px; scale: .82; } 83%, 86% { top: 78px; scale: .82; } 89% { top: 78px; scale: 1; } 100% { top: 116px; } }
+@keyframes gdRingB { 0%, 10% { opacity: 0; scale: .5; } 11% { opacity: 1; scale: .8; } 14%, 40.5% { opacity: 0; scale: 1.6; } 41% { opacity: 0; scale: .5; } 42% { opacity: 1; scale: .8; } 44% { opacity: 0; scale: 1.4; top: 44px; } 45% { opacity: 0; scale: .8; } 46%, 48%, 50%, 52%, 54% { opacity: 1; scale: 1; } 47%, 49%, 51%, 53%, 55% { opacity: 1; scale: 1.25; } 57% { opacity: 0; top: 44px; } 77% { opacity: 0; scale: 1; top: 22px; } 78% { opacity: 1; top: 22px; } 83% { opacity: 1; top: 74px; } 87%, 100% { opacity: 0; top: 74px; } }
 /* fireworks */
+.gd-rocket i { display: block; font-style: normal; rotate: -45deg; } /* the drawn rocket points up and to the right */
 .d-fire { background: linear-gradient(#1B1F5C, #4A3290); }
 .d-fire .gd-rocket { left: 104px; bottom: -40px; animation-name: gdRocket; animation-timing-function: ease-out; }
 .d-fire .gd-burst { left: 96px; top: 6px; font-size: 44px; opacity: 0; animation-name: gdBurst; }

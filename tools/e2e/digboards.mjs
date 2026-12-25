@@ -34,5 +34,20 @@ for (const level of Object.keys(BOARDS)) for (let n = 0; n < BOARDS[level].lengt
   const ok = ways.every(Boolean) && g.done && !g.bad && !rest;
   if (!ok) { bad++; console.log(`  ✗ ${level} ${n + 1}: ${ways.map((w) => (w ? w.length : 'no way')).join('/')} carrots ${g.caught}/${g.total} onions ${g.bad} early ${rest} left ${g.balls.filter((q) => q.kind === 'carrot').map((q) => `${q.x.toFixed(0)},${q.y.toFixed(0)}`).join(' ')}`); }
 }
-console.log(bad ? `digboards: ${bad} FAILED` : 'digboards: ALL OK (60 boards)');
+// along the floor: straight down from each pocket, far from the burrow, then a tunnel along the lowest earth: what lies
+// there rolls in by itself; without that tunnel it stays where it is
+let floor = 0;
+for (const level of Object.keys(BOARDS)) for (let n = 0; n < BOARDS[level].length * 2; n++) {
+  const b = board(level, n), h = b.h ?? 50, g = new Ground(b), run = (s) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); };
+  const clear = (x1, y1, x2, y2) => { for (let i = 0; i <= 60; i++) { const x = x1 + (x2 - x1) * i / 60, y = y1 + (y2 - y1) * i / 60; if ((b.s || []).some(([a, c, d, e, r]) => { const l = (d - a) ** 2 + (e - c) ** 2, k = l ? Math.max(0, Math.min(1, ((x - a) * (d - a) + (y - c) * (e - c)) / l)) : 0; return Math.hypot(x - a - (d - a) * k, y - c - (e - c) * k) < r + DIG + 1; }) || (b.o || []).some(([ox, oy, k]) => Math.hypot(x - ox, y - oy) < (k > 2 ? 9 : 7.4) + DIG + 3) || (b.m || []).some(([mx, my]) => Math.hypot(x - mx, y - my) < 9 + DIG)) return false; } return true; };
+  const low = FLOOR - 4, from = b.c.filter(([x, y]) => Math.abs(x - h) > 18 && clear(x, y + 6, x, low) && clear(x, low, h, low)); // where nothing is in the way
+  if (!from.length || from.length < b.c.length) continue;
+  for (const [x, y] of from) g.dig(x, y, x, low);
+  run(6); const early = g.caught;
+  for (const [x] of from) g.dig(x, low, h, low);
+  run(14); floor++;
+  if (early || g.caught < g.total) { bad++; console.log(`  ✗ ${level} ${n + 1}: along the floor ${g.caught}/${g.total} rolled in (${early} before the tunnel), left ${g.balls.filter((q) => q.kind === 'carrot').map((q) => `${q.x.toFixed(0)},${q.y.toFixed(0)}`).join(' ')}`); }
+}
+if (!floor) { bad++; console.log('  ✗ no board to try the floor on'); }
+console.log(bad ? `digboards: ${bad} FAILED` : `digboards: ALL OK (60 boards, the floor on ${floor})`);
 process.exit(bad ? 1 : 0);

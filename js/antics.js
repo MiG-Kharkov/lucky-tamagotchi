@@ -1264,7 +1264,7 @@ export function createAntics(api) {
   }
   // a long keepy-uppy ends with a header: the ball flies off into a goal on the other side
   function headerGoal(el) {
-    const a = begin('header'), r = sceneRect(), right = centerOf(el)[0] < r.width / 2;
+    const a = begin('header'), r = sceneRect(), where = centerOf(el)[0] / r.width, right = where < 0.3 ? true : where > 0.7 ? false : Math.random() < 0.5; // away from the nearer side
     el.style.setProperty('--dir', (right ? 1 : -1) * (el.style.getPropertyValue('--f').trim() === '-1' ? -1 : 1));
     go(nextTo(el, 12), 500);
     at(a, 550, () => { pose('laugh', 1500, 'bigjump', 1100); api.hop(el, 'header', 1900); });

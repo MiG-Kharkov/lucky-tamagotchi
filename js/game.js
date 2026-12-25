@@ -7,10 +7,10 @@
 
 import { PHRASES, DIALOGS, T } from './i18n.js';
 import { speak } from './sound.js';
-import { LEVEL_IDS, shooter, catcher, whacker, fireworks, runner } from './arcade.js';
+import { LEVEL_IDS, shooter, catcher, whacker, fireworks, runner, core, hud as pointsHud, multOf, peek, clamp } from './arcade.js';
 import { cardDemo } from './howto.js';
 import { HOLIDAY_GAMES } from './holigames.js';
-import { bake, sprite } from './gamekit.js';
+import { bake, paint, watchAway } from './gamekit.js';
 import { hop } from './hop.js';
 import { dig } from './dig.js';
 import { run } from './run.js';
@@ -21,10 +21,10 @@ const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--
 // Copy Lucky's tunes grow longer (targets: as for the holiday games of the same kind)
 const MEMORY_THEME = { faces: ['🐰', '🥕', '🌸', '🥷', '🐶', '🍓', '🦋', '⭐', '🍀', '🌈'], back: '🐾' };
 export const GAMES = [
-  { id: 'catch', emoji: '🥕', open: true, energy: 12, great: 24, target: { easy: 300, normal: 450, hard: 600 }, run: (ctx) => runCatch(ctx) },
+  { id: 'catch', emoji: '🥕', open: true, energy: 12, great: 24, target: { easy: 900, normal: 1500, hard: 2000 }, run: (ctx) => runCatch(ctx) },
   { id: 'hop', emoji: '🌙', open: true, energy: 10, great: 24, target: { easy: 1800, normal: 2700, hard: 3400 }, run: hop },
   { id: 'dig', emoji: '🥕', icon: 'dig', open: true, energy: 8, great: 24, target: { easy: 340, normal: 340, hard: 330 }, run: dig },
-  { id: 'run', emoji: '🐇', open: true, energy: 12, great: 24, target: { easy: 1600, normal: 2800, hard: 3800 }, run },
+  { id: 'run', emoji: '🐇', open: true, energy: 12, great: 24, target: { easy: 3300, normal: 4300, hard: 5900 }, run },
   { id: 'memory', emoji: '🧠', energy: 6, great: 24, target: { easy: 550, normal: 800, hard: 1100 }, run: (ctx) => runMemory(ctx, MEMORY_THEME) },
   { id: 'simon', emoji: '🎵', energy: 6, great: 24, target: { easy: 360, normal: 550, hard: 800 }, run: (ctx) => runSimon(ctx, {}) },
   { id: 'talk', emoji: '🗣️', energy: 5, great: 12, run: runTalk },
@@ -41,8 +41,10 @@ for (const list of Object.values(HOLIDAY_GAMES)) {
 export { HOLIDAY_GAMES };
 
 const LEVEL_ICON = { easy: '🐢', normal: '🐇', hard: '🚀' };
-// stars from the points: three at the target, two from 55% of it, one for playing
-export const starsOf = (points, target) => (points >= target ? 3 : points >= target * 0.55 ? 2 : 1);
+// stars from the points: three at the target, two from 55% of it, one for any points at all
+export const starsOf = (points, target) => (points >= target ? 3 : points >= target * 0.55 ? 2 : points > 0 ? 1 : 0);
+// how many points the next star is away (0: all three are there, or none yet)
+const toNext = (points, target) => { const s = starsOf(points, target); return s === 3 || !s ? 0 : Math.ceil(s === 2 ? target : target * 0.55) - points; };
 const scoreOf = (points, target) => Math.round(30 * Math.min(1, points / target));
 
 // level: the difficulty chosen last time; bestOf(level): the best points there; onLevel(level): remember the choice;
@@ -51,10 +53,14 @@ const scoreOf = (points, target) => Math.round(30 * Math.min(1, points / target)
 // onEnd(score): the end card is closed (or the game was left)
 // which little moving picture a game's card shows (js/howto.js); the brain games have a full demo instead
 const demoKind = (g) => (g.kind === shooter ? 'shoot' : g.kind === catcher || g.id === 'catch' ? 'catch' : g.kind === whacker ? 'whack' : g.kind === fireworks ? 'fire'
-  : g.kind === runner ? 'run' : g.kind === 'memory' || g.id === 'memory' ? 'pairs' : g.kind === 'simon' || g.id === 'simon' ? 'copy' : g.id === 'talk' ? 'talk' : g.id === 'hop' ? 'hop' : g.id === 'dig' ? 'dig' : g.id === 'run' ? 'run' : null);
+  : g.id === 'run' ? 'bigrun' : g.kind === runner ? 'run' : g.kind === 'memory' || g.id === 'memory' ? 'pairs' : g.kind === 'simon' || g.id === 'simon' ? 'copy' : g.id === 'talk' ? 'talk' : g.id === 'hop' ? 'hop' : g.id === 'dig' ? 'dig' : null);
 
+// gamesLeft(): how many more games she may start now (null: as many as she likes); with any left the end card has an
+// "Again!" button, which starts a new one just as Start does (onStart counts it)
 // speak(pair): Lucky says a [ru, en] line (in the main language); howSeen(id) / howDone(id): the "How to play" demo was seen
-export function openGame(host, game, { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', worlds = [], skyOf, nameOf, at = () => 0, keepAt, level = 'normal', bestOf = () => 0, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, speak: sayLine, howSeen, howDone }) {
+export function openGame(host, game, opts) {
+  const { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', worlds = [], skyOf, nameOf, at = () => 0, keepAt, bestOf = () => 0, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, gamesLeft, speak: sayLine, howSeen, howDone, auto } = opts;
+  let level = opts.level || 'normal';
   const levels = !!game.target;
   const hint = 'g_' + game.id + '_hint', hintSub = translate ? T(lang === 'ru' ? 'en' : 'ru', hint) : '';
   host.innerHTML = `<div class="game g-${game.id}${game.holiday ? ' g-holiday' : ''}${game.open ? ' g-open' : ''}">
@@ -72,8 +78,21 @@ export function openGame(host, game, { tr, sfx, lang, translate = true, svgOk, s
   const card = host.querySelector('.game-card');
   const info = host.querySelector('.g-info');
   let inst = null, ended = false, final = 0;
-  // the end card's button wakes up after a moment, so a tap meant for the game doesn't close it unseen
-  const doneButton = () => { const b = card.querySelector('.row .btn'); b.disabled = true; setTimeout(() => { b.disabled = false; }, 700); b.onclick = () => onEnd(final); };
+  // the end card: what came out of it, then "Again!" (when there is a game left) and "Done". The buttons wake up after a
+  // moment, so a tap meant for the game doesn't close the card unseen
+  const endCard = (face, html) => {
+    const n = gamesLeft ? gamesLeft() : 0, more = n === null || n > 0;
+    card.classList.add('over');
+    card.innerHTML = `<div class="gc-lucky">${face}</div><div class="gc-in">${html}
+        ${more ? `<div class="row"><button class="btn big pink g-again">🔁 ${tr('gAgain')}${n ? `<small>${tr('gamesLeft', { n })}</small>` : ''}</button></div>` : ''}
+        <div class="row"><button class="btn ${more ? 'ghost' : 'big pink'} g-done">${tr('done')}</button></div></div>`;
+    card.hidden = false;
+    const btns = card.querySelectorAll('.btn');
+    btns.forEach((b) => { b.disabled = true; });
+    setTimeout(() => btns.forEach((b) => { b.disabled = false; }), 700);
+    card.querySelector('.g-done').onclick = () => onEnd(final);
+    if (more) card.querySelector('.g-again').onclick = () => { sfx.tap(); openGame(host, game, { ...opts, level, auto: true }); };
+  };
   // the best points at this difficulty; three stars here already: the next difficulty is suggested
   const showBest = () => {
     const el = card.querySelector('.g-best'), b = bestOf(level), next = LEVEL_IDS[LEVEL_IDS.indexOf(level) + 1];
@@ -110,14 +129,12 @@ export function openGame(host, game, { tr, sfx, lang, translate = true, svgOk, s
       inst?.cleanup();
       onScore?.(final);
       const stars = starsOf(points, target), record = onRecord?.(level, points);
-      sfx.levelup();
-      card.classList.add('over');
-      card.innerHTML = `<div class="gc-lucky">${stars > 1 ? svgHappy : svgOk}</div><div class="gc-in"><div class="g-stars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}">⭐</i>`).join('')}</div>
-        <h2>${tr('gPoints', { n: points })}</h2>
-        ${record ? `<p class="g-record">🏆 ${tr('gNewBest')}</p>` : `<p class="g-best">🏆 ${tr('gBest', { n: bestOf(level) })}</p>`}
-        <div class="row"><button class="btn big pink">${tr('done')}</button></div></div>`;
-      card.hidden = false;
-      doneButton();
+      if (stars) sfx.levelup(); else sfx.happy();
+      const best = bestOf(level), more = toNext(points, target);
+      endCard(stars > 1 ? svgHappy : svgOk, `<div class="g-stars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}">⭐</i>`).join('')}</div>
+        <h2>${stars ? tr('gPoints', { n: points }) : tr('gNone')}</h2>
+        ${record ? `<p class="g-record">🏆 ${tr('gNewBest')}</p>` : best ? `<p class="g-best">🏆 ${tr('gBest', { n: best })}</p>` : ''}
+        ${more ? `<p class="g-more">${tr('gMore', { n: more, s: '⭐'.repeat(stars + 1) })}</p>` : ''}`);
     },
     end: (score, msg) => {
       if (ended) return;
@@ -126,10 +143,7 @@ export function openGame(host, game, { tr, sfx, lang, translate = true, svgOk, s
       inst?.cleanup();
       onScore?.(final);
       sfx.happy();
-      card.classList.add('over');
-      card.innerHTML = `<div class="gc-lucky">${svgHappy}</div><div class="gc-in"><div class="game-emoji">🎉</div><h2>${msg}</h2><div class="row"><button class="btn big pink">${tr('done')}</button></div></div>`;
-      card.hidden = false;
-      doneButton();
+      endCard(svgHappy, `<div class="game-emoji">🎉</div><h2>${msg}</h2>`);
     },
   };
 
@@ -150,6 +164,7 @@ export function openGame(host, game, { tr, sfx, lang, translate = true, svgOk, s
     onScore?.(final);
     onEnd(final);
   };
+  if (auto) start(false);
 }
 
 // ---------- Carrot Rain ----------
@@ -166,54 +181,34 @@ function randomDrop() {
   return DROPS[0];
 }
 
-// points: ten for each one caught (a carrot 1, a strawberry 2, a star 3; pizza takes one away)
+// points: ten for a carrot, twenty for a strawberry, thirty for a star, and more for things caught one after another;
+// pizza takes ten away
 const GOLD = { e: '🌟', pts: 3 };
 function runCatch(ctx) {
-  const { stage, sfx } = ctx;
+  const { sfx } = ctx;
   const { secs: CATCH_SECONDS, speed } = CATCH_LEVEL[ctx.level] || CATCH_LEVEL.easy;
-  stage.innerHTML = '<canvas></canvas>';
-  const canvas = stage.querySelector('canvas');
-  const g = canvas.getContext('2d');
+  const game = {}, A = core(ctx, game);
   const img = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), yuck: bake(ctx.svgSad) };
-  let W = 0, H = 0, dpr = 2;
-  const drawn = new Map(); // each thing is drawn once, then copied
-  const pic = (e) => { if (!drawn.has(e)) drawn.set(e, sprite(e, 46, dpr)); return drawn.get(e); };
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 3);
-    W = stage.clientWidth; H = stage.clientHeight;
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawn.clear();
-  }
-  resize();
-  window.addEventListener('resize', resize);
-
-  const lw = () => Math.min(W * 0.36, 160);
-  let lx = W / 2, vx = 0, target = W / 2, items = [], pops = [], bits = [];
-  let score = 0, t = 0, spawnIn = 0, happyFor = 0, yuckFor = 0, squash = 0, hop = 0, raf = 0, last = performance.now();
+  let lx = 0, vx = 0, target = 0, items = [], points = 0, combo = 0, spawnIn = 0, happyFor = 0, yuckFor = 0, squash = 0, hop = 0, lastTick = 0, ended = false;
   // once in the game it rains gold for a moment (the rest of the rain is a little thinner for it)
   const goldAt = CATCH_SECONDS * (0.4 + Math.random() * 0.25);
-  let gold = 0, goldIn = 0;
-  const setTarget = (e) => { target = e.clientX - stage.getBoundingClientRect().left; };
-  canvas.addEventListener('pointerdown', setTarget);
-  canvas.addEventListener('pointermove', setTarget);
-  const hud = () => { const h = `🥕 ${score} &nbsp; ⏱ ${Math.max(0, Math.ceil(CATCH_SECONDS - t))}`; if (h !== hud.now) ctx.info(hud.now = h); };
-  hud();
-  const splash = (x, y, colors, n) => { for (let i = 0; i < n; i++) { const a = -Math.PI * Math.random(), v = 60 + Math.random() * 170; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.6, c: colors[i % colors.length], r: 2 + Math.random() * 3 }); } };
+  let gold = 0, goldIn = 0, goldX = 0.5;
+  const lw = () => Math.min(A.W * 0.36, 160);
+  game.resize = () => { if (!lx) lx = target = A.W / 2; };
+  game.down = game.move = (x) => { target = x; };
+  peek(() => ({ kind: 'rain', A, items, points, x: lx, top: A.H * 0.945 - lw() * 1.02 }));
 
-  function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
-    t += dt;
+  game.frame = (dt) => {
+    const { g, W, H } = A, left = CATCH_SECONDS - A.t;
     spawnIn -= dt;
     const ground = H * 0.945, w = lw(), top = ground - w * 1.02;
-    const drop = (it, x, fast = 1) => items.push({ ...it, x, y: -40, vy: H * (0.26 + Math.random() * 0.1 + Math.min(t, 30) * 0.004) * speed * fast, size: 40 + Math.random() * 10, rot: Math.random() * 6 });
-    if (!gold && t >= goldAt) { gold = 6; goldIn = 0; pops.push({ x: W / 2, y: H * 0.34, life: 1.5, txt: ctx.tr('gGold'), big: true }); sfx.sparkle(); }
-    if (gold > 0 && (goldIn -= dt) <= 0) { goldIn = 0.42; gold--; drop(GOLD, W * (0.2 + 0.6 * Math.abs(Math.sin(gold * 1.1))), 0.85); if (!gold) gold = -1; }
+    const drop = (it, x, fast = 1) => items.push({ ...it, x, y: -40, vy: H * (0.26 + Math.random() * 0.1 + Math.min(A.t, 30) * 0.004) * speed * fast, size: 40 + Math.random() * 10, rot: Math.random() * 6 });
+    if (!gold && A.t >= goldAt) { gold = 6; goldIn = 0; A.float(W / 2, H * 0.34, ctx.tr('gGold'), '#FFE27A', 34); sfx.sparkle(); }
+    // each golden one somewhere else than the last, but not too far to run
+    if (gold > 0 && (goldIn -= dt) <= 0) { goldIn = 0.42; gold--; const far = 0.16 + Math.random() * 0.22, side = Math.random() < 0.5 ? -1 : 1; goldX += goldX + side * far < 0.12 || goldX + side * far > 0.88 ? -side * far : side * far; drop(GOLD, W * goldX, 0.85); if (!gold) gold = -1; }
     if (spawnIn <= 0) { drop(randomDrop(), 24 + Math.random() * (W - 48)); spawnIn = (0.47 + Math.random() * 0.42) / speed; }
     // Lucky runs after the finger: hops, leans into it
-    const goal = Math.max(w * 0.4, Math.min(W - w * 0.4, target)), before = lx;
+    const goal = clamp(target, w * 0.5, W - w * 0.5), before = lx;
     lx += (goal - lx) * Math.min(1, dt * 12);
     vx += ((lx - before) / Math.max(dt, 0.001) - vx) * Math.min(1, dt * 14);
     const pace = Math.min(1, Math.abs(vx) / 260);
@@ -235,67 +230,44 @@ function runCatch(ctx) {
       if (!it.down && !it.done && it.y > top + w * 0.12 && it.y < top + w * 0.7 && Math.abs(it.x - lx) < w * 0.45) {
         it.done = true; squash = 1;
         if (it.pts < 0) {
-          score = Math.max(0, score + it.pts);
+          points = Math.max(0, points - 10); combo = 0;
           yuckFor = 0.6; happyFor = 0;
-          pops.push({ x: it.x, y: top, life: 0.9, txt: '−1', bad: true });
+          A.float(it.x, top, '−10', '#FF9C9C', 28);
           sfx.bonk();
         } else {
-          score += it.pts;
-          happyFor = 0.4;
-          pops.push({ x: it.x, y: top - 6, life: 0.8, txt: '+' + it.pts, gold: it.pts > 2 });
-          splash(it.x, top + w * 0.2, it.pts > 2 ? ['#FFE27A', '#FFC93C', '#FFFFFF'] : it.e === '🍓' ? ['#FF6B7D', '#FFB3C1', '#FFFFFF'] : ['#FFA94D', '#FFD8A8', '#8CE07A'], it.pts > 2 ? 16 : 9);
-          if (it.pts > 2) sfx.sparkle(); else sfx.catch();
+          combo++;
+          const m = multOf(combo), got = it.pts * 10 * m;
+          points += got; happyFor = 0.4;
+          A.float(it.x, top - 6, `+${got}`, it.pts > 2 || m > 1 ? '#FFE27A' : '#FFFFFF', it.pts > 2 ? 32 : 26);
+          A.burst(it.x, top + w * 0.2, it.pts > 2 ? ['#FFE27A', '#FFC93C', '#FFFFFF'] : it.e === '🍓' ? ['#FF6B7D', '#FFB3C1', '#FFFFFF'] : ['#FFA94D', '#FFD8A8', '#8CE07A'], it.pts > 2 ? 16 : 9, { size: 15, life: 0.6, gravity: 420 });
+          if (m > multOf(combo - 1)) { A.float(W / 2, H * 0.4, `×${m}!`, '#FFE27A', 42); sfx.chime(); } else if (it.pts > 2) sfx.sparkle(); else sfx.catch();
         }
       }
       if (it.done) continue;
-      if (!it.down && it.y > ground - 10) { it.down = true; it.vy = -Math.min(330, it.vy * 0.5); it.life = 0.8; }
-      const c = pic(it.e), s = it.size * 1.3;
-      g.save();
-      g.globalAlpha = it.down ? Math.max(0, Math.min(1, it.life * 2)) : 1;
-      g.translate(it.x, it.y);
-      if (it.pts > 2 && !it.down) { const q = g.createRadialGradient(0, 0, 4, 0, 0, s * 0.8); q.addColorStop(0, 'rgba(255, 236, 150, .85)'); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, s * 0.8, 0, 7); g.fill(); }
-      g.rotate(Math.sin(it.rot) * 0.35);
-      g.drawImage(c, -s / 2, -s / 2, s, s);
-      g.restore();
+      if (!it.down && it.y > ground - 10) { it.down = true; it.vy = -Math.min(330, it.vy * 0.5); it.life = 0.8; if (it.pts > 0) combo = 0; }
+      if (it.pts > 2 && !it.down) { const s = it.size * 1.05, q = g.createRadialGradient(it.x, it.y, 4, it.x, it.y, s); q.addColorStop(0, 'rgba(255, 236, 150, .85)'); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(it.x, it.y, s, 0, 7); g.fill(); }
+      A.emoji(it.e, it.x, it.y, Math.round(it.size / 2) * 2, { rot: Math.sin(it.rot) * 0.35, alpha: it.down ? clamp(it.life * 2, 0, 1) : 1 });
     }
     items = items.filter((i) => !i.done && (!i.down || i.life > 0));
 
     happyFor -= dt; yuckFor -= dt;
     const pose = yuckFor > 0 ? img.yuck : happyFor > 0 ? img.happy : img.ok;
-    const shake = yuckFor > 0 ? Math.sin(t * 60) * 6 : 0; // yuck, pizza!
+    const shake = yuckFor > 0 ? Math.sin(A.t * 60) * 6 : 0; // yuck, pizza!
     if (pose.complete) {
       const q = squash * 0.12 - up * 0.004;
       g.save();
       g.translate(lx + shake, ground + 4 - up);
-      g.rotate(Math.max(-0.16, Math.min(0.16, vx / 2600)));
+      g.rotate(clamp(vx / 2600, -0.16, 0.16));
       g.scale(1 + q, 1 - q);
-      g.drawImage(pose, -w / 2, -w * 1.05, w, w * 1.05);
+      paint(g, pose, -w / 2, -w * 1.05, w, w * 1.05);
       g.restore();
     }
-
-    for (const b of bits) { b.life -= dt; b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = Math.max(0, b.life / 0.6); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
-    bits = bits.filter((b) => b.life > 0);
-    for (const p of pops) {
-      p.life -= dt;
-      p.y -= (p.big ? 18 : 60) * dt;
-      g.globalAlpha = Math.max(0, Math.min(1, p.life / 0.6));
-      g.font = `900 ${p.big ? 34 : p.gold ? 34 : 28}px ui-rounded, "SF Pro Rounded", system-ui`;
-      g.textAlign = 'center';
-      g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = p.bad ? '#5B3A68' : p.gold || p.big ? '#A25B00' : '#B0135A';
-      g.strokeText(p.txt, p.x, p.y);
-      g.fillStyle = p.gold || p.big ? '#FFE27A' : '#FFFFFF';
-      g.fillText(p.txt, p.x, p.y);
-    }
-    g.globalAlpha = 1;
-    pops = pops.filter((p) => p.life > 0);
-    hud();
-    if (t >= CATCH_SECONDS) return ctx.finish(score * 10);
-    raf = requestAnimationFrame(frame);
-  }
-  raf = requestAnimationFrame(frame);
-
-  const cleanup = () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); };
-  return { cleanup, stop: () => { cleanup(); return score * 10; } };
+    pointsHud(ctx, points, multOf(combo), Math.max(0, left), {});
+    if (left < 6 && Math.floor(left) !== lastTick) { lastTick = Math.floor(left); sfx.tick(); }
+    if (left <= 0 && !ended) { ended = true; ctx.finish(points); }
+  };
+  A.start();
+  return { cleanup: A.cleanup, stop: () => { A.cleanup(); return points; } };
 }
 
 // ---------- Ninja Memory ----------
@@ -309,15 +281,8 @@ function runMemory(ctx, theme) {
   const t0 = performance.now();
   const timers = [];
   // the time bonus counts only the time the cards are on the screen (not in the background, not turned sideways)
-  const sideways = matchMedia('(orientation: landscape) and (max-height: 540px)');
   let away = 0, awaySince = 0;
-  const onAway = () => {
-    const off = document.hidden || sideways.matches;
-    if (off && !awaySince) awaySince = performance.now();
-    else if (!off && awaySince) { away += performance.now() - awaySince; awaySince = 0; }
-  };
-  document.addEventListener('visibilitychange', onAway);
-  sideways.addEventListener?.('change', onAway);
+  const watch = watchAway((off) => { if (off) awaySince = performance.now(); else away += performance.now() - awaySince; });
   stage.innerHTML = `<div class="mem mem-${pairs}">${cards.map((e, i) => `<button class="mem-card" data-i="${i}"><span class="mc-back">${theme.back}</span><span class="mc-face">${e}</span></button>`).join('')}</div>`;
   const hud = () => ctx.info(`⭐ ${points} &nbsp;${ctx.tr('memMoves', { n: moves })}`);
   hud();
@@ -353,11 +318,13 @@ function runMemory(ctx, theme) {
       }
     };
   });
-  const cleanup = () => { timers.forEach(clearTimeout); document.removeEventListener('visibilitychange', onAway); sideways.removeEventListener?.('change', onAway); };
+  const cleanup = () => { timers.forEach(clearTimeout); watch.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; } };
 }
 
 // ---------- Copy Lucky ----------
+// Three hearts: a mistake takes one and he plays the same tune again; the game ends with the last one (or the whole song)
+const SIMON_OOPS = ['Почти!', 'Almost!']; // (one of the brain games' lines too, so it has a voice)
 
 function runSimon(ctx, theme) {
   const { stage, sfx } = ctx;
@@ -376,10 +343,10 @@ function runSimon(ctx, theme) {
   </div>`;
   const btns = [...stage.querySelectorAll('.pad')];
   const msg = stage.querySelector('.simon-msg');
-  let seq = [], pos = 0, accepting = false, best = 0;
+  let seq = [], pos = 0, accepting = false, best = 0, lives = 3, tune = [], waits = false;
   const timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
-  const hud = () => ctx.info(`⭐ ${points} &nbsp;🎵 ${best}`);
+  const hud = () => ctx.info(`⭐ ${points} &nbsp;🎵 ${best} &nbsp;<span class="g-lives">${'❤️'.repeat(lives)}${'🤍'.repeat(3 - lives)}</span>`);
   hud();
 
   // a pad lights up for its note. Each pad has one timer and lights again from the start, and while Lucky plays
@@ -398,13 +365,21 @@ function runSimon(ctx, theme) {
 
   function nextRound() {
     seq.push(theme.melody ? theme.melody[seq.length % theme.melody.length] : Math.floor(Math.random() * pads.length));
+    playTune();
+  }
+  // he plays it; covered in the middle (another app, the phone sideways), he plays it again from the start
+  function playTune() {
+    tune.forEach(clearTimeout);
     pos = 0;
     accepting = false;
+    waits = watch.away;
+    if (waits) return;
     msg.textContent = ctx.tr('simonWatch');
-    const gap = Math.max(300, (700 - seq.length * 25) * pace);
-    seq.forEach((i, k) => later(() => flash(i, Math.min(380, gap - 120)), 500 + k * gap));
-    later(() => { accepting = true; msg.textContent = ctx.tr('simonYour'); }, 500 + seq.length * gap);
+    const gap = Math.max(300, (700 - seq.length * 25) * pace), at = (fn, ms) => setTimeout(fn, ms);
+    tune = seq.map((i, k) => at(() => flash(i, Math.min(380, gap - 120)), 500 + k * gap));
+    tune.push(at(() => { tune = []; accepting = true; msg.textContent = ctx.tr('simonYour'); }, 500 + seq.length * gap));
   }
+  const watch = watchAway((away) => { if (away && tune.length) { tune.forEach(clearTimeout); tune = []; waits = true; } else if (!away && waits) playTune(); });
 
   btns.forEach((b) => {
     b.onclick = () => {
@@ -413,7 +388,16 @@ function runSimon(ctx, theme) {
       flash(i);
       if (i !== seq[pos]) {
         accepting = false;
-        later(() => ctx.finish(points), 500);
+        lives--;
+        hud();
+        sfx.bonk();
+        if (!lives) { later(() => ctx.finish(points), 700); return; }
+        const right = btns[seq[pos]];
+        b.classList.add('wrong');
+        msg.textContent = ctx.tr('simonAgain');
+        ctx.speak?.(SIMON_OOPS);
+        later(() => { b.classList.remove('wrong'); right.classList.add('right'); }, 450); // this was the one
+        later(() => { right.classList.remove('right'); playTune(); }, 1500);
         return;
       }
       if (++pos < seq.length) return;
@@ -426,7 +410,7 @@ function runSimon(ctx, theme) {
     };
   });
   later(nextRound, 400);
-  const cleanup = () => timers.forEach(clearTimeout);
+  const cleanup = () => { timers.forEach(clearTimeout); tune.forEach(clearTimeout); watch.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; } };
 }
 

@@ -38,6 +38,7 @@ export const MIND = {
   guessNo: [['Не совсем. Посмотри на ушки и лапы!', 'Not quite. Look at my ears and paws!']],
   // the ball
   ballCatch: [['Поймал! Держи обратно!', 'Got it! Back to you!'], ['Ха! От кролика не уйдёт!', "Ha! Nothing gets past a bunny!"], ['Ещё! Выше!', 'Again! Higher!']],
+  ballRoll: [['Стой, мячик! Я быстрее!', "Come back, ball! I'm faster!"], ['Мимо! Уже бегу!', 'Missed it! Running!']],
   ballFar: [['Ого, вот это бросок! Бегу!', 'Whoa, what a throw! On my way!']],
   ballTen: [['Десять подряд! Мы команда!', "Ten in a row! We're a team!"]],
   ballDone: [['Уф! Лапы устали, а внутри весело.', 'Phew! My paws are tired and my heart is hopping.']],
@@ -81,7 +82,9 @@ export const PAGES = [
   { id: 'call', e: '👣', name: ['Приходит, когда зовут', 'He comes when called'], how: ['Нажми на траву и посмотри, что он сделает', 'Tap the grass and see what he does'], text: ['Он прибегает туда, куда ты показала', 'He runs to where you point'], tip: ['Кролика можно научить приходить на имя.', 'A rabbit can learn to come to its name.'] },
   { id: 'ball', e: '🎾', name: ['Любит мячик', 'He loves the ball'], how: ['Когда ему скучно, он приносит мячик', 'When he is bored he brings a ball'], text: ['Десять бросков подряд — вы команда', "Ten throws in a row: you're a team"], tip: ['Кролики любят толкать носом лёгкие игрушки.', 'Rabbits like to push light toys with their nose.'] },
   { id: 'snow', e: '❄️', name: ['Как он относится к снегу', 'What he thinks of snow'], how: ['Побудь с ним зимой, когда идёт снег', 'Be with him in winter when it snows'], text: ['Ловит снежинки языком', 'He catches snowflakes on his tongue'], tip: ['Кролики легче переносят холод, чем жару.', 'Rabbits cope with cold better than with heat.'] },
+  { id: 'loveBed', e: '🪺', name: ['Любимая постель', 'His favourite bed'], how: ['Стели ему в гнёздышко разное и смотри на него', 'Put different things in his nest and watch him'], text: ['Лучше всего спится, когда в гнезде: {x}', 'He sleeps best on this: {x}'], tip: ['Кролику нужно тихое место, где его никто не будит', 'A rabbit needs a quiet place where nobody wakes him'] },
 ];
+export const BEDS = { hay: ['сено', 'hay'], leaves: ['листья', 'leaves'], wool: ['шерсть', 'wool'] };
 export const SPOTS = { head: ['лоб', 'his forehead'], ear: ['ушки', 'his ears'], tummy: ['животик', 'his tummy'], paw: ['лапки', 'his paws'] };
 
 // Tali's lines for what he does by himself and with the ball (js/tali.js, js/mind.js)

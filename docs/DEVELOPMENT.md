@@ -36,6 +36,8 @@ Offline mode needs https, so this is only for quick checks.
 | `js/main.js` | Game logic and UI: speech rules, care actions, taps on Lucky, questions, visitors, decorate mode, dojo, collection, parents' area, main loop |
 | `js/life.js` | The living movement: springs for Lucky's head, ears, eyes and breath and for Tali; the camera; the air (petals, snow, fireflies) |
 | `js/mind.js`, `js/mindlines.js` | What Lucky wants and remembers, the book about him; all these lines |
+| `js/pace.js` | Who may begin and when: every automatic thing asks it first (`pace.may(rank)`) |
+| `js/nest.js` | Lucky's bed: what is in it, falling asleep, which thing brings which dream |
 | `js/stories.js` | The day's little stories |
 | `js/tali.js` | Tali's own life while he visits |
 | `js/tgames.js`, `js/together.js` | The eight games with Tali and their stage; his lines, how he arrives and leaves |
@@ -134,6 +136,10 @@ the tray (`editScale`). Saves from before 1.6.1 (`layoutV` 1) are converted once
 - A chat (`talk`) waits up to 30 s while a sheet or a window is open (`nextStep`); a step that throws ends the chat.
 - Everything automatic in the main loop checks `antics.busy()`, and Lucky joins a world scene only when `talking()` is
   false (no joke, saying or tongue twister going on).
+- Anything that starts by itself asks `pace.may(rank, { id })` last, after all its own conditions: a yes counts as begun.
+  Ranks: 0 a move without words, 1 a word, 2 something she may answer, 3 an event that wants her. `pace.why()` in the
+  console tells what it is waiting for.
+- Windows that aren't an answer to her tap don't open: add them to `waiting()` in `main.js`, they become the present by Lucky.
 - While a game, a mission or sleep fills the screen, `body.covered` hides `#app`, so the scene isn't drawn.
 
 ## Holidays
@@ -242,6 +248,8 @@ node tools/render/grade.mjs garden                                # its evening 
 ```
 
 - The camera and the units are the old picture's (400×700, the world 800 wide), so spots, decorations and saves fit.
+- `softedge.mjs` melts the hard edge of a cloud that the side of the picture has cut; `thumbs.mjs` takes the small pictures
+  of the places (with everything that isn't the world hidden).
 - A world is a few layers (`far`, `ground`, `near`) and its things, each cut to its own box; `js/worlds/<id>.js` puts them
   together and keeps the names the scenes use.
 - What Lucky wears is found by its name in `img/wear` (`js/wear3d.js`): `<id>-<layer>.webp`, `prop-<id>.webp`.
@@ -262,6 +270,7 @@ cd tools/e2e && npm i
 node smoke.mjs        # start, care, talk, place, play, every sheet, small and big phones
 node mind.mjs         # his wishes, calling him, the ball, the book
 node stories.mjs      # all ten stories, each solved with its gesture
+node pace.mjs         # the first minutes after opening: how much happens, nothing opens by itself
 node tali.mjs         # his visit from the first step to the last
 node together.mjs     # the eight games with Tali, each played to the end
 node games.mjs        # the big games, a bot plays; leaving, being tired

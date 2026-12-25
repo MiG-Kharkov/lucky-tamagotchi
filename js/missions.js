@@ -50,7 +50,7 @@ export const PALETTES = {
   ],
   numbers: [
     I('0️⃣', 'Ни одной', 'None', { n: 0 }), I('1️⃣', 'Одна!', 'One!', { n: 1 }), I('2️⃣', 'Две!', 'Two!', { n: 2 }),
-    I('3️⃣', 'Три!', 'Three!', { n: 3 }), I('4️⃣', 'Четыре!', 'Four!', { n: 4 }), I('🔢', 'Больше пяти!', 'More than five!', { n: 6 }),
+    I('3️⃣', 'Три!', 'Three!', { n: 3 }), I('4️⃣', 'Четыре!', 'Four!', { n: 4 }), I('5️⃣', 'Пять!', 'Five!', { n: 5 }), I('🔢', 'Больше пяти!', 'More than five!', { n: 6 }),
   ],
   sounds: [
     I('🐦', 'Птицы!', 'Birds!'), I('🚗', 'Машины!', 'Cars!'), I('🌬️', 'Ветер!', 'The wind!'), I('🗣️', 'Голоса!', 'Voices!'),
@@ -77,7 +77,7 @@ export const MISSIONS = [
   { id: 'run', kind: 'count', skill: 'speed', emoji: '🏃', n: 20, pace: 600, move: 'run', text: ['Беги на месте, пока я считаю до 20!', 'Run on the spot while I count to 20!'] },
   // 🦩 balance: hold a pose
   { id: 'heron', kind: 'hold', skill: 'balance', emoji: '🦩', secs: 15, pose: 'oneleg', text: ['Постой на одной ноге, как цапля, пока я считаю до 15.', 'Stand on one leg like a heron while I count to 15.'] },
-  { id: 'tree', kind: 'hold', skill: 'balance', emoji: '🌳', secs: 12, pose: 'oneleg', text: ['Поза дерева: ступня на колене, ладошки вместе. 12 секунд!', 'Tree pose: foot on your knee, hands together. 12 seconds!'] },
+  { id: 'tree', kind: 'hold', skill: 'balance', emoji: '🌳', secs: 12, pose: 'tree', text: ['Поза дерева: ступня на колене, ладошки вместе. 12 секунд!', 'Tree pose: foot on your knee, hands together. 12 seconds!'] },
   { id: 'plane', kind: 'hold', skill: 'balance', emoji: '✈️', secs: 10, pose: 'plane', text: ['Самолётик: руки в стороны, одна нога назад. 10 секунд!', 'Aeroplane: arms out, one leg back. 10 seconds!'] },
   { id: 'tiptoe', kind: 'hold', skill: 'balance', emoji: '🙆', secs: 10, pose: 'stretch', text: ['Встань на носочки и тянись к небу 10 секунд.', 'Stand on tiptoe and reach for the sky for 10 seconds.'] },
   // 🥷 stealth: games that use your ears, not the screen
@@ -91,7 +91,7 @@ export const MISSIONS = [
   { id: 'round', kind: 'hunt', skill: 'eyes', emoji: '⭕', palette: 'round', slots: 3, text: ['Найди 3 круглые вещи.', 'Find 3 round things.'] },
   { id: 'soft', kind: 'hunt', skill: 'eyes', emoji: '🧸', palette: 'things', labels: [['Мягкое', 'Soft'], ['Крошечное', 'Tiny'], ['Блестящее', 'Shiny']], text: ['Найди что-нибудь мягкое, крошечное и блестящее.', 'Find something soft, something tiny and something shiny.'] },
   { id: 'cloud', kind: 'look', skill: 'eyes', emoji: '☁️', palette: 'animals', result: 'cloud', text: ['Посмотри в окно и найди облако, похожее на зверя.', 'Look out of the window and find a cloud that looks like an animal.'] },
-  { id: 'birds', kind: 'look', skill: 'eyes', emoji: '🐦', palette: 'numbers', result: 'birds', text: ['Посмотри в окно минутку. Сколько птиц ты увидишь?', 'Look out of the window for a minute. How many birds can you spot?'] },
+  { id: 'birds', kind: 'look', skill: 'eyes', emoji: '🐦', palette: 'numbers', result: 'birds', secs: 60, text: ['Посмотри в окно минутку. Сколько птиц ты увидишь?', 'Look out of the window for a minute. How many birds can you spot?'] },
   // 🎨 creativity: make something real
   { id: 'mask', kind: 'make', skill: 'art', emoji: '🖍️', palette: 'colours', result: 'mask', text: ['Нарисуй на бумаге ниндзя-маску для Лаки.', 'Draw a ninja mask for Lucky on paper.'] },
   { id: 'paperStar', kind: 'make', skill: 'art', emoji: '📄', palette: 'colours', result: 'star', text: ['Сложи из бумаги ниндзя-звезду.', 'Fold a paper ninja star.'] },

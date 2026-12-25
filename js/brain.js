@@ -10,6 +10,7 @@
 // picture too. English first, the Russian small under it.
 
 import { SPRITES } from './sprites.js';
+import { watchAway } from './gamekit.js';
 
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -146,9 +147,14 @@ const HINT_AFTER = { remember: 16000, chain: 20000, squares: 15000, who: 16000 }
 
 // Stuck for a while: one hint (again after the next move)
 function idleWatch(ms, hint) {
-  let at = Date.now(), given = false, on = true;
-  const id = setInterval(() => { if (on && !given && Date.now() - at > ms) { given = true; hint(); } }, 500);
-  return { reset() { at = Date.now(); given = false; }, pause(v) { on = !v; at = Date.now(); }, stop() { clearInterval(id); } };
+  let idle = 0, given = false;
+  const id = everySec(() => { idle += 500; if (!given && idle > ms) { given = true; hint(); } }, 500);
+  return { reset() { idle = 0; given = false; }, stop: id.stop };
+}
+// A clock that stands still while the game is covered (another app, the phone turned sideways)
+function everySec(fn, ms = 1000) {
+  const watch = watchAway(), id = setInterval(() => { if (!watch.away) fn(); }, ms);
+  return { stop() { clearInterval(id); watch.stop(); } };
 }
 
 // Runs the game's demo when asked (ctx.demo), then the game itself
@@ -194,7 +200,7 @@ function runRemember(ctx) {
   const L = { easy: { cols: 3, rows: 3, n: [3, 4], show: 7, feats: ['color', 'shape'] }, normal: { cols: 4, rows: 3, n: [4, 5], show: 7, feats: ['color', 'shape', 'motion', 'color+shape'] },
     hard: { cols: 4, rows: 4, n: [5, 7], show: 6, feats: ['color', 'shape', 'motion', 'color+shape', 'shape+motion'] } }[ctx.level] || {};
   const ROUNDS = 4, timers = [], demoT = [];
-  let round = 0, points = 0, phase = 'show', field = [], want = [], left = 0, wrong = 0, ticker = 0, parts = [], sample = '';
+  let round = 0, points = 0, phase = 'show', field = [], want = [], left = 0, wrong = 0, ticker = null, parts = [], sample = '';
   stage.innerHTML = `<div class="bg-wrap"><p class="bg-q"></p><div class="bg-grid rem" style="--cols:${L.cols};--rows:${L.rows}"></div><button class="btn pink bg-ready">${ctx.tr('bgReady')}</button></div>`;
   const grid = stage.querySelector('.bg-grid'), q = stage.querySelector('.bg-q'), ready = stage.querySelector('.bg-ready');
   const lucky = luckyCorner(ctx), hand = coach(ctx);
@@ -240,23 +246,23 @@ function runRemember(ctx) {
     grid.classList.remove('covered');
     grid.innerHTML = field.map((f, i) => `<button class="bg-cell" data-i="${i}">${f ? `<span class="rem-shape m-${f.motion}">${shapeSvg(f.shape, COLORS.find((c) => c[0] === f.color)[1])}</span>` : ''}<span class="rem-cover">🐾</span></button>`).join('');
     let secs = L.show;
-    q.innerHTML = `🧠 ${ctx.tr('bgRemember')} ${preset ? '' : `<b class="bg-secs">${secs}</b>`}${ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgRemember')}</small>` : ''}`;
+    q.innerHTML = `<span class="bg-ask">🧠 ${ctx.tr('bgRemember')} ${preset ? '' : `<b class="bg-secs">${secs}</b>`}</span>${ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgRemember')}</small>` : ''}`;
     ready.hidden = false;
-    clearInterval(ticker);
-    if (!preset) ticker = setInterval(() => { secs--; const s = q.querySelector('.bg-secs'); if (s) s.textContent = secs; if (secs <= 0) ask(); }, 1000);
+    ticker?.stop();
+    if (!preset) ticker = everySec(() => { secs--; const s = q.querySelector('.bg-secs'); if (s) s.textContent = secs; if (secs <= 0) ask(); });
     ready.onclick = () => { if (flow?.on) return; sfx.tap(); ask(); };
     grid.querySelectorAll('.bg-cell').forEach((b) => { b.onclick = () => tapCell(b); });
   }
   function ask() {
     if (phase !== 'show') return;
-    clearInterval(ticker);
+    ticker?.stop();
     phase = 'ask';
     ready.hidden = true;
     grid.classList.add('covered');
     want.forEach((i) => { cell(i).dataset.w = '1'; }); // (for the tests)
     const what = parts.map(text).join(' ');
     const sub = ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgFindAll', { x: parts.map((p) => p[0]).join(' ') })}</small>` : '';
-    q.innerHTML = `${sample} ${ctx.tr('bgFindAll', { x: `<b>${what}</b>` })} <span class="bg-left">${ctx.tr('bgLeft', { n: left })}</span>${sub}`;
+    q.innerHTML = `<span class="bg-ask">${sample} ${ctx.tr('bgFindAll', { x: `<b>${what}</b>` })}</span> <span class="bg-left">${ctx.tr('bgLeft', { n: left })}</span>${sub}`;
     idle.reset();
   }
   function tapCell(b) {
@@ -319,7 +325,7 @@ function runRemember(ctx) {
     demo, lucky, hand, demoT,
     play: (afterDemo) => { round = 0; points = 0; lucky.say(afterDemo ? BL.yourTurn[0] : BL.remStart[0], afterDemo ? 'happy' : 'ok'); newRound(); },
   });
-  const cleanup = () => { clearInterval(ticker); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
+  const cleanup = () => { ticker?.stop(); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; }, inDemo: () => flow.on };
 }
 
@@ -450,7 +456,7 @@ function runSquares(ctx) {
   const { stage, sfx } = ctx;
   const L = { easy: { cols: 5, rows: 6, colors: 3, secs: 60 }, normal: { cols: 6, rows: 7, colors: 4, secs: 75 }, hard: { cols: 6, rows: 8, colors: 5, secs: 90 } }[ctx.level] || {};
   const timers = [], demoT = [];
-  let grid = [], sel = null, points = 0, secs = L.secs, over = false, ticker = 0, busy = false;
+  let grid = [], sel = null, points = 0, secs = L.secs, over = false, ticker = null, busy = false;
   const color = () => rnd(0, L.colors - 1);
   for (let r = 0; r < L.rows; r++) grid.push(Array.from({ length: L.cols }, color));
   const sub = ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgSquaresHint')}</small>` : '';
@@ -561,13 +567,13 @@ function runSquares(ctx) {
     lucky.say(BL.sqHint[0]);
   });
   function startClock() {
-    clearInterval(ticker);
-    ticker = setInterval(() => {
+    ticker?.stop();
+    ticker = everySec(() => {
       if (over) return;
       secs--;
       hud();
-      if (secs <= 0) { over = true; clearInterval(ticker); sfx.levelup(); clearHint(); timers.push(setTimeout(() => ctx.finish(points), 600)); }
-    }, 1000);
+      if (secs <= 0) { over = true; ticker.stop(); sfx.levelup(); clearHint(); timers.push(setTimeout(() => ctx.finish(points), 600)); }
+    });
   }
   ensureStart();
   draw();
@@ -601,7 +607,7 @@ function runSquares(ctx) {
     demo, lucky, hand, demoT,
     play: (afterDemo) => { clearHint(); sel = null; box.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); points = 0; secs = L.secs; hud(); lucky.say(afterDemo ? BL.yourTurn[0] : BL.sqStart[0], afterDemo ? 'happy' : 'ok'); idle.reset(); startClock(); },
   });
-  const cleanup = () => { clearInterval(ticker); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
+  const cleanup = () => { ticker?.stop(); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; }, inDemo: () => flow.on };
 }
 
@@ -761,7 +767,11 @@ export const BRAIN_CSS = `
 /* in the middle of the free place over Lucky's corner; when there is no free place, from the top */
 .bg-wrap > :first-child { margin-top: auto; } .bg-wrap > :last-child { margin-bottom: auto; }
 /* a board as wide as it can be while its rows fit above Lucky's corner (about 250 px of the screen go to the rest) */
-.bg-grid.rem { width: min(100%, 360px, calc((100dvh - 250px) * var(--cols) / var(--rows))); }
+.bg-grid.rem { width: min(100%, 360px, calc((100dvh - 344px) * var(--cols) / var(--rows))); }
+/* Remember!: the board stays where it was when the shapes hide, so the question over it has one height and the button
+   under it keeps its place; its last row is above Lucky's corner */
+.bg-wrap:has(.rem) { bottom: calc(env(safe-area-inset-bottom, 0px) + 122px); }
+.bg-wrap:has(.rem) .bg-q { flex: none; min-height: 84px; min-width: 210px; box-sizing: border-box; display: grid; align-content: center; } .bg-wrap:has(.rem) .bg-q > .bg-ask { display: block; }
 .bg-grid.sq { width: min(100%, 360px, calc((100dvh - 280px) * var(--cols) / var(--rows))); }
 .bg-grid.who { width: min(100%, 360px, calc((100dvh - 366px) * var(--cols) / var(--rows) / var(--ar, 1))); }
 .bg-q { margin: 0; text-align: center; font-weight: 800; font-size: 16px; color: var(--ink); background: #fffd; border-radius: 14px; padding: 8px 12px; box-shadow: var(--shadow); }
@@ -769,10 +779,10 @@ export const BRAIN_CSS = `
 .bg-sub { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 .bg-sub.inline { display: inline; }
 .bg-left { display: block; font-size: 13px; color: var(--muted); }
-.bg-grid { position: relative; display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 7px; width: min(100%, 360px); }
+.bg-grid { position: relative; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 7px; width: min(100%, 360px); }
 .bg-grid.shake, .ch-sum.shake { animation: shake .4s; }
 .bg-cell { position: relative; aspect-ratio: 1; border-radius: 14px; background: #fff; box-shadow: var(--shadow); padding: 8px; }
-.rem-shape { display: block; width: 100%; height: 100%; }
+.rem-shape { position: absolute; inset: 8px; display: block; } /* out of the flow: in Safari a picture of 100% made its square bigger, and the last column went off the screen */
 .rem-shape svg, .rem-mini svg { width: 100%; height: 100%; display: block; }
 .rem-sample { display: inline-flex; gap: 2px; vertical-align: middle; margin-right: 2px; }
 .rem-mini { display: inline-block; width: 26px; height: 26px; }
@@ -786,7 +796,7 @@ export const BRAIN_CSS = `
 .bg-cell.miss::after { content: "✗"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: #E2313B; font-weight: 900; z-index: 2; }
 .bg-cell.good { box-shadow: 0 0 0 3px #3DBA63, var(--shadow); }
 .bg-cell.open { box-shadow: 0 0 0 3px #FFD23F, var(--shadow); }
-.bg-ready[hidden] { display: none; }
+.bg-ready[hidden] { display: block; visibility: hidden; }
 .ch-trail { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 30px; max-width: 340px; }
 .ch-link { padding: 3px 9px; border-radius: 12px; background: #FFE9A8; font-weight: 800; font-size: 14px; color: #8A5A00; }
 .ch-link:not(.first)::before { content: "🥕 "; }
@@ -848,7 +858,7 @@ export const BRAIN_CSS = `
 .bg-lucky { position: absolute; left: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); width: 92px; z-index: 9; pointer-events: none; }
 .bgl-pic svg { width: 100%; height: auto; display: block; }
 .bgl-pic.hop { animation: whoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
-.bgl-say { position: absolute; left: 70px; bottom: 44px; width: max-content; max-width: 230px; background: #fff; border-radius: 14px; padding: 7px 10px; font-weight: 800; font-size: 14px; color: var(--ink); box-shadow: var(--shadow); }
+.bgl-say { position: absolute; left: 88px; bottom: 12px; width: max-content; max-width: min(260px, 100vw - 112px); background: #fff; border-radius: 14px; padding: 7px 10px; font-weight: 800; font-size: 14px; color: var(--ink); box-shadow: var(--shadow); }
 .bgl-say small { display: block; font-weight: 600; font-size: 11.5px; color: var(--muted); }
 .bgl-say[hidden] { display: none; }
 /* how to play: the finger, the demo's shield */

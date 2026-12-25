@@ -49,7 +49,7 @@ const BLOCKS = {
   async visit() {
     const { ctx, page, errors } = await phone(); await setup(page, { level: 36, js: BASE + 'S.layout = {};' }); await idle(page, 16);
     await page.evaluate(() => { window.game.S().session.activeMs = 5 * 60e3; }); // she has been playing for some minutes
-    ok(await until(async () => { await page.bringToFront(); await page.touchscreen.tap(330, 300); await ctx.clock.fastForward(4000); return page.evaluate(() => document.querySelector('#scene').classList.contains('has-dog')); }, 60), 'he comes by himself'); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
+    ok(await until(async () => { await page.bringToFront(); await page.touchscreen.tap(330, 300); await ctx.clock.runFor(11000); /* he waits for a pause in her play (pace.js) */ return page.evaluate(() => document.querySelector('#scene').classList.contains('has-dog')); }, 60), 'he comes by himself'); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
   },
   async nap() {
     const { ctx, page, errors } = await phone(); await setup(page, { level: 36, js: BASE }); await idle(page, 16);
