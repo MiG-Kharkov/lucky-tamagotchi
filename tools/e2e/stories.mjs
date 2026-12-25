@@ -26,7 +26,7 @@ async function story(id) {
   await p.evaluate((k) => game.stories.start(k), id); await sleep(1300); await pic(p, id);
   await PLAY[id](p); for (let i = 0; i < 40 && !await over(p, id); i++) await sleep(250); await pic(p, id + '-end'); // (a busy machine is slow)
   R.ok(await over(p, id), `${id}: played to the end`);
-  await sleep(4600);
+  await sleep(3600); for (let i = 0; i < 24 && await p.evaluate(() => !!game.stories.running()); i++) await sleep(250); await sleep(1000);
   const c = await p.evaluate(() => ({ left: document.querySelectorAll('.st-thing:not(.gone), .st-pad').length, run: game.stories.running(), op: getComputedStyle(document.querySelector('#lucky')).opacity, far: document.querySelector('#lucky').style.getPropertyValue('--far'), cls: document.querySelector('#lucky').className, bar: document.querySelectorAll('.actions .act').length, d: game.S().hearts + game.S().level * 1000 }));
   R.ok(!c.left && !c.run && c.op === '1' && !c.far && !/scaredy|frozen/.test(c.cls) && c.bar === 4, `${id}: the scene is as before ${JSON.stringify(c)}`);
   R.ok(c.d - h0 <= 10, `${id}: +${c.d - h0} hearts`);

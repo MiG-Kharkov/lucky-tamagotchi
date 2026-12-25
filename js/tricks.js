@@ -176,6 +176,34 @@ export function createTricks(api) {
       ],
     },
   };
+  // the same place touched again and again: each answer is a step further, and the last one is the end of it
+  const guard = () => { face('cheeky', 2600); kit.pose(null, 0, 'hidenose', 2500); sfx.pop(); return T.noseClosed; };
+  const revenge = () => { // he comes up to the glass and boops her
+    const a = begin('revenge');
+    face('cheeky', 3000); L.style.setProperty('--far', -1); onEnd(a, () => L.style.removeProperty('--far')); hold(a, 'atglass');
+    at(a, 620, () => { move('boop', 700); sfx.squeak(); const p = document.createElement('i'); p.className = 'nose-print'; ui.scene.appendChild(p); setTimeout(() => p.remove(), 2500); line(T.noseBack, 1, 0); });
+    at(a, 2500, end);
+    return null;
+  };
+  const CHAINS = {
+    nose: [['tickle', () => { face('surprised', 1100); move('sh-nose', 420); sfx.squeak(); return T.noseHey; }], ['guard', guard], ['miss', () => { face('grin', 1300); move('dodge', 1000); sfx.whoosh(); return T.noseMiss; }], ['revenge', revenge]],
+    tail: [['look', () => { face('surprised', 1200); move('look', 1500); sfx.boing(); }], ['chase', () => { api.chase(); return LUCKY.tail; }], ['sit', () => { L.classList.remove('chase'); face('smug', 2800); move('loaf', 2600); sfx.puff(); return T.tailShut; }]],
+    feet: [['tiptoe', () => { face('happy', 1400); move('stretchUp', 1600); }], ['taps', () => { face('grin', 1200); move('tapdance', 1300); sfx.taps(); return T.tapDance; }], ['thump', () => { api.thump(); return null; }]],
+    tummy: [['giggle', () => { face('laugh', 1400); move('lol', 1000); return A.giggle; }], ['drum', () => { face('laugh', 1000); move('drum', 900); sfx.drum(); return A.drum; }], ['stop', () => { face('laugh', 2600); move('flop', 2600); sfx.puff(); return T.tummyStop; }]],
+    head: [['lean', () => { face('happy', 1500); move('tilt', 1400); }], ['hearts', () => { face('hearts', 1800); move('sway', 1400); api.hearts(...head(), 4); sfx.purr(); }], ['melt', () => { face('sleep', 2600); move('melt', 2400); sfx.purr(); api.hearts(...head(), 6); return T.headMore; }]],
+  };
+  let chain = { part: '', n: 0, at: 0 };
+  function further(gesture, part) {
+    if (!CHAINS[part] || (gesture !== 'tap' && !(gesture === 'double' && part === 'nose'))) return null;
+    const now = Date.now();
+    if (chain.part !== part || now - chain.at > 6000) { chain = { part, n: 0, at: now }; return null; } // the first touch: any of the usual answers
+    chain.at = now;
+    if (chain.n < CHAINS[part].length - 1 && CHAINS[part][chain.n][0] === lastKey['tap:' + part]) chain.n++; // he began with that one
+    const [key, show] = CHAINS[part][chain.n++], last = chain.n >= CHAINS[part].length;
+    if (last) chain = { part: '', n: 0, at: 0 };
+    return { key, say: show() || null, special: last && key === 'revenge', chain: true };
+  }
+
   WAYS.double.head = WAYS.double.body;
   WAYS.long.head = WAYS.long.body;
 
@@ -482,6 +510,8 @@ export function createTricks(api) {
   function touch(gesture, part, p = {}) {
     if (gesture === 'stroke') strokeTimes.push(Date.now());
     const on = gesture === 'swipe' ? (p.dir === 'up' ? 'up' : p.dir === 'down' ? 'down' : 'side') : gesture;
+    const go = further(gesture, part);
+    if (go) return go;
     // rare tricks come from the body and the head, a long press on the tummy, any stroke and any swipe
     const big = gesture === 'swipe' || gesture === 'stroke' || part === 'body' || part === 'head' || (part === 'tummy' && gesture === 'long');
     if (big) {

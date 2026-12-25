@@ -2,17 +2,18 @@
 // Lines that already have a clip are skipped, so after editing texts only new lines are recorded.
 import fs from 'node:fs';
 import { synth, apiKey } from './tts.mjs';
-import { STR, LUCKY, DOG, CHATS, PRANKS, RIDDLES, PHRASES } from '../js/i18n.js';
+import { STR, LUCKY, DOG, CHATS, PRANKS, RIDDLES } from '../js/i18n.js';
 import { clipId, speechText, VOICES } from '../js/voicekey.js';
 import { REPLY, ASKS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from '../js/dialogs.js';
 import { MISSIONS, PALETTES } from '../js/missions.js';
 import { JOKES } from '../js/jokes.js';
 import { IDIOMS, TWISTERS } from '../js/english.js';
 import { BRAIN_LINES } from '../js/brain.js';
+import { comicLines } from '../js/comicstrips.js';
 import { ZONES, HOP_LINES } from '../js/hop.js';
 import { DIG_LINES } from '../js/dig.js';
 import { RUN_LINES } from '../js/run.js';
-import { MIND, SIGNS, TALI, STORIES, NOT_FOR_BUNNIES, NO_SHAKE } from '../js/mindlines.js';
+import { MIND, SIGNS, TALI, STORIES, NOT_FOR_BUNNIES, NO_SHAKE, TOUCH } from '../js/mindlines.js';
 
 const OUT = new URL('../audio/', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
@@ -37,7 +38,9 @@ walk('lucky', RIDDLES);
 walk('dog', DOG);
 for (const chat of CHATS) for (const [who, ru, en] of chat) addPair(who, [ru, en]);
 for (const pr of PRANKS) for (const [who, ru, en] of pr.lines) addPair(who, [ru, en]);
-for (const p of PHRASES) addPair('lucky', p);
+// high fives and the handshake; the comics, each line in the voice of whoever says it
+walk('lucky', TOUCH);
+for (const [who, line] of comicLines()) addPair(who, line);
 // Ninja missions: the mission itself and the words for what she found, saw or made
 for (const m of MISSIONS) addPair('lucky', m.text);
 for (const list of Object.values(PALETTES)) for (const it of list) addPair('lucky', it.w);
@@ -51,7 +54,7 @@ for (const j of JOKES) {
 // Fun English: Lucky's sayings (in context and what they mean) and tongue twisters (one clip, played at three speeds)
 for (const it of IDIOMS) { addPair('lucky', it.say); addPair('lucky', it.mean); }
 for (const tw of TWISTERS) addPair('lucky', tw.t);
-for (const k of ['noGames', 'quizQ']) addPair('lucky', [STR.ru[k], STR.en[k]]);
+for (const k of ['noGames']) addPair('lucky', [STR.ru[k], STR.en[k]]);
 // The games: Lucky reads a game's rules from its card (🔊), and talks in the brain games (their demos, hints, cheers)
 for (const k of Object.keys(STR.en)) if (/^g_.+_hint$/.test(k)) addPair('lucky', [STR.ru[k], STR.en[k]]);
 walk('lucky', BRAIN_LINES);
@@ -80,6 +83,7 @@ for (const r of FROG.riddles) addPair('frog', r.q);
 
 const todo = [...lines].filter(([id]) => !fs.existsSync(`${OUT}${id}.mp3`));
 console.log(`lines: ${lines.size}, to record: ${todo.length}`);
+if (process.argv.includes('--list')) { for (const [, l] of todo) console.log(`${l.who} ${l.lang}: ${l.text}`); process.exit(0); } // what would be recorded, without recording
 
 const key = apiKey();
 let done = 0, failed = 0;

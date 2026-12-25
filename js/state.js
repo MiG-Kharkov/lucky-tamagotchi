@@ -34,7 +34,7 @@ export function lowestNeed(p) {
 function fresh() {
   const now = Date.now();
   return {
-    v: 4,
+    v: 5,
     createdAt: now,
     onboarded: false,
     lang: 'ru',
@@ -78,9 +78,33 @@ function fresh() {
     round: { at: 0, n: 0 },
     // the holiday calendars: the days whose window was opened, per holiday and year ('halloween-2026')
     calendar: {},
-    // the holiday games: the difficulty chosen last for each, and the best points per game and difficulty ('hw_zapper:easy')
-    games: { level: {}, best: {} },
+    // the games: the difficulty chosen last for each, and per game and difficulty ('hw_zapper:easy') the best points, the
+    // most stars (kept: a target that changes later takes none away) and the record from before the game itself changed.
+    // rev: which change of a game (REV) this save has already been through
+    games: { level: {}, best: {}, stars: {}, was: {}, rev: { ...REV } },
   };
+}
+
+// The targets the stars were counted by up to 2.2 (Easy, Normal, Hard): a save from then gets its stars by them, once.
+// They are history: new targets go into the games themselves, never here
+const T = (a, b, c) => ({ easy: a, normal: b, hard: c });
+const SHOOT = { hw_zapper: T(6000, 8000, 10600), xm_storm: T(5000, 5800, 6900), ny_balloons: T(6000, 8400, 10800), vl_cupid: T(6200, 9600, 11500), sp_gold: T(6000, 6500, 8200), sk_splash: T(6000, 9200, 11200) };
+const like = (t, ...ids) => Object.fromEntries(ids.map((id) => [id, t]));
+const OLD_TARGETS = {
+  catch: T(900, 1500, 2000), hop: T(1800, 2700, 3400), dig: T(340, 340, 330), run: T(3300, 4300, 5900), simon: T(360, 550, 800), xm_bells: T(360, 550, 800), bd_song: T(480, 750, 900), ny_fireworks: T(3500, 5500, 8000),
+  ...SHOOT, ...like(T(550, 800, 1100), 'memory', 'hw_memory', 'ny_memory', 'vl_memory', 'ua_memory'), ...like(T(2800, 4500, 6800), 'hw_patch', 'bd_candles', 'sp_hats', 'ea_hunt'),
+  ...like(T(1500, 2300, 3400), 'xm_sleigh', 'bd_gifts', 'vl_letters', 'ea_catch', 'sk_bowl', 'ua_field'), ...like(T(2800, 5500, 6500), 'sp_run', 'ea_hop', 'sk_run', 'ua_run'),
+  bmem: T(1400, 1800, 2200), bchain: T(1050, 1050, 1050), bsquares: T(500, 650, 800), bwho: T(1000, 1050, 1100),
+};
+// A game whose length or points have changed starts a new record, and the old one is kept beside it (games.was). To do
+// that to a game again one day, raise its number here
+const REV = { xm_sleigh: 1, bd_gifts: 1, vl_letters: 1, ea_catch: 1, sk_bowl: 1, ua_field: 1, bmem: 1, bchain: 1, bsquares: 1, bwho: 1 };
+function updateGames(G, done) {
+  for (const id in REV) {
+    if ((done[id] || 0) >= REV[id]) continue;
+    for (const lv of ['easy', 'normal', 'hard']) { const k = id + ':' + lv; if (G.best[k] > 0) { G.was[k] = G.best[k]; delete G.best[k]; } }
+    G.rev[id] = REV[id];
+  }
 }
 
 function merge(base, s) {
@@ -179,6 +203,15 @@ export function load() {
         if (saved.settings?.strict === undefined) st.strict = st.sessionMin < 25 || (st.dailyMax > 0 && st.dailyMax < 120) || st.gamesPerRound < 3;
         S.v = 4;
       }
+      // v5: the stars are kept by themselves, so new targets can't take away what she has earned
+      if (S.v < 5) {
+        for (const [k, pts] of Object.entries(S.games.best)) {
+          const [id, lv] = k.split(':'), target = OLD_TARGETS[id]?.[lv];
+          if (target && pts > 0) S.games.stars[k] = Math.max(S.games.stars[k] || 0, pts >= target ? 3 : pts >= target * 0.55 ? 2 : 1);
+        }
+        S.v = 5;
+      }
+      updateGames(S.games, saved.games?.rev || {}); // (what the save itself says: the empty one S began as knows them all)
       heal(S);
       return S;
     }
@@ -354,8 +387,4 @@ export const missionIndex = (S, len) => (hash(S.today.date + 'm') + S.today.miss
 export const careIndex = (S, len) => hash(S.today.date + 'c') % len;
 // something picked for the day (Lucky's wish, his favourite spot): the same all day, different the next
 export const dayPick = (S, salt, len) => hash(S.today.date + salt) % len;
-// The phrase of the day: all of them in turn, in a mixed order that stays the same, so each comes once a round and
-// none twice soon. daysAgo: the phrase of an earlier day (the quiz brings phrases back after 3 and 10 days).
 const dayNumber = (key) => Math.round(Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 864e5);
-const phraseOrder = (len) => Array.from({ length: len }, (_, i) => i).sort((a, b) => hash('phrase' + a) - hash('phrase' + b));
-export const phraseIndex = (S, len, daysAgo = 0) => phraseOrder(len)[(((dayNumber(S.today.date) - daysAgo) % len) + len) % len];

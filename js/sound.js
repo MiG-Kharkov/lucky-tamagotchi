@@ -167,6 +167,7 @@ export const sfx = {
   rain: () => { for (let i = 0; i < 14; i++) noise(0.05, { vol: 0.05, delay: i * 0.09 + Math.random() * 0.05, freq: 2500 + Math.random() * 2500, q: 3 }); },
   splash: () => { noise(0.45, { vol: 0.12, freq: 1800, to: 500, q: 0.8 }); tone(300, 0.2, { vol: 0.04, slide: 0.5, delay: 0.03 }); },
   shake: () => { for (let i = 0; i < 7; i++) noise(0.06, { vol: 0.07, delay: i * 0.08, freq: 3000, q: 1.5 }); },
+  dryer: () => noise(0.32, { vol: 0.045, freq: 700, to: 950, q: 0.7 }),
   whoosh: () => noise(0.4, { vol: 0.09, freq: 400, to: 2400, q: 2 }),
   sniff: () => [0, 0.16, 0.32].forEach((d) => noise(0.09, { vol: 0.06, delay: d, type: 'highpass', freq: 2500 })),
   bonk: () => { tone(220, 0.12, { type: 'square', vol: 0.06, slide: 0.5 }); tone(1200, 0.25, { vol: 0.04, delay: 0.1, slide: 1.2 }); },

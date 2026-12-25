@@ -3,6 +3,56 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] – 2026-12-25
+
+Hand to paw: high fives that work from the first tap, a handshake of their own, a rabbit who remembers the touch before.
+The phrase quiz gives way to comics. Every game was played through again for how it feels, step by step, to a girl who
+is good at games.
+
+### Added
+- **High five.** The first tap on his paws is a slap. The paw stays up for the next one, then the other, then both, quicker
+  each time; at eight he gives in, and now and then he pulls the paw away. In training a slap on the paw counts like the
+  bell, and he holds it up until she has slapped it.
+- **Our handshake** 🤝 (in Tricks): she makes it up with taps and swipes on him, three to six moves, he adds the ending she
+  picks, and from then on they do it from memory. Now and then he forgets a move and she has to show him.
+- **He remembers the touch before.** The same place again is the next step of a small scene, not another random answer: bop
+  his nose five times and he bops back.
+- **Lucky's comics** 💬 instead of the phrase of the day and Chat with Lucky: twelve short comics in which she chooses what
+  he says, three endings each and no wrong answer, her own words as a fourth, and a maker for comics of her own.
+- **The hairdryer** after the bath: his ears flap, and he comes out as a ball of fluff.
+- Two badges: *Comic artist* for comics of her own and *Besties* for handshakes.
+
+### Changed
+- **Targets measured anew** with bots for three kinds of player (new to a game, used to it, skilled) for every game and
+  difficulty: one or two stars on Easy for a beginner, three to work for on Hard. Games of quick hands open on Easy the
+  first time. The difficulty buttons show their stars.
+- **Stars are kept** by themselves: a target that changes takes none away. A game whose length or points changed starts a
+  new record and shows the old one beside it. Hearts are counted as before.
+- **Arcade and holiday games**: the runners' rocks can always be cleared with one hop, catching games are shorter and start
+  at once, bosses fall sooner, a missed peek costs a step of the row instead of all of it, powers say what they do, a hand
+  shows the gesture when nothing has been touched, and nothing in the background looks like a thing to catch any more.
+  Lucky sits in his burrow again in Carrot Tunnels.
+- **Brain training**: Number chain has two-digit sums, the times tables and dividing instead of 3 + 2; Remember! pays for
+  each shape found; Who's who has clues to read ("not grey", "a hat or glasses"). A tap on Lucky's 💡 gives a hint. He
+  offers one after a while, and thinking costs nothing.
+- **Tali's games** end with a card and have three steps 🥉🥈🥇: harder after three stars, easier after two weak games. In
+  tug of war he bluffs from the second step on.
+- Praise and comfort without baby talk.
+
+### Removed
+- The phrase quiz and Chat with Lucky, with the Russian sentences to read. Their badges go on by comics read and endings
+  found; what she had counts.
+
+### Fixed
+- High five: a tap on the raised paw did nothing, and the paw was gone before she could reach it.
+- Black patches on the ground in the running and holiday games (farm, Ireland, castle and six more worlds).
+- Three different hearts in Heart Memory were drawn the same.
+- A tap on a wrong pair in Memory was lost while the cards were still open; now it turns them over.
+- An update cut off half way (the network gone) could leave an empty cache behind in WebKit, and the new version never
+  came: the cache is now looked at and made anew.
+- A new version that is ready just after the start opens at once again: the window getting the focus counted as a touch and
+  put it off until the next start.
+
 ## [2.2.0] – 2026-12-25
 
 Nothing is locked any more, and what she puts somewhere stays there. Six reviews walked through every order of actions

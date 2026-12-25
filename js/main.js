@@ -1,5 +1,5 @@
 import * as st from './state.js';
-import { T, pick, say2, LUCKY, DOG, CHATS, PRANKS, RIDDLES, FOODS, CARE, DEEDS, PHRASES, BELTS } from './i18n.js';
+import { T, pick, say2, LUCKY, DOG, CHATS, PRANKS, RIDDLES, FOODS, CARE, DEEDS, BELTS } from './i18n.js';
 import { MISSIONS, SKILLS } from './missions.js';
 import { JOKES, JOKE_BY_ID } from './jokes.js';
 import { IDIOMS, TWISTERS, IDIOM_BY_ID, TWISTER_BY_ID } from './english.js';
@@ -7,7 +7,7 @@ import { openMission } from './ninja.js';
 import { PLACES, DECOR, ALBUMS, STICKERS, BADGES, BADGE_HOW, SUPER } from './content.js';
 import { ZONES, ZONE_IDS, LOCATIONS, LOCATION_IDS, locationsOf, MODULES } from './zones/index.js';
 import { ARRIVALS, MOMENTS, DEPARTURES, TALI_CSS } from './together.js';
-import { TOGETHER, playTogether } from './tgames.js';
+import { TOGETHER, STEPS, playTogether, stepOf, keepStep } from './tgames.js';
 import { WEAR, WEAR_BY_ID, SLOTS } from './wardrobe.js';
 import * as care from './care3d.js';
 import { VERSION, BUILD } from './version.js';
@@ -23,6 +23,8 @@ import { createNest, DREAMS } from './nest.js';
 import { createMind } from './mind.js';
 import { createTali } from './tali.js';
 import { createStories } from './stories.js';
+import { createTouch } from './touch.js';
+import { createComics } from './comics.js';
 import { MIND, SIGNS, STORIES } from './mindlines.js';
 import { sfx, unlockAudio, setSound, setVoice, stopSpeech, speak, soundStatus, testSound } from './sound.js';
 import { REPLY, ASKS, MOOD_OPTS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from './dialogs.js';
@@ -116,6 +118,7 @@ function speechMs(text) { return Math.max(3200, text.length * 85); }
 // He always answers taps while the window is visible.
 const ACTIVE_MS = 60e3;
 let lastInput = Date.now();
+let lastTouch = 0; // a finger on the screen (lastInput also counts coming back to the game)
 // When something may begin by itself (pace.js): one thing at a time, with quiet in between; her own play comes first
 const pace = createPace();
 const windowActive = () => !document.hidden && document.hasFocus();
@@ -452,6 +455,50 @@ const mind = createMind({
   icon: (id, e) => icon(id, e),
   may: (rank, o) => pace.may(rank, o),
   news: (p) => { news('book', p.e, p.name); renderTop(); st.save(S); },
+});
+
+// Hand to paw: the run of fives and their own handshake (touch.js)
+let shakeFrom = null;
+const touch = createTouch({
+  S: () => S, T0: () => st.today(S), ui, kit: antics.kit, hop, fxAt, hearts: heartsBurst, point: luckyPoint, xy: sceneXY, L, tr,
+  kitFace: (f, ms) => setTemp(f, ms), save: () => st.save(S),
+  say: (list) => (list ? say(fresh(list), 'lucky', { urgent: true }) : 0),
+  open: () => { if (mode === 'shake') return; shakeFrom = careRow; leaveMain('shake'); life.home(); },
+  close: () => { if (mode === 'shake') mode = 'main'; if (shakeFrom) showTrainRow(); else buildActions(); },
+  back: () => { if (shakeFrom === null && careRow === 'shake') shakeFrom = 'train'; showTrainRow(); },
+  row: (html, fn) => {
+    careRow = 'shake';
+    clearTimeout(careIdle);
+    if (mode === 'main') careIdles();
+    ui.actions.classList.add('care-row'); ui.actions.classList.toggle('train-row', html.includes('clicker'));
+    ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>${html}`;
+    ui.actions.querySelectorAll('.act').forEach((b) => { b.onclick = () => { sfx.tap(); fn(b.dataset.id, b); }; });
+  },
+  steps: (pics, on) => careSteps(pics, on),
+  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !careRow && !storyOn(),
+  quiet: () => quietNow() && !document.hidden && Date.now() - lastInput > 4500 && userActive() && !life.away(),
+  may: (o) => pace.may(2, o), playedMs: () => S.session.activeMs,
+  tricks: () => learnedTricks().map((t) => ({ ...t, e: TRICK_PIC[t.id] })),
+  rewardFives: (n) => { st.boost(S, 'fun', Math.min(8, 2 + n)); if (n >= 4) award(addH(1, 'pet', 8)); renderStats(); },
+  rewardShake: (today) => { st.boost(S, 'fun', 6); stat('shakes'); if (today) award(addH(2, 'pet', 8)); renderStats(); st.save(S); },
+  thing: (html, label, fn, ms) => offerThing(html, label, fn, ms),
+});
+// something he offers beside his head: a tap is a yes
+function offerThing(html, label, fn, ms) {
+  const a = antics.kit.begin('offer'), b = document.createElement('button'), [x, y] = luckyPoint(1.08, 0.12);
+  b.className = 'mind-thing offer'; b.innerHTML = html; b.setAttribute('aria-label', label); b.style.left = Math.min(x, ui.scene.clientWidth - 44) + 'px'; b.style.top = y + 'px';
+  b.onclick = (e) => { e.stopPropagation(); sfx.tap(); antics.end(); fn(); };
+  ui.scene.appendChild(b); antics.kit.onEnd(a, () => b.remove()); antics.kit.at(a, ms, antics.end);
+}
+
+// Lucky's comics: she writes the last word (comics.js)
+const comics = createComics({
+  S: () => S, T0: () => st.today(S), L, tr, overlay: ui.overlay,
+  speak: (text, lang, who) => (text ? speak(speechText(text.replaceAll('{name}', tr('kidDefault'))), lang, who) : silence()),
+  enter: () => { if (mode === 'comic') return; leaveMain('comic'); silence(); cover(true); },
+  leave: closeGame, sheet: openSheet, closeSheet,
+  stat, award: () => award(addH(2, 'quiz', 6)), save: () => st.save(S), changed: () => { renderTop(); },
+  wear: () => S.wear, toast,
 });
 
 // What happens to him in a day: a burr, wet paws, a lost toy, a storm… (stories.js)
@@ -1230,14 +1277,14 @@ function renderTop() {
   $('#lvlBar').style.strokeDasharray = `${Math.round((S.hearts / st.levelNeed(S.level)) * 100)} 100`;
   if (renderTop.belt !== S.belt) { renderTop.belt = S.belt; $('#beltChip .mi-e').innerHTML = art.belt(BELTS[S.belt].color, 34); }
   $('#turboBadge').hidden = !turbo();
-  // something in the menu waits for her: today's phrase
-  const fresh1 = !st.today(S).phraseSeen;
+  // something in the menu waits for her: a comic she hasn't read
+  const fresh1 = !!comics.fresh();
   ui.stats.classList.toggle('new', !!S.mind?.fresh); // a new page in the book about him
   $('#menuBtn').classList.toggle('new', fresh1);
   $('#wordBtn').classList.toggle('new', fresh1);
 }
 
-// The menu: what isn't needed every minute (the phrase, decorating, the belt, bed, the parents' area)
+// The menu: what isn't needed every minute (the comics, decorating, the belt, bed, the parents' area)
 function toggleMenu(on = ui.menu.hidden) {
   if (on) for (const [id, k] of [['wordBtn', 'wordTitle'], ['editBtn', 'decorate'], ['beltChip', 'belt'], ['sleepBtn', 'bedBtn'], ['gearBtn', 'parents']]) $(`#${id} .mi-t`).textContent = tr(k);
   ui.menu.hidden = !on;
@@ -1712,7 +1759,7 @@ function takeTool(html) {
   tool.className = 'care-tool';
   tool.innerHTML = html;
   const [x, y] = luckyPoint(1.02, 0.5);
-  tool.style.translate = `${x}px ${y}px`;
+  tool.style.translate = `${Math.min(x, ui.scene.clientWidth - 48)}px ${y}px`;
   ui.fx.appendChild(tool);
 }
 function moveTool(x, y) { if (!tool) return; tool.classList.add('held'); tool.style.translate = `${x}px ${y}px`; tool.style.rotate = `${Math.sin((x + y) / 14) * 9}deg`; }
@@ -1736,10 +1783,11 @@ function careSteps(pics, on) {
   el.innerHTML = pics.map((p, i) => `<i class="${i < on ? 'ok' : i === on ? 'on' : ''}">${p}</i>`).join('');
 }
 
-// ----- the bath: soap him and scrub the mud off, then rinse the foam away; he shakes himself dry -----
+// ----- the bath: soap him and scrub the mud off, rinse the foam away, dry him with the hairdryer -----
 const FOAM_FULL = 11;
 let foamN = 0, washStep = 0, washMoves = 0;
-const washPics = () => [care.img('sponge', '', 30), icon('drop', '💧'), icon('clean', '✨')];
+const washPics = () => [care.img('sponge', '', 30), icon('drop', '💧'), icon('puff', '💨'), icon('clean', '✨')];
+const WASH_SAYS = [null, 'washMud', 'washRinse', 'washDry'], WASH_HOW = [null, [[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]], [[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]], [[1, 0.25], [0.75, 0.55], [0.2, 0.7], [0.05, 0.3], [1, 0.25]]];
 function startWash() {
   leaveMain('wash');
   comeNear(60e3, 1.2);
@@ -1760,7 +1808,7 @@ function startWash() {
   const duck = Math.random() < 0.35;
   setTimeout(() => { // he is here, and near: the sponge beside him, now and then a duck
     if (mode !== 'wash' || washStep !== 1) return;
-    if (!tool) { takeTool(care.img('sponge', '', 64)); showHow([[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]], 2600); }
+    if (!tool) { takeTool(care.img('sponge', '', 64)); showHow(WASH_HOW[1], 2600); }
     careSteps(washPics(), 0);
     if (!duck) return;
     const at = (fx) => luckyPoint(fx, 0.85), r = ui.scene.getBoundingClientRect(), free = ([px, py]) => !document.elementFromPoint(r.left + px, r.top + py)?.closest('[data-tap], .pl');
@@ -1773,8 +1821,8 @@ function startWash() {
 const washIdles = (ms) => { clearTimeout(washIdle); washIdle = setTimeout(washRemind, ms); };
 function washRemind() {
   if (mode !== 'wash') return;
-  say(fresh(washStep === 2 ? LUCKY.washRinse : LUCKY.washMud));
-  showHow(washStep === 2 ? [[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]] : [[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]], 2600);
+  say(fresh(LUCKY[WASH_SAYS[washStep]]));
+  showHow(WASH_HOW[washStep], 2600);
   washIdle = setTimeout(finishWash, 11000);
 }
 
@@ -1784,10 +1832,12 @@ function washMove(e) {
   if (now - washLast < 45) return;
   washLast = now;
   const lr = ui.lucky.getBoundingClientRect();
-  if (e.clientX < lr.left || e.clientX > lr.right || e.clientY < lr.top || e.clientY > lr.bottom) return;
+  const far = washStep === 3 ? 70 : 0; // the air reaches him from the side too
+  if (e.clientX < lr.left - far || e.clientX > lr.right + far || e.clientY < lr.top - far || e.clientY > lr.bottom) return;
   endHow();
   const [x, y] = sceneXY(e), [ax, ay] = onLuckyArt(e);
   washMoves++;
+  if (washStep === 3) return dryMove(x, y, ax, ay);
   if (washStep === 2) return rinseMove(x, y, ax, ay);
   if (washStep !== 1) return;
   if (!tool) takeTool(care.img('sponge', '', 64)); // she was quicker than the sponge
@@ -1822,7 +1872,7 @@ function startRinse() {
   careSteps(washPics(), 1);
   setTemp('happy', 2500);
   say(fresh(LUCKY.washRinse));
-  showHow([[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]], 2400);
+  showHow(WASH_HOW[2], 2400);
   washIdles(9000);
 }
 function rinseMove(x, y, ax, ay) {
@@ -1834,8 +1884,67 @@ function rinseMove(x, y, ax, ay) {
     if (Math.abs(f.dataset.x - ax) < 34 && f.dataset.y - ay > -30 && f.dataset.y - ay < 80) { f.classList.add('gone'); setTimeout(() => f.remove(), 900); }
   }
   washIdles(8000);
-  if (!ui.careFront.querySelector('.cr-one:not(.gone)')) finishWash();
+  if (!ui.careFront.querySelector('.cr-one:not(.gone)')) startDry();
 }
+// the hairdryer: the tub is gone, he drips; where the warm air goes the wet locks dry, his ears fly, he gets rounder and
+// rounder, and in the end he is a ball of fluff that shakes itself out
+let wetSpots = [], windT = 0;
+function startDry() {
+  washStep = 3;
+  dropTool();
+  ui.lucky.classList.remove('in-tub'); ui.lucky.classList.add('wetfur');
+  if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(300); }
+  careSteps(washPics(), 2);
+  setTemp('surprised', 1800); hop(ui.lucky, 'shiver', 700);
+  washIdles(12000);
+  setTimeout(() => {
+    if (mode !== 'wash' || washStep !== 3) return;
+    wetSpots = [[36, 118], [164, 118], [62, 66], [140, 70], [66, 156], [134, 156], [100, 176]].map(([x, y]) => {
+      const d = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      d.setAttribute('class', 'cr-wet'); d.innerHTML = care.wet(x, y); ui.props.appendChild(d);
+      return { d, x, y, left: 4 };
+    });
+    takeTool(care.dryer());
+    say(fresh(LUCKY.washDry));
+    showHow(WASH_HOW[3], 3000);
+  }, 1050);
+}
+const drying = () => wetSpots.reduce((n, w) => n + (4 - w.left), 0) / (4 * wetSpots.length || 1);
+function dryMove(x, y, ax, ay) {
+  if (!wetSpots.length) return;
+  if (!tool) takeTool(care.dryer());
+  const side = ax < 100 ? -1 : 1; // it blows towards him from where she is
+  tool.classList.add('held'); tool.style.translate = `${x}px ${y}px`; tool.style.rotate = '0deg'; tool.classList.toggle('flip', side < 0);
+  if (washMoves % 4 === 0) { sfx.dryer(); fxAt(x - side * 46, y - 14, ['💨'], 1, 'spark'); }
+  ui.lucky.classList.toggle('wind-r', side > 0); ui.lucky.classList.toggle('wind-l', side < 0);
+  clearTimeout(windT); windT = setTimeout(() => ui.lucky.classList.remove('wind-l', 'wind-r'), 260);
+  if (washMoves % 9 === 0) setTemp(pick(['laugh', 'happy', 'grin']), 900);
+  const mx = ax - side * 26;
+  for (const w of wetSpots) if (w.left > 0 && Math.hypot(w.x - mx, w.y - ay) < 40) { w.left--; w.d.style.opacity = 0.25 + w.left * 0.19; if (!w.left) { w.d.remove(); sfx.pop(); } }
+  ui.lucky.style.setProperty('--fluff', drying().toFixed(2));
+  washIdles(9000);
+  if (wetSpots.every((w) => !w.left)) finishWash();
+}
+function endDry() { clearTimeout(windT); wetSpots.forEach((w) => w.d.remove()); wetSpots = []; ui.lucky.classList.remove('wetfur', 'wind-l', 'wind-r'); ui.lucky.style.removeProperty('--fluff'); }
+// dry: a ball of fluff, a big shake, and fluff everywhere; then it is time for the brush
+function fluffball() {
+  hop(ui.lucky, 'fluffball', 2300); setTemp('surprised', 1500); sfx.puff();
+  const ms = say(fresh(LUCKY.washFluff));
+  setTimeout(() => {
+    if (mode !== 'main') return;
+    sfx.shake(); hop(ui.lucky, 'shakeOff', 1200); setTemp('laugh', 1600);
+    const [x, y] = luckyPoint(0.5, 0.5);
+    for (let i = 0; i < 9; i++) floatFx(x + Math.random() * 180 - 90, y + Math.random() * 90 - 50, '', `soap pic fluffbit${i % 2 ? ' big' : ''}`);
+  }, 2350);
+  if (!S.bathFact) { S.bathFact = true; setTimeout(() => toast(`<b>💡 ${tr('didYouKnow')}</b>${bi(BATH_FACT)}`, 7000), 4200); }
+  if (!(st.today(S).careKinds || []).includes('brush')) setTimeout(() => {
+    if (mode !== 'main' || ask || sheetOpen || modalOpen) return;
+    const b = ui.actions.querySelector('.act[data-id="brush"]'); // his bar is open: the brush in it calls; else he offers it himself
+    if (b) { b.classList.add('point'); setTimeout(() => b.classList.remove('point'), 8000); } else if (!careRow && !antics.busy()) offerThing(icon('brush', '🪮'), tr('brush'), () => { openCare(); startBrush(); }, 9000);
+  }, 5200);
+  return Math.max(ms, 3500);
+}
+const BATH_FACT = ['Настоящих кроликов не купают и не сушат феном: они умываются сами.', 'Real rabbits get no baths and no hairdryers: they wash themselves.'];
 
 // a button outside the bar ends whatever care is on (only his few seconds of sleep in the nest are left in peace)
 function leaveCare() {
@@ -1843,18 +1952,20 @@ function leaveCare() {
   finishBrush();
   if (mode === 'nest' && !nest.state()?.asleep) nest.end();
   if (mode === 'train' || mode === 'show') stopTraining();
+  if (mode === 'shake') touch.stop();
   if (mode === 'checkup') endCheckup(false);
 }
 function finishWash() {
   if (mode !== 'wash') return;
   clearTimeout(washIdle);
-  const well = washStep === 2 || foamN >= 6; // (soaped well: the rinse is done for her)
+  const well = washStep >= 2 || foamN >= 6, dried = washStep === 3 && wetSpots.length && wetSpots.every((w) => !w.left); // (soaped well: the rinse is done for her)
   mode = 'main'; washStep = 0;
   stepBack(2600);
   ui.scene.classList.remove('washing');
   ui.lucky.classList.remove('in-tub');
   dropTool(); endHow();
-  careSteps(well ? washPics() : null, 2); setTimeout(() => { if (mode !== 'wash') careSteps(null); }, 1500);
+  endDry();
+  careSteps(well ? washPics() : null, 3); setTimeout(() => { if (mode !== 'wash') careSteps(null); }, 1500);
   if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(foamN ? 900 : 0); } // the foam runs down, the tub goes
   mudSpots.forEach((m) => m.d.remove());
   mudSpots = [];
@@ -1869,8 +1980,9 @@ function finishWash() {
   stat('washes');
   award(addH(3, 'wash', 6));
   let ms = 0;
-  // now and then he shakes himself dry, and the screen gets splashed
-  if (Math.random() < 0.5) {
+  // left wet: he shakes himself dry, and the screen gets splashed
+  if (dried) ms = fluffball();
+  else if (Math.random() < 0.5) {
     sfx.shake();
     hop(ui.lucky, 'shakeOff', 1200);
     screenDrops();
@@ -2190,9 +2302,10 @@ function showTrainRow() {
   ui.actions.classList.add('care-row', 'train-row');
   ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>
     <button class="act clicker ${!train && t && (st.today(S).trains || 0) >= TRAINS_PER_DAY && !turbo() ? 'resting' : ''}" data-id="click"><span class="a-ico">🔔</span><span class="a-name">${tr('click')}${t ? ` · ${L(t.name)}` : ''} <b class="dots">${t ? '●'.repeat(n) + '○'.repeat(TRICK_STEPS - n) : '★'}</b></span></button>
-    ${learnedTricks().length ? `<button class="act" data-id="show"><span class="a-ico">🎪</span><span class="a-name">${tr('show')}</span></button>` : ''}`;
+    ${learnedTricks().length ? `<button class="act" data-id="show"><span class="a-ico">🎪</span><span class="a-name">${tr('show')}</span></button>` : ''}
+    <button class="act" data-id="shake"><span class="a-ico">🤝</span><span class="a-name">${tr('shake')}</span></button>`;
   // the big button is the clicker during a training, and starts the next one between them
-  bindCareRow((id) => (id === 'back' ? showCareRow() : id === 'show' ? (dropTraining(), learnedTricks().length > 2 ? showPlan() : startShow()) : train ? clickerTap() : openTraining()));
+  bindCareRow((id) => (id === 'back' ? showCareRow() : id === 'shake' ? (dropTraining(), mode === 'main' && touch.shakes()) : id === 'show' ? (dropTraining(), learnedTricks().length > 2 ? showPlan() : startShow()) : train ? clickerTap() : openTraining()));
 }
 
 function openTraining() {
@@ -2214,14 +2327,21 @@ const TRAIN_FACT = ['Настоящих кроликов тоже учат тр�
 
 function nextMove() {
   if (!train || mode !== 'train') return;
+  lowerPaw();
   // the trick went by without a click
   if (train.win && !train.clicked && !train.missedSaid) { train.missedSaid = true; say(fresh(LUCKY.trainMiss)); }
   if (train.i >= train.moves.length) return endTraining();
   const m = train.moves[train.i++];
   train.clicked = false;
   if (m === 'trick') {
-    hop(ui.lucky, train.t.cls, train.t.ms + 100);
-    train.win = { from: Date.now(), to: Date.now() + train.t.ms + 650 };
+    const five = train.t.id === 'highfive', ms = five ? 2600 : train.t.ms + 650; // the paw waits for her hand
+    if (five) { ui.lucky.classList.add('up-r'); setTimeout(() => { if (train?.win) touch.ring(); }, 160); } else hop(ui.lucky, train.t.cls, train.t.ms + 100);
+    train.win = { from: Date.now(), to: Date.now() + ms };
+    // the very first time the bell shows by itself what "right when he does it" is
+    const bell = !(S.tricks || {})[train.t.id] && ui.actions.querySelector('.clicker');
+    if (bell) { bell.classList.add('now'); setTimeout(() => bell.classList.remove('now'), ms); }
+    train.timer = setTimeout(nextMove, five ? 3000 : 1900 + Math.random() * 400);
+    return;
   } else {
     const [cls, ms] = pick(DECOYS);
     hop(ui.lucky, cls, ms);
@@ -2231,13 +2351,17 @@ function nextMove() {
   train.timer = setTimeout(nextMove, 1900 + Math.random() * 400);
 }
 
-function clickerTap() {
+const lowerPaw = () => { ui.lucky.classList.remove('up-r'); touch.noRings(); };
+// onHim: she tapped Lucky himself; in the right moment it is as good as the bell, at any other just a pat
+function clickerTap(onHim = false) {
   if (!train || mode !== 'train') return;
-  sfx.note(1568);
+  if (onHim && !(train.win && !train.clicked && Date.now() <= train.win.to)) { sfx.pop(); return; }
+  if (!onHim) sfx.note(1568);
   const now = Date.now();
   if (train.win && !train.clicked && now >= train.win.from && now <= train.win.to) {
     train.clicked = true;
     train.good++;
+    if (train.t.id === 'highfive') { touch.noRings(); touch.slap('r', train.good); setTimeout(lowerPaw, 420); }
     S.tricks ||= {};
     S.tricks[train.t.id] = ((S.tricks[train.t.id] || 0) + 1);
     antics.fly('🥕', [ui.scene.clientWidth / 2, ui.scene.clientHeight + 10], luckyPoint(0.5, 0.56), 500, { arc: 60, size: 26 });
@@ -2257,6 +2381,7 @@ function clickerTap() {
 
 function endTraining(learned = !!train?.learned) {
   if (!train) return;
+  lowerPaw();
   clearTimeout(train.timer);
   const t = train.t, good = train.good, T0 = st.today(S);
   train = null;
@@ -2288,6 +2413,7 @@ function stopTraining() {
 }
 function dropTraining() {
   // left before the trick came by even once: it doesn't count (no hearts, the day's trainings stay)
+  if (train) lowerPaw();
   if (train && !train.good && !train.moves.slice(0, train.i).includes('trick')) { clearTimeout(train.timer); train = null; if (mode === 'train') mode = 'main'; }
   if (train) endTraining();
 }
@@ -2436,6 +2562,8 @@ function checkupNext(doneKey, delay = 300) {
   }, delay);
 }
 
+// in a training a tap on him in the right moment is as good as the bell (and for a high five it is the whole point)
+ui.lucky.addEventListener('pointerdown', (e) => { if (mode !== 'train' || !train) return; e.stopPropagation(); clickerTap(true); }, true);
 ui.lucky.addEventListener('pointerdown', (e) => {
   if (mode !== 'checkup' || !checkup) return;
   e.stopPropagation();
@@ -2516,7 +2644,8 @@ function stepBack(ms) {
 // ---------- taps ----------
 
 let tapCount = 0, tapTimes = [], earTimes = [], tickledAt = 0, answeredAt = 0;
-const partOf = (t) => (t.closest('.nose') ? 'nose' : t.closest('.ear') ? 'ear' : t.closest('.feet') ? 'feet' : t.closest('.paw') ? 'paw'
+const partOf = (t) => (ui.lucky.classList.contains('chase') ? 'tail' // while he runs round after his tail, any touch is about it
+  : t.closest('.nose') ? 'nose' : t.closest('.ear') ? 'ear' : t.closest('.feet') ? 'feet' : t.closest('.paw') ? (ui.lucky.classList.contains('hidenose') ? 'nose' : 'paw') // his paws are over his nose
   : t.closest('.tail') ? 'tail' : t.closest('.tummy') ? 'tummy' : t.closest('.head') ? 'head' : 'body');
 
 // Taps on Lucky: what happens depends on where and how (tap, double tap, long press, stroke, swipe).
@@ -2544,7 +2673,10 @@ function feltIt(p) {
   renderStats();
 }
 
+// the front paws are small: a tap close to them is meant for them
+const nearPaws = (p) => { const [x, y] = sceneXY(p), [px, py] = luckyPoint(0.5, 0.84), w = ui.lucky.offsetWidth; return Math.abs(x - px) < w * 0.17 && Math.abs(y - py) < w * 0.11; };
 function luckyPress(part, p) {
+  if (/tummy|feet|body/.test(part) && nearPaws(p)) part = 'paw';
   if (antics.luckyTap()) return; // found him hiding, or his trick wants the tap (the statue laughs, the grin comes back)
   if (ask?.touch) { if (!p.second) touchAnswer(p); return; }
   if (ask) { sfx.pop(); hop(ui.lucky); heartsBurst(...sceneXY(p), 2); return; }
@@ -2557,11 +2689,12 @@ function luckyPress(part, p) {
   while (tapTimes.length && now - tapTimes[0] > 3000) tapTimes.shift();
   if (tapTimes.length >= 6) { tapTimes = []; tickledAt = now; if (!maybeIdiom('fastTaps', 0.3)) tickle(); return; }
   if (p.second) return; // the second tap of a double tap
-  // feet, tail and paws: a giggle, a wag, a high five
-  if (part === 'feet' || part === 'tail' || part === 'paw') {
+  if (part === 'paw' && tapTimes.length < 4 && now - tickledAt > 1500) { touch.fives(); return; } // a five at once, and the paw stays up for more (not a paw that flails while she tickles him)
+  // feet and tail: a giggle, a wag
+  if (part === 'feet' || part === 'tail') {
     if (part === 'tail') mind.tail();
     const w = tricks.touch('tap', part, p);
-    if (w.say) antics.line(w.say, part === 'feet' ? 0.5 : 0.7, 15000);
+    if (w.say) antics.line(w.say, w.chain ? 1 : part === 'feet' ? 0.5 : 0.7, w.chain ? 6000 : 15000);
     st.boost(S, 'fun', 2);
     renderStats();
     return;
@@ -2581,7 +2714,7 @@ function pet(part, p) {
   tapCount++;
   if (tapCount % 3 === 0) award(addH(1, 'pet', 8));
   // every other tap a word (a rare trick and the helicopter ears say their own)
-  if (tapCount % 2 === 1 && !w.special && w.key !== 'heli') {
+  if (w.chain) { if (w.say) antics.line(w.say, 1, 6000); } else if (tapCount % 2 === 1 && !w.special && w.key !== 'heli') {
     const own = w.say ? antics.line(w.say, 0.8, 15000) : part === 'head' ? antics.line('pat', 0.5, 20000) : part === 'tummy' ? antics.line('giggle', 0.7, 20000) : 0;
     if (!own) say(fresh(byTier(LUCKY.tapLow, LUCKY.tap, LUCKY.tapMax)));
   }
@@ -2931,7 +3064,7 @@ const PLAN = [
   ['care', '🐰', (T0) => (T0.careKinds || []).length >= 2, () => openCare()],
   ['wish', '✨', (T0) => !!T0.wishDone, () => openCare()],
   ['mission', '🥷', (T0) => T0.missionDone, () => openDojo()],
-  ['phrase', '💬', (T0) => T0.phraseSeen, () => openPhrase()],
+  ['phrase', '💬', (T0) => T0.phraseSeen, () => comics.open()],
 ];
 
 function renderPlan(T0) {
@@ -3363,7 +3496,7 @@ function openPlay() {
   const note = roundNote();
   // the three big games first, each with a picture; while a holiday is on, its own games are above them
   const holiday = EV && EV.stage >= 3 && HOLIDAY_GAMES[EV.id] || [], all = [...holiday, ...GAMES, ...BRAIN_GAMES];
-  const best = (g) => { const b = Math.max(0, ...Object.entries(S.games.best).filter(([k]) => k.startsWith(g.id + ':')).map(([, v]) => v)); return b ? `<i class="gi-best">🏆 ${b}</i>` : ''; };
+  const best = (g) => { const b = bestPoints(g.id); return b ? `<i class="gi-best">🏆 ${b}</i>` : ''; };
   const item = (g, off, art = '') => `<button class="game-item${art ? ` game-big gb-${g.id}` : ''}" data-id="${g.id}" ${off ? 'disabled' : ''}>
       ${art || `<span class="gi-emoji">${icon(g.icon, g.emoji)}</span>`}<span class="gi-text"><b>${tr('g_' + g.id)}</b><small>${tr('g_' + g.id + '_hint')}</small></span>${g.target ? best(g) : ''}</button>`;
   const me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
@@ -3376,10 +3509,12 @@ function openPlay() {
     <div class="game-list big-list">${GAMES.filter((g) => ART[g.id]).map((g) => item(g, !can, ART[g.id])).join('')}</div>
     <div class="game-list">${GAMES.filter((g) => !ART[g.id]).map((g) => item(g, !can)).join('')}</div>
     <button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
+    <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button>
     <p class="center g-brain-head">🧠 <b>${tr('brainGames')}</b> · ${tr('brainFree')}</p>
     <div class="game-list brain-list">${BRAIN_GAMES.map((g) => item({ ...g, target: 1 }, false)).join('')}</div>`;
   openSheet((holiday.length ? '' : '🎈 ') + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     if (b.dataset.tali) { b.onclick = () => { sfx.tap(); closeSheet(); callTali(); }; return; }
+    if (b.dataset.comics) { b.onclick = () => { sfx.tap(); comics.open(); }; return; }
     b.onclick = () => { sfx.tap(); closeSheet(); startGame(all.find((g) => g.id === b.dataset.id)); };
   }));
 }
@@ -3399,6 +3534,9 @@ function closeGame() {
 
 // the open worlds he can run through
 const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jungle', 'dino', 'aurora', 'spaceMoon'];
+// her best points in a game, at any difficulty (0: never played); a record from before the game changed (games.was)
+// stands in until there is a new one
+const bestPoints = (id) => { const top = (o) => Math.max(0, ...Object.entries(o).filter(([k]) => k.startsWith(id + ':')).map(([, v]) => v)); return top(S.games.best) || top(S.games.was); };
 function startGame(game) {
   if (S.pet.energy < (game.brain ? 10 : 22)) { say(fresh(LUCKY.gameTired)); openCare('nest'); return; }
   if (S.pet.hunger < 25) { setTemp('sad', 1500); say(fresh(LUCKY.gameRefuse)); openCare('feed'); return; }
@@ -3419,9 +3557,13 @@ function startGame(game) {
     speak: (pair) => speak(fill(L(pair), S.lang), S.lang, 'lucky'),
     howSeen: (id) => (S.howSeen || []).includes(id),
     howDone: (id) => { S.howSeen ||= []; if (!S.howSeen.includes(id)) { S.howSeen.push(id); st.save(S); } },
-    // the difficulty she chose last time (Normal at first: Easy gave three stars straight away), and the best points
-    level: S.games.level[game.id] || 'normal',
+    // the difficulty she chose last time (a fast game she has never played opens on Easy, the others on Normal), the best
+    // points, the most stars (kept, whatever the targets become) and the record from before the game changed
+    level: S.games.level[game.id] || (game.action && !bestPoints(game.id) ? 'easy' : 'normal'),
     bestOf: (lv) => S.games.best[game.id + ':' + lv] || 0,
+    starsOn: (lv) => S.games.stars[game.id + ':' + lv] || 0,
+    keepStars: (lv, n) => { const k = game.id + ':' + lv; if (n > (S.games.stars[k] || 0)) { S.games.stars[k] = n; st.save(S); } },
+    wasOf: (lv) => S.games.was[game.id + ':' + lv] || 0,
     // how many more she may play now (null: as many as she likes); none when Lucky has to rest, eat or sleep first
     gamesLeft: () => (S.pet.hunger < 25 || S.pet.energy < (game.brain ? 10 : 22) || (strict() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.brain || !strict() ? null : gameRound().left),
     whyNot: () => (S.pet.hunger < 25 ? '🥕 ' + tr('gHungry') : S.pet.energy < (game.brain ? 10 : 22) ? '🪺 ' + tr('gTired') : ''),
@@ -3437,7 +3579,6 @@ function startGame(game) {
     },
     onScore: (score) => {
       if (score >= game.great) stat('gamesGreat');
-      if (game.id === 'talk') stat('talkRight', Math.floor(score / 3));
       st.boost(S, 'fun', score > 0 ? 20 : 5);
       st.boost(S, 'energy', -game.energy / 2);
       // up to 8 hearts a game and 40 a day: five good games count (a new level's window waits for the game to close)
@@ -3788,66 +3929,6 @@ function openCollection(tab = 'outfits') {
   });
 }
 
-// ---------- phrase of the day and quiz ----------
-
-function openPhrase() {
-  const T0 = st.today(S);
-  T0.phraseSeen = true;
-  const p = PHRASES[st.phraseIndex(S, PHRASES.length)];
-  // the phrase in English (tap: hear it); its Russian small under it (tap: hear the translation)
-  const html = `<div class="phrase">
-      <div class="ph-art">${luckyPic({ face: 'laugh', wear: S.wear })}<span>${p[2]}</span></div>
-      <button class="say-line" data-lang="${S.lang}"><span class="flag">EN</span>${say2(p, S.lang)} <span class="spk">🔊</span></button>
-      ${S.settings.translate ? `<button class="say-sub" data-lang="${other()}">🔊 ${say2(p, other())}</button>` : ''}
-      ${p[3] ? `<div class="ga"><span class="flag">☘️</span><div><div class="muted">${tr('gaBonus')}</div><b>${p[3]}</b></div></div>` : ''}
-    </div>
-    <div class="quiz-box">${T0.quiz < 3 ? '' : `<p class="done-note">✅ ${tr('quizDone')}</p>`}<button class="btn purple quiz-go">🧠 ${T0.quiz < 3 ? `${tr('quiz')} (${T0.quiz}/3)` : tr('quizMore')}</button></div>`;
-  openSheet('💬 ' + tr('wordTitle'), html, (root) => {
-    root.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => speak(say2(p, b.dataset.lang), b.dataset.lang); });
-    const q = root.querySelector('.quiz-go');
-    if (q) q.onclick = () => quizStep(root.querySelector('.quiz-box'));
-  });
-}
-
-function quizStep(box) {
-  const T0 = st.today(S);
-  // today's phrase, then the ones from 3 and 10 days ago: a phrase comes back just as it starts to fade; more, if she
-  // likes, are from the last weeks
-  let ago = [0, 3, 10][T0.quiz]; if (ago === undefined) do ago = 1 + Math.floor(Math.random() * 40); while (ago === quizStep.last);
-  quizStep.last = ago;
-  const q = PHRASES[st.phraseIndex(S, PHRASES.length, ago)];
-  const wrong = PHRASES.filter((x) => x !== q).sort(() => Math.random() - 0.5).slice(0, 2);
-  const opts = [q, ...wrong].sort(() => Math.random() - 0.5);
-  // Lucky asks in English; the clue is the picture and the Russian meaning, small (heard only when tapped); the
-  // answers are English phrases, each said when tapped
-  const clue = say2(q, other());
-  box.closest('.sheet-body')?.querySelector('.phrase')?.classList.add('quizzing');
-  box.innerHTML = `<div class="quiz">
-    <div class="quiz-q"><b>${tr('quizQ')}</b> <span class="muted">${T0.quiz < 3 ? `${T0.quiz + 1}/3` : ''}</span></div>
-    <div class="quiz-clue"><span class="big">${q[2]}</span><button class="say-sub q">🔊 ${clue}</button></div>
-    ${opts.map((o, i) => `<button class="opt" data-i="${i}">${say2(o, S.lang)} <span class="spk">🔊</span></button>`).join('')}
-    <div class="q-res"></div></div>`;
-  box.querySelector('.q').onclick = () => speak(clue, other());
-  speak(tr('quizQ'), S.lang);
-  box.querySelectorAll('.opt').forEach((b) => {
-    b.onclick = () => {
-      if (box.querySelector('.opt.right')) return;
-      speak(say2(opts[b.dataset.i], S.lang), S.lang);
-      const ok = opts[b.dataset.i] === q;
-      T0.quiz++;
-      box.querySelectorAll('.opt').forEach((x) => { if (opts[x.dataset.i] === q) x.classList.add('right'); });
-      if (!ok) b.classList.add('wrong');
-      const res = box.querySelector('.q-res');
-      if (ok) { sfx.happy(); stat('quizRight'); award(addH(2, 'quiz', 6)); res.innerHTML = `<b>${tr('quizRight')}</b>`; }
-      else { sfx.tap(); res.innerHTML = `${tr('quizWrong')} <b>${say2(q, S.lang)}</b>`; }
-      res.innerHTML += `<div class="row"><button class="btn pink next">${T0.quiz === 3 ? tr('done') : tr('quizNext')}</button></div>`;
-      res.querySelector('.next').onclick = () => (T0.quiz === 3 ? openPhrase() : quizStep(box));
-      res.scrollIntoView({ block: 'end', behavior: 'smooth' });
-      st.save(S);
-    };
-  });
-}
-
 // ---------- the dog ----------
 
 // What she can do with Tali: he has a tab in the dock while he is here; a tap turns the dock into his row. His buttons
@@ -3971,9 +4052,10 @@ function callTali() {
 
 // "Play together": she picks one of the eight, as many as she likes while he is here
 function openTogether() {
+  // her stars, and beside them the step the next play is on
   const list = TOGETHER, stars = (id) => S.games.best['tg_' + id] || 0;
   const html = `<div class="game-list">${list.map((g) => `<button class="game-item" data-id="${g.id}">
-    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span>${stars(g.id) ? `<i class="gi-best">${'⭐'.repeat(stars(g.id))}</i>` : ''}</button>`).join('')}</div>`;
+    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span>${S.games.tg?.[g.id]?.eased ? `<span class="gi-eased">${tr('tgEased')}</span>` : ''}${stars(g.id) ? `<i class="gi-best">${STEPS[stepOf(S.games, g.id) - 1]} ${'⭐'.repeat(stars(g.id))}</i>` : ''}</button>`).join('')}</div>`;
   openSheet(`🐾 ${tr('playTogether')}`, html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     b.onclick = () => { sfx.tap(); closeSheet(); startTogether(list.find((g) => g.id === b.dataset.id)); };
   }));
@@ -4003,15 +4085,10 @@ function startTogether(game) {
     photo: (p) => photoArt({ ...p, k: sceneKey(), w: S.wear }),
     keepPhoto: (p) => { S.photos = [...(S.photos || []), { ...p, k: sceneKey(), w: { ...S.wear }, at: st.dayKey() }].slice(-PHOTOS_MAX); st.save(S); },
     peek: (o) => { if (window.game) window.game.tg = o; },
-    best: (id) => S.games.best['tg_' + id] || 0,
-    onDone: (stars, id) => {
-      tgRun = null;
-      if (mode === 'together') mode = 'main';
-      tali.wait(16e3);
-      setTimeout(nextToast, 1500);
-      nextMomentAt = Date.now() + 60e3;
-      if (stars === null) return; // closed before the end
-      S.dog.stayUntil = Math.max(S.dog.stayUntil, Date.now() + 2 * 60e3); // time for another one
+    step: (id) => stepOf(S.games, id), pic: (face) => luckyPic({ face, wear: S.wear }), both: (k, v) => [T('ru', k, v), T('en', k, v)],
+    // it is over: what it brought is kept before the end card (a window for a new level waits till the card is closed)
+    onScore: (stars, id) => {
+      const step = keepStep(S.games, id, stars);
       S.games.best['tg_' + id] = Math.max(S.games.best['tg_' + id] || 0, stars);
       st.boost(S, 'fun', 15);
       renderStats();
@@ -4019,6 +4096,18 @@ function startTogether(game) {
       // 2 to 5 hearts a game, up to 15 a day
       award(addH(2 + Math.max(0, Math.min(3, stars)), 'dog', 15));
       st.save(S);
+      return step;
+    },
+    // the card is closed (again: once more the same), or she left before the end. While the card is up Tali stays (tgRun)
+    onEnd: (again) => {
+      tgRun = null;
+      if (mode === 'together') mode = 'main';
+      tali.wait(16e3);
+      nextMomentAt = Date.now() + 60e3;
+      S.dog.stayUntil = Math.max(S.dog.stayUntil, Date.now() + 2 * 60e3); // time for another one
+      if (again) return startTogether(game);
+      shieldTaps();
+      setTimeout(nextToast, 1500);
     },
   });
 }
@@ -4740,6 +4829,7 @@ function loop() {
   birthdayCard();
   if (tick % 15 === 0 && plain() && !careRow && userActive()) holidayHi(); // a holiday that began at midnight, or a greeting that couldn't be said
   stories.tick(now);
+  touch.tick(now);
   maybeMood(T0);
   maybeCheckupBag(now);
   maybeSurprise(now, T0);
@@ -4815,7 +4905,7 @@ function resume() {
 
 document.addEventListener('pointerdown', () => {
   const away = Date.now() - lastInput;
-  lastInput = Date.now();
+  lastInput = lastTouch = Date.now();
   pace.her();
   // back after a couple of minutes of just looking: "Sorry, I had my head in the clouds!"
   if (away > 120e3 && mode === 'main') setTimeout(() => maybeIdiom('back', 0.35), 350);
@@ -5018,7 +5108,7 @@ function start() {
     openDojo();
   };
   $('#sleepBtn').onclick = () => { sfx.tap(); askBed(); };
-  $('#wordBtn').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openPhrase(); } };
+  $('#wordBtn').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); comics.open(); } };
   $('#editBtn').onclick = () => { leaveCare(); sfx.tap(); startEdit(); };
   $('#eventBtn').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openCalendar(); } };
   $('#lvlCard').onclick = () => { leaveCare(); if (mode === 'main') { sfx.tap(); openPlan(); } };
@@ -5040,7 +5130,7 @@ if ('serviceWorker' in navigator) {
     sw.register('./sw.js').then((r) => { setInterval(() => r.update().catch(() => {}), 3600e3); }).catch(() => {});
     // A new version is ready in full. Right after the start, before anything was touched, it opens at once; later it
     // waits until she comes back to the game (never in the middle of play).
-    sw.addEventListener('controllerchange', () => { if (!had) return; if (Date.now() - t0 < 12e3 && lastInput < t0) newVersion(); else newVersion.waits = true; });
+    sw.addEventListener('controllerchange', () => { if (!had) return; if (Date.now() - t0 < 12e3 && lastTouch < t0) newVersion(); else newVersion.waits = true; });
     // the voices that haven't come yet go on coming, a while after the start
     setTimeout(() => sw.ready.then((r) => r.active?.postMessage('voices')).catch(() => {}), 9000);
   } else {
@@ -5051,7 +5141,7 @@ if ('serviceWorker' in navigator) {
 navigator.storage?.persist?.().catch(() => {}); // ask the phone not to clear the game's storage
 
 
-if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, pan: (d) => life.pan(d, true), st, loop, mind, tali, stories, nest, pace, showPlace: (w, k) => { S.bg = w; S.loc = k === w ? {} : { [w]: k }; renderBg(); renderDecor(); }, feed: (id) => feed(FOODS.find((f) => f.id === id)), ask: () => ask, sign: (id) => mind.show(SIGNS.find((x) => x.id === id)), askSign: (id) => { lastInput = Date.now(); busyUntil = 0; askSign(SIGNS.find((x) => x.id === id)); }, book: () => openBook(), save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
+if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, pan: (d) => life.pan(d, true), st, loop, mind, tali, stories, hands: touch, nest, pace, showPlace: (w, k) => { S.bg = w; S.loc = k === w ? {} : { [w]: k }; renderBg(); renderDecor(); }, feed: (id) => feed(FOODS.find((f) => f.id === id)), ask: () => ask, sign: (id) => mind.show(SIGNS.find((x) => x.id === id)), askSign: (id) => { lastInput = Date.now(); busyUntil = 0; askSign(SIGNS.find((x) => x.id === id)); }, book: () => openBook(), save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
   talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), level: (n) => showModal({ custom: (host, done) => revealLevel(host, n, done) }), toast: (html) => toast(html), frog: () => showFrog(true), surprise: () => showSurprise(), levelUp: () => { S.hearts = st.levelNeed(S.level) - 1; award(st.addHearts(S, 1, 'turbo', Infinity)); }, dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
   game: (id) => startGame(GAMES.find((g) => g.id === id) || BRAIN_GAMES.find((g) => g.id === id) || Object.values(HOLIDAY_GAMES).flat().find((g) => g.id === id)), together: (id) => startTogether(TOGETHER.find((g) => g.id === id)), taliMoment: () => { nextMomentAt = 0; taliMoment(Date.now()); }, taliLeave: () => dogLeave(), wish: () => wishOf(), goLoc: (d) => goLoc(d), place: () => sceneKey(), checkup: () => startCheckup(), checkupState: () => checkup && { step: checkup.step, w: checkup.weight, ready: !!checkup.ready }, trainWin: () => !!(train && train.win && !train.clicked && Date.now() >= train.win.from && Date.now() <= train.win.to), ask: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); },
   startHoliday: (g) => startGame(g), trick: (k) => tricks.force(k), tricks: () => tricks.names(), touch: (g, part, dir) => tricks.touch(g, part, { dir }),

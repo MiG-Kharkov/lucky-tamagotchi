@@ -33,13 +33,13 @@ const BLOCKS = {
       const r = await page.evaluate(() => { const b = document.querySelector('#lucky').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
       await page.mouse.move(r[0] + r[2] / 2, r[1] + r[3] / 2); await page.mouse.down();
       // soap: the spots first, then all over; then the water over all of him
-      let rinse = false; const at = (i) => [r[0] + r[2] * (0.5 + 0.36 * Math.sin(i * 0.34)), r[1] + r[3] * (0.5 + 0.38 * Math.cos(i * 0.166))];
-      for (let i = 0; i < 260 && (await mode(page)) === 'wash'; i++) {
-        const s = await page.evaluate(() => { const m = document.querySelector('.cr-mud')?.getBoundingClientRect(); return { rinse: !!document.querySelector('.care-tool .shower'), m: m && [m.left + m.width / 2, m.top + m.height / 2] }; });
-        rinse ||= s.rinse; const q = s.m && i % 40 < 28 ? [s.m[0] + 10 * Math.sin(i), s.m[1] + 7 * Math.cos(i)] : at(i); await page.mouse.move(...q); await sleep(46);
+      let rinse = false, dry = false; const at = (i) => [r[0] + r[2] * (0.5 + 0.36 * Math.sin(i * 0.34)), r[1] + r[3] * (0.5 + 0.38 * Math.cos(i * 0.166))];
+      for (let i = 0; i < 460 && (await mode(page)) === 'wash'; i++) {
+        const s = await page.evaluate(() => { const m = document.querySelector('.cr-mud')?.getBoundingClientRect(); return { rinse: !!document.querySelector('.care-tool .shower'), dry: !!document.querySelector('.care-tool .dryer'), m: m && [m.left + m.width / 2, m.top + m.height / 2] }; });
+        rinse ||= s.rinse; dry ||= s.dry; const q = s.m && i % 40 < 28 ? [s.m[0] + 10 * Math.sin(i), s.m[1] + 7 * Math.cos(i)] : at(i); await page.mouse.move(...q); await sleep(46);
       }
-      await page.mouse.up(); ok(rinse, 'soaped and scrubbed, then the water comes');
-      ok(await until(async () => (await mode(page)) === 'main', 3), 'rinsed: the wash is over'); ok((await pet()).clean > 96, 'and he is clean'); ok(await until(() => page.evaluate(() => !document.querySelector('.cr-one, .cr-mud, .care-tool:not(.away), .how-hand')), 5), 'no foam, no sponge left behind');
+      await page.mouse.up(); ok(rinse, 'soaped and scrubbed, then the water comes'); ok(dry, 'rinsed, then the hairdryer');
+      ok(await until(async () => (await mode(page)) === 'main', 3), 'dried: the wash is over'); ok((await pet()).clean > 96, 'and he is clean'); ok(await until(() => page.evaluate(() => !document.querySelector('.cr-one, .cr-mud, .cr-wet, .care-tool:not(.away), .how-hand')), 5), 'no foam, no sponge left behind');
       await idle(page); if (!(await page.evaluate(() => document.querySelector('#actions .act[data-id="nest"]')))) { await act(page, 'care'); await sleep(250); }
       p0 = await pet(); await act(page, 'nest'); await sleep(500); for (const id of ['leaves', 'moon', 'bear']) { ok(await act(page, id), `the nest: ${id}`); await sleep(400); }
       ok(await until(() => page.evaluate(() => window.game.nest.state()?.stroke), 3), 'he asks to be stroked'); const b = await page.evaluate(() => { const q = document.querySelector('#lucky').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height * 0.4]; });

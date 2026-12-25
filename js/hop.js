@@ -2,7 +2,7 @@
 // stars, and lands on the Moon. She only leads him left and right; he hops by himself. He can't be lost: when he falls,
 // Tali is there with a cloud and tosses him back up (only the row of catches is broken).
 //   hop(ctx) → { stop() → points, cleanup() }; ctx.finish(points) when the Moon is reached or the time is up
-import { core, hud, multOf, playSfx, clamp, rnd, pickW, peek } from './arcade.js';
+import { core, hud, multOf, broken, swipeHand, powerWord, playSfx, clamp, rnd, pickW, peek } from './arcade.js';
 import { bake, paint, image } from './gamekit.js';
 
 // tall: how many screens up the Moon is; secs: the time for it; gap: how far apart the pads are; bad: rain clouds
@@ -97,7 +97,7 @@ export function hop(ctx) {
     g.globalAlpha = 1;
     // far things drift down slower than the pads
     const far = (img, x, y0, s, slow, al = 1) => { const y = H * 0.5 - (y0 - cam) * H * slow; if (y < -s || y > H + s || !img.complete || !img.naturalWidth) return; g.globalAlpha = al; g.drawImage(img, x * W - s / 2, y - s / 2, s, s * img.naturalHeight / img.naturalWidth); g.globalAlpha = 1; };
-    for (let n = 0; n < 11; n++) { const at = TOP * (0.03 + n * 0.05), q = at / TOP; far(air[n % 4], (n * 0.37 + 0.15 + A.t * 0.004 * (n % 2 ? 1 : -1)) % 1.2 - 0.1, at, W * (0.42 + (n % 3) * 0.12), 0.45, q > 0.36 ? 0.55 : 0.9); }
+    for (let n = 0; n < 11; n++) { const at = TOP * (0.03 + n * 0.05), q = at / TOP; far(air[n % 4], (n * 0.37 + 0.15 + A.t * 0.004 * (n % 2 ? 1 : -1)) % 1.2 - 0.1, at, W * (0.42 + (n % 3) * 0.12), 0.45, q > 0.36 ? 0.32 : 0.45); } // pale: nobody should try to land on them
     planets.forEach((p, n) => far(p, [0.78, 0.2, 0.7, 0.22][n], TOP * (0.62 + n * 0.09), W * [0.5, 0.2, 0.26, 0.17][n], 0.3));
   }
 
@@ -130,7 +130,7 @@ export function hop(ctx) {
     if (want > cam) cam += (want - cam) * Math.min(1, dt * (P.vy > 1.4 ? 9 : 5));
     // he fell: Tali tosses him up
     if (!landed && P.y < cam - 0.16) {
-      falls++; combo = 0; P.sad = 0.9; P.y = cam - 0.12; bounce(JUMP * 1.32, 0);
+      falls++; combo = broken(A, combo, W / 2, H * 0.68); P.sad = 0.9; P.y = cam - 0.12; bounce(JUMP * 1.32, 0);
       things.push({ tali: true, x: P.x, y: cam + 0.02, life: 1.5 });
       playSfx(ctx, 'bark'); A.float(W / 2, H * 0.62, ctx.tr('hopCaught'), '#FFFFFF', 26);
     }
@@ -146,8 +146,8 @@ export function hop(ctx) {
       const r = t.bad ? 0.085 : 0.12;
       if (Math.abs(dx) > r || Math.abs(dy) > r * W / H + 0.03) continue;
       t.done = true;
-      if (t.bad) { combo = 0; points = Math.max(0, points - 10); P.sad = 0.8; P.vy = Math.min(P.vy, 0.15); A.shake = 0.25; A.float(px(t.x), py(t.y), '−10', '#FF9C9C', 26); playSfx(ctx, 'bonk'); A.burst(px(t.x), py(t.y), ['#BFD9F2', '#FFFFFF'], 9); }
-      else if (t.power) { P.magnet = 6; playSfx(ctx, 'sparkle'); A.float(px(t.x), py(t.y), '🧲', '#fff', 30); }
+      if (t.bad) { combo = broken(A, combo, px(t.x), py(t.y) - 34); points = Math.max(0, points - 10); P.sad = 0.8; P.vy = Math.min(P.vy, 0.15); A.shake = 0.25; A.float(px(t.x), py(t.y), '−10', '#FF9C9C', 26); playSfx(ctx, 'bonk'); A.burst(px(t.x), py(t.y), ['#BFD9F2', '#FFFFFF'], 9); }
+      else if (t.power) { P.magnet = 6; playSfx(ctx, 'sparkle'); powerWord(A, ctx, 'magnet', px(t.x), py(t.y)); }
       else {
         combo++;
         const m = multOf(combo), got = t.pts * m;
@@ -198,6 +198,8 @@ export function hop(ctx) {
     if (P.magnet > 0) { g.strokeStyle = `rgba(255, 120, 160, ${0.35 + 0.2 * Math.sin(A.t * 8)})`; g.lineWidth = 4; g.beginPath(); g.arc(x, y - s * 0.5, s * 0.72, 0, 7); g.stroke(); }
     if (P.lift > 0) for (const [dx, dy, e] of [[-0.24, -1.5, '🎈'], [0.2, -1.62, '🎈']]) A.emoji(e, x + dx * s, y + dy * s, s * 0.52, { rot: Math.sin(A.t * 4 + dx) * 0.12 });
     if (im.complete) { g.save(); g.translate(x, y - (landed ? Math.abs(Math.sin(A.t * 5)) * 22 : 0)); g.rotate(clamp(P.vx * 0.13, -0.2, 0.2)); g.scale(1 - st, 1 + st); paint(g, im, -s / 2, -s * 1.05, s, s * 1.05); g.restore(); }
+    // she hasn't touched it yet: he hops on one spot, and a hand shows what to do
+    if (!A.touched && A.t > 3 && !landed) swipeHand(A, W / 2, H * 0.94, W * 0.24);
     // how far it is to the Moon
     const x1 = W - 20, y1 = H * 0.2, h1 = H * 0.5;
     g.strokeStyle = '#ffffff80'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1 + 16); g.lineTo(x1, y1 + h1); g.stroke();

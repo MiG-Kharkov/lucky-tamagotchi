@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { serve, ROOT, phone, sleep, closeModals, idle, shot, report } from './lib.mjs';
 
 const want = process.argv.slice(2);
-const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1'];
+const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1', 'v2.2.0'];
 const R = report('saves');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lucky-saves-'));
 
@@ -24,7 +24,7 @@ const fill = async (page) => page.evaluate(async () => {
   S.stats = { ...S.stats, feed: 211, pet: 1040, games: 88, washes: 40 };
   S.days = Array.from({ length: 60 }, (_, k) => new Date(Date.now() - (60 - k) * 864e5).toISOString().slice(0, 10));
   if (S.ninja) S.ninja.skills = { speed: 9, balance: 4 }; S.dog = { ...S.dog, name: 'Tali', met: true, jokes: 12 };
-  if (S.games?.best) S.games.best = { 'hw_zapper:easy': 21 }; S.today.greeted = true; S.surpriseAt = Date.now();
+  if (S.games?.best) S.games.best = { 'hw_zapper:easy': 21, 'catch:normal': 1500, 'catch:hard': 1200, 'bmem:easy': 1500, 'bwho:hard': 700, 'xm_sleigh:easy': 900 }; S.today.greeted = true; S.surpriseAt = Date.now();
   if (S.dreams) S.dreams = ['cloud']; if (S.fluff !== undefined && typeof S.fluff === 'number') S.fluff = 7;
   window.game.save();
 });
@@ -41,7 +41,7 @@ const LOOSE = /^(settings\.(napMin|gamesPerDay)$|today|session|pet|v$|playedMs|v
 function lost(a, b, at = '', out = []) {
   for (const k of Object.keys(a)) {
     const p = at ? `${at}.${k}` : k, x = a[k], y = b?.[k];
-    if (LOOSE.test(p)) continue;
+    if (LOOSE.test(p) || /^games\.best/.test(p)) continue;
     if (Array.isArray(x)) {
       if (p.startsWith('layout.')) { if (!Array.isArray(y) || y.length < x.length) out.push(`${p}: ${x.length} → ${y?.length}`); else x.forEach((it) => { if (it.f && !y.some((q) => q.id === it.id && q.x === it.x && q.y === it.y && q.s === it.s)) out.push(`${p}: her ${it.id} moved`); }); }
       else { const miss = x.filter((q) => !(y || []).some((r) => JSON.stringify(r) === JSON.stringify(q))); if (miss.length) out.push(`${p}: without ${JSON.stringify(miss).slice(0, 80)}`); }
@@ -72,8 +72,10 @@ async function check(tag) {
   const kept = await page.evaluate(() => localStorage.getItem('lucky-before-2') !== null);
   await closeModals(page); await idle(page, 10); await page.evaluate(() => window.game.save());
   const b = await read(page), bad = lost(a, b);
+  // a record of a game that has changed since stands beside the new one, and every star is still hers
+  if (a.games?.best) { const g = b.games, k = Object.keys(a.games.best), st = { 'catch:normal': 3, 'catch:hard': 2, 'bmem:easy': 3, 'bwho:hard': 2, 'xm_sleigh:easy': 2, 'hw_zapper:easy': 1 }; R.ok(k.every((x) => g.best[x] >= a.games.best[x] || g.was[x] === a.games.best[x]) && Object.entries(st).every(([x, n]) => g.stars[x] === n), `${tag}: her stars and records are hers: ${JSON.stringify(g.stars)} ${JSON.stringify(g.was)}`); }
   R.ok(!bad.length, `${tag}: nothing is lost (${Object.keys(a).length} parts, level ${a.level} → ${b.level}, hearts ${a.hearts} → ${b.hearts})${bad.length ? '\n      ' + bad.join('\n      ') : ''}`);
-  R.ok(kept, `${tag}: the save from before 2.0 is kept beside the new one`);
+  if (/^v1/.test(tag)) R.ok(kept, `${tag}: the save from before 2.0 is kept beside the new one`);
   // through the worlds she had: each opens with her things in it
   const n = await page.evaluate(async () => { const S = window.game.S(), out = []; for (const w of S.worldsSeen) { window.game.showPlace(w, w); await new Promise((r) => setTimeout(r, 350)); out.push([w, (S.layout[w] || []).length, document.querySelectorAll('#decor > *, #decorFront > *').length]); } return out; });
   R.ok(n.every(([, inSave, onScreen]) => onScreen >= inSave), `${tag}: her things stand in every world ${JSON.stringify(n)}`);

@@ -1,6 +1,6 @@
 // The games: each one is started from the Play list, played by a simple bot (faster than life), ends with its card, gives
 // its hearts and its record, and brings her back to Lucky.
-//   node tools/e2e/games.mjs [run hop dig catch memory shooter copy board sideways again leave tired]
+//   node tools/e2e/games.mjs [run hop dig catch memory shooter copy board sideways again leave tired stars quick rocks themes]
 import { phone, setup, sleep, shot, tap, idle, report } from './lib.mjs';
 
 const R = report('games');
@@ -21,7 +21,8 @@ const BOT = {
   run: () => { const a0 = window.game.arcade(); a0.A.turbo = 8; let rel = 0; return setInterval(() => { const a = window.game.arcade(), P = a.P, me = a.dist + a.px, t = a.A.t; if (rel && t > rel) { a.hold(false); rel = 0; } if (!P.ground) return; const th = a.things.filter((q) => q.x > me && q.x < me + 150 && !q.done && !q.food).sort((x, y) => x.x - y.x)[0]; if (!th) return; if (th.bee) { if (th.x - me < 90) a.slide(); } else if ((th.id || th.pad) && th.x - me < 110) { a.hold(true); a.jump(); rel = t + 0.28; } }, 10); },
   hop: () => { const a0 = window.game.arcade(); a0.A.turbo = 8; return setInterval(() => { const a = window.game.arcade(), P = a.P, c = a.list.filter((q) => !q.gone && q.y < P.y && q.y > P.y - 0.5).sort((x, y) => y.y - x.y)[0]; if (c && P.vy < 0.25) a.goal(c.x); }, 5); },
   // straight down from every pocket to the burrow (the first boards have nothing in the way)
-  dig: () => { const seen = {}; return setInterval(() => { const a = window.game.arcade(); a.A.turbo = 5; if (a.over || a.slide || seen[a.n]) return; seen[a.n] = 1; const c = document.querySelector('.game canvas'), r = c.getBoundingClientRect(), ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: r.left + a.X(x), clientY: r.top + a.Y(y), bubbles: true, cancelable: true })); for (const [x, y] of a.G.b.c) { ev('pointerdown', x, y); const h = a.G.h, g = a.G.b.g.slice().sort((p, q) => Math.abs(p[0] - x) - Math.abs(q[0] - x))[0]; for (const [qx, qy] of [g, [h, 116]]) ev('pointermove', qx, qy); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 0, clientY: 0 })); } }, 150); },
+  dig: () => { const seen = {}; return setInterval(() => { const a = window.game.arcade(); a.A.turbo = 5; if (a.over || a.slide || a.A.t - (seen[a.n] ?? -99) < 9) return; seen[a.n] = a.A.t; // (one that rolled into a corner: dug free, as she would)
+    const c = document.querySelector('.game canvas'), r = c.getBoundingClientRect(), ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: r.left + a.X(x), clientY: r.top + a.Y(y), bubbles: true, cancelable: true })); for (const [x, y] of a.G.b.c) { ev('pointerdown', x, y); const h = a.G.h, g = a.G.b.g.slice().sort((p, q) => Math.abs(p[0] - x) - Math.abs(q[0] - x))[0]; for (const [qx, qy] of [g, [h, 116]]) ev('pointermove', qx, qy); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 0, clientY: 0 })); } }, 150); },
 };
 const PLAY = {
   async bot(p, id, secs) { await p.evaluate((src) => { window.__bot = eval(`(${src})`)(); }, BOT[id].toString()); for (let i = 0; i < secs * 4 && !await over(p); i++) { if (i === 12) await pic(p, id); await sleep(250); } await p.evaluate(() => clearInterval(window.__bot)); },
@@ -156,6 +157,52 @@ const RUN = {
     R.ok(await p.evaluate(() => [...document.querySelectorAll('.game-list:not(.brain-list) .game-item')].every((b) => b.disabled) && [...document.querySelectorAll('.brain-list .game-item')].every((b) => !b.disabled)), 'tired: the round is over, only the brain games are open');
     R.ok(!errors.length, `tired: no errors ${errors.slice(0, 2).join(' | ')}`);
   },
+  // a save from 2.2: the stars she had by the old targets stay hers, a game that has changed keeps its old record beside
+  // the new one, and a fast game she has never played opens on Easy
+  async stars() {
+    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: `S.settings.holidays=false; S.v=4; S.games={ level: {}, best: { 'hop:easy': 1800, 'hop:hard': 100, 'xm_sleigh:easy': 1840, 'run:normal': 4300 } };` }); await idle(p);
+    const card = async (id) => { await p.evaluate((k) => window.game.game(k), id); await sleep(500); const c = await p.evaluate(() => ({ on: document.querySelector('.g-level.on').dataset.l, stars: [...document.querySelectorAll('.g-level')].map((b) => b.querySelectorAll('.gl-stars .on').length).join(''), best: document.querySelector('.g-best').textContent })); await tap(p, '.g-cancel'); await sleep(500); return c; };
+    const hop = await card('hop'), sleigh = await card('xm_sleigh'), run = await card('run'), rain = await card('catch'), mem = await card('memory');
+    R.ok(hop.stars === '301' && run.stars === '030', `stars: what she had stays (${hop.stars}, ${run.stars})`);
+    R.ok(sleigh.stars === '300', `stars: a changed game keeps them too (${sleigh.stars})`);
+    await p.evaluate(() => { window.game.S().games.level.xm_sleigh = 'easy'; }); const old = await card('xm_sleigh'); R.ok(/before: 1840/.test(old.best) && !/Best/.test(old.best), `stars: its old record is named (${old.best.trim()})`);
+    R.ok(rain.on === 'easy' && run.on === 'normal' && hop.on === 'normal' && mem.on === 'normal', `stars: never played opens on Easy (Carrot Rain ${rain.on}, The Big Run played before ${run.on}, Memory ${mem.on})`);
+    await p.reload(); await p.waitForFunction(() => window.game); await sleep(900); R.ok(await p.evaluate(() => { const G = window.game.S().games; return G.was['xm_sleigh:easy'] === 1840 && G.stars['hop:easy'] === 3 && G.best['hop:easy'] === 1800 && !G.best['xm_sleigh:easy']; }), 'stars: the same after the next start');
+    R.ok(!errors.length, `stars: no errors ${errors.slice(0, 2).join(' | ')}`);
+  },
+  // Memory for a quick hand: a tap while a wrong pair is still open closes it and turns the new card
+  async quick() {
+    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false;' }); await idle(p); await start(p, 'memory', 'easy'); await sleep(400);
+    const face = await p.evaluate(() => [...document.querySelectorAll('.mem-card .mc-face')].map((f) => f.querySelector('img')?.alt || f.textContent)), b = face.findIndex((f) => f !== face[0]), c = face.findIndex((f, i) => i > 0 && i !== b && f !== face[0] && f !== face[b]);
+    for (const [i, ms] of [[0, 200], [b, 330], [c, 150]]) { const at = await p.evaluate((k) => { const r = document.querySelectorAll('.mem-card')[k].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, i); await p.touchscreen.tap(...at); await sleep(ms); }
+    const up = await p.evaluate(() => [...document.querySelectorAll('.mem-card')].map((x, i) => (x.classList.contains('flip') ? i : -1)).filter((i) => i >= 0)); R.ok(up.length === 1 && up[0] === c, `quick: the wrong pair is closed and the new card open (${up})`);
+    R.ok(!errors.length, `quick: no errors ${errors.slice(0, 2).join(' | ')}`);
+  },
+  // the holiday runner: somebody who hops once in time over each thing in the way is never hit
+  // every holiday game from its card to its end card, faster than life, a finger on the screen: nothing breaks in any theme
+  async themes() {
+    const list = await (async () => { const { page } = await phone(); await setup(page, { level: 36 }); const r = await page.evaluate(async () => { const m = await import('./js/holigames.js'), out = []; for (const v of Object.values(m)) for (const g of (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v).flat(2) : [])) if (g?.id && typeof g.kind === 'function' && !out.some((o) => o[0] === g.id)) out.push([g.id, g.kind.name]); return out; }); await page.context().close(); return r; })();
+    R.ok(list.length >= 18, `themes: ${list.length} games found`); const queue = [...list], only = process.env.THEMES?.split(',');
+    await Promise.all([0, 1, 2].map(async () => {
+      const { page: p, errors } = await phone(); await setup(p, { level: 36, js: 'S.settings.holidays=false; S.stats.games=90;' }); await idle(p);
+      for (let q; (q = queue.shift());) { const [id, kind] = q; if (only && !only.includes(id)) continue; errors.length = 0; await start(p, id, 'easy'); await p.evaluate(() => { window.game.arcade().A.turbo = 7; });
+        let n = 0; const t0 = Date.now(); while (!await over(p) && Date.now() - t0 < 45e3) { const x = 40 + ((n * 67) % 310), y = 250 + ((n * 97) % 330); if (kind === 'shooter' || kind === 'catcher') { if (!n) { await p.mouse.move(x, 600); await p.mouse.down(); } await p.mouse.move(x, 600, { steps: 3 }); } else await p.touchscreen.tap(x, y); await sleep(70); if (++n === 14) await pic(p, 'th-' + id); }
+        await p.mouse.up(); const r = await p.evaluate(() => [document.querySelector('.game-card.over .g-stars') ? 'end' : '', document.querySelector('.game-card.over')?.innerText.replace(/\s+/g, ' ').slice(0, 60)]); R.ok(r[0] === 'end' && !errors.length, `themes: ${id} (${kind}) ${Math.round((Date.now() - t0) / 1000)} s: ${r[1]} ${errors.slice(0, 2)}`);
+        await sleep(900); await tap(p, '.g-done'); await sleep(700); }
+      await p.context().close();
+    }));
+  },
+  async rocks() {
+    await Promise.all(['i15app', 'se'].map(async (device) => { for (const level of ['easy', 'hard']) {
+      const { page: p, errors, ctx } = await phone({ device }); await setup(p, { level: 36, js: 'S.settings.holidays=false;' }); await idle(p); await start(p, 'sp_run', level);
+      const hits = await p.evaluate(() => new Promise((end) => { let n = 0, seen = 0, last = 0; const a0 = window.game.arcade(), c = document.querySelector('.game canvas'), f0 = a0.A.t; a0.A.turbo = 2; // (faster, and a busy computer's frames are too far apart for this bot to jump in time)
+        const was = new WeakMap(), tick = () => { const a = window.game.arcade(); if (!document.querySelector('.game canvas') || a.A.t - f0 > 45) return end([n, seen]); if (a.P.stun > last) n++; last = a.P.stun;
+          for (const o of a.things) { if (o.kind !== 'obs' || o.air) continue; const w = was.get(o); if (w && w[1] < a.A.t) o.v = (w[0] - o.x) / (a.A.t - w[1]); if (!w) seen++; was.set(o, [o.x, a.A.t]); }
+          const o = a.things.find((q) => q.kind === 'obs' && !q.air && q.x > a.P.x && !q.over); if (o?.v > 0 && !a.P.jumps && (o.x - a.P.x) / o.v < 0.37) { o.over = 1; c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, clientX: 200, clientY: 400, bubbles: true, cancelable: true })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); }
+          requestAnimationFrame(tick); }; tick(); }));
+      R.ok(hits[1] >= 8 && hits[0] === 0, `rocks: ${device} ${level}: hit ${hits[0]} times by ${hits[1]} things`); R.ok(!errors.length, `rocks: no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
+    } }));
+  },
 };
-for (const id of want.length ? want : ['run', 'hop', 'dig', 'catch', 'memory', 'shooter', 'copy', 'board', 'sideways', 'again', 'leave', 'tired']) await (RUN[id] ? RUN[id]() : game(id));
+for (const id of want.length ? want : ['run', 'hop', 'dig', 'catch', 'memory', 'shooter', 'copy', 'board', 'sideways', 'again', 'leave', 'tired', 'stars', 'quick', 'rocks']) await (RUN[id] ? RUN[id]() : game(id));
 await R.end();

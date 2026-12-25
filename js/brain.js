@@ -5,9 +5,9 @@
 // Each game is run(ctx) → { stop(): points, cleanup() } and ends with ctx.finish(points) (see game.js).
 //
 // How to play: the first time she opens a game (and any time with "How to play" on its card, ctx.demo), Lucky plays a
-// round himself, slowly: a finger shows each step and he says it out loud. In the game, when she is stuck for a few
-// seconds, the finger shows the next move (in the chain, blocks to count). The questions show what to look for as a
-// picture too. English first, the Russian small under it.
+// round himself, slowly: a finger shows each step and he says it out loud. In the game Lucky has a 💡: a tap on him
+// gives a hint, and he offers one when she has been still for a while. What a hint gave away is worth less, and
+// what the next answer is worth can always be seen. English first, the Russian small under it.
 
 import { SPRITES } from './sprites.js';
 import { watchAway } from './gamekit.js';
@@ -37,21 +37,23 @@ const NOT = {
 
 // Lucky's words in the brain games ([ru, en]); they are voiced (tools/gen-voices.mjs)
 export const BRAIN_LINES = {
-  yay: [['Ура!', 'Hooray!'], ['Отлично!', 'Brilliant!'], ['Вот это да!', 'Wow!'], ['Умница!', 'Clever you!'], ['Точно!', 'Spot on!']],
-  oops: [['Почти!', 'Almost!'], ['Ничего, бывает!', 'Never mind, it happens!'], ['Попробуй ещё!', 'Try again!'], ['Я бы тоже ошибся!', "I'd have got that wrong too!"]],
+  yay: [['Отлично!', 'Brilliant!'], ['Вот это да!', 'Wow!'], ['Точно!', 'Spot on!'], ['Ого. Неплохо.', 'Ooh. Not bad.'], ['Ну ты даёшь!', 'Show-off!']],
+  oops: [['Почти!', 'Almost!'], ['Ой. Почти.', 'Ooh. Close.'], ['Мимо. Тали не скажем.', "Nope. We won't tell Tali."], ['Я бы тоже ошибся!', "I'd have got that wrong too!"]],
   yourTurn: [['Вот так! Теперь ты!', "That's how! Now it's your turn!"]],
   remStart: [['Запоминай хорошенько!', 'Remember them well!']],
   remHow1: [['Смотри! Запомни, где какие фигурки.', 'Look! Remember where the shapes are.']],
   remHow2: [['Запомнила? Нажимай «Запомнила!».', "Remembered them? Tap 'Got it!'"]],
   remHow3: [['Фигурки спрятались! Теперь найди все розовые.', 'The shapes are hiding! Now find all the pink ones.']],
   remHow4: [['Нажимаю там, где они были. Нашёл!', 'I tap where they were. Found them!']],
+  offer: [['Застряла? Нажми на меня, подскажу.', 'Stuck? Tap me for a hint.'], ['Не спеши. Я тут, если что.', "Take your time. I'm here if you need me."]],
   remHint: [['Подсказка: одна была вот здесь!', 'A hint: one was right here!']],
   chainStart: [['Каждый ответ — начало следующего примера!', 'Each answer starts the next sum!']],
   chainHow1: [['Смотри на пример. Сколько получится?', 'Look at the sum. What does it make?']],
-  chainHow2: [['Не знаешь? Посчитай кубики!', 'Not sure? Count the blocks!']],
-  chainHow3: [['Нажимаю ответ: пять!', 'I tap the answer: five!']],
+  chainHow2: [['Сложно? Разбей на части: плюс двадцать, минус один.', 'Tricky? Split it up: plus twenty, minus one.']],
+  chainHow3: [['Сорок шесть. Вот и всё!', "Forty-six. That's it!"]],
   chainHow4: [['Ответ стал началом нового примера!', 'The answer starts the next sum!']],
   chainHint: [['Посчитай кубики, это поможет!', 'Count the blocks, they help!']],
+  chainSplit: [['Разбей на части, так проще.', "Split it up, it's easier."]],
   sqStart: [['Найди четыре одинаковых уголка!', 'Find four corners of the same colour!']],
   sqHow1: [['Смотри: четыре розовых квадратика — это уголки коробочки.', 'Look: four pink squares are the corners of a box.']],
   sqHow2: [['Нажимаю один уголок…', 'I tap one corner…']],
@@ -61,22 +63,34 @@ export const BRAIN_LINES = {
   whoHow1: [['Читаем приметы. Нажми на примету, и мы проверим кроликов.', 'Read the clues. Tap a clue, and we check the bunnies.']],
   whoHow2: [['Серый? Кто не серый, тот не подходит.', "Grey? Whoever isn't grey can't be it."]],
   whoHow3: [['С бантиком? Остался только один кролик!', 'With a bow? Only one bunny is left!']],
+  whoHow4: [['Проверка одна на раунд. Дальше сама!', 'One check a round. The rest is up to you!']],
+  whoHow5: [['Тут без проверок. Просто читай и смотри в оба!', 'No checks here. Just read and look closely!']],
   whoHint: [['Нажми на примету, я помогу проверить!', "Tap a clue, and I'll help you check!"]],
+  whoOut: [['Этих можно не смотреть.', "It isn't one of these."]],
+  whoRead: [['Не-а. Перечитай приметы.', 'Nope. Read the clues again.']],
   whoNot: Object.fromEntries(Object.entries(NOT).map(([k, [ru, en]]) => [k, [[`Не этот: ${ru}!`, `Not this one: ${en}!`]]])),
 };
 const BL = BRAIN_LINES;
 
 // ---------- what every brain game shares ----------
 
-// Lucky in the corner: his face and a word now and then, said out loud (English; the Russian under it when translating)
+// Lucky in the corner: his face and a word now and then, said out loud (English; the Russian under it when translating).
+// With his 💡 on, a tap on him gives a hint: ask() is true when there was one to give
 function luckyCorner(ctx) {
   const box = document.createElement('div');
   box.className = 'bg-lucky';
-  box.innerHTML = `<div class="bgl-pic">${ctx.svgOk}</div><div class="bgl-say" hidden></div>`;
+  box.innerHTML = `<button class="bgl-btn" aria-label="${ctx.tr('bgHint')}"><div class="bgl-pic">${ctx.svgOk}</div><i class="bgl-lamp">💡</i></button><div class="bgl-say" hidden></div>`;
   ctx.stage.appendChild(box);
-  const pic = box.querySelector('.bgl-pic'), bubble = box.querySelector('.bgl-say');
-  let t = 0;
+  const btn = box.querySelector('.bgl-btn'), pic = box.querySelector('.bgl-pic'), bubble = box.querySelector('.bgl-say');
+  let t = 0, ask = null;
+  const hop = () => { pic.classList.remove('hop'); void pic.offsetWidth; pic.classList.add('hop'); };
+  btn.onclick = () => { ctx.sfx.tap(); hop(); if (btn.classList.contains('on')) ask?.(); }; // no hint now: he only hops
   return {
+    onAsk(fn) { ask = fn; },
+    lamp(on) { btn.classList.toggle('on', on); btn.classList.remove('offer'); },
+    // she has been still for a while: he offers, and it costs nothing until she takes it. False: there is no hint now
+    offer() { if (!btn.classList.contains('on')) return false; btn.classList.add('offer'); this.say(pick(BL.offer)); hop(); return true; },
+    calm() { btn.classList.remove('offer'); },
     // pair: [ru, en]; hold: stays until the next word (the demo)
     say(pair, face = 'ok', hold = false) {
       pic.innerHTML = face === 'happy' ? ctx.svgHappy : face === 'sad' ? ctx.svgSad : ctx.svgOk;
@@ -145,11 +159,13 @@ function demoShield(ctx, onSkip) {
 // How long she can think before a hint comes (ms): long enough to work it out herself
 const HINT_AFTER = { remember: 16000, chain: 20000, squares: 15000, who: 16000 };
 
-// Stuck for a while: one hint (again after the next move)
-function idleWatch(ms, hint) {
-  let idle = 0, given = false;
-  const id = everySec(() => { idle += 500; if (!given && idle > ms) { given = true; hint(); } }, 500);
-  return { reset() { idle = 0; given = false; }, stop: id.stop };
+// Stuck for a while: Lucky offers a hint, and only when she has been still twice as long it comes by itself, once (again
+// after the next move). Thinking is no mistake: until then nothing is worth less. now(): she asked for it herself
+function idleWatch(ms, hint, lucky) {
+  let idle = 0, given = false, offered = false;
+  const give = () => { given = offered = true; lucky.calm(); hint(); };
+  const id = everySec(() => { idle += 500; if (!offered && idle > ms) offered = lucky.offer(); if (!given && idle > ms * 2) give(); }, 500);
+  return { reset() { idle = 0; given = offered = false; lucky.calm(); }, now: give, stop: id.stop };
 }
 // A clock that stands still while the game is covered (another app, the phone turned sideways)
 function everySec(fn, ms = 1000) {
@@ -157,12 +173,14 @@ function everySec(fn, ms = 1000) {
   return { stop() { clearInterval(id); watch.stop(); } };
 }
 
-// Runs the game's demo when asked (ctx.demo), then the game itself
-function demoOrPlay(ctx, { demo, play, lucky, hand, demoT }) {
-  let shield = null, on = false;
+// Runs the game's demo when asked (ctx.demo), then the game itself. flow.on: the demo is on; each game makes its flow
+// first of all, because the first round starts right here, before this function is back
+const flowOf = (ctx) => ({ on: !!ctx.demo });
+function demoOrPlay(ctx, { flow, demo, play, hand, demoT }) {
+  let shield = null;
   const end = () => {
-    if (!on) return;
-    on = false;
+    if (!flow.on) return;
+    flow.on = false;
     demoT.forEach(clearTimeout);
     demoT.length = 0;
     shield?.remove();
@@ -171,12 +189,10 @@ function demoOrPlay(ctx, { demo, play, lucky, hand, demoT }) {
     ctx.onPlay?.();
     play(true);
   };
-  if (ctx.demo) {
-    on = true;
+  if (flow.on) {
     shield = demoShield(ctx, end);
-    demo(() => on).then(() => end());
+    demo(() => flow.on).then(end);
   } else { ctx.onPlay?.(); play(false); }
-  return { get on() { return on; }, end };
 }
 
 // ---------- Remember! (a field of shapes: remember it, then find all the ones asked for) ----------
@@ -195,12 +211,31 @@ const sampleOf = (keys, f) => {
   return `<span class="rem-sample">${shapes.map((s) => `<span class="rem-mini m-${m}">${shapeSvg(s, color)}</span>`).join('')}</span>`;
 };
 
+const REMEMBER = {
+  easy: { cols: 3, rows: 3, n: [4, 5], show: 7, feats: ['color', 'shape'] },
+  normal: { cols: 4, rows: 3, n: [6, 7], show: 8, feats: ['color', 'shape', 'motion', 'color+shape'] },
+  hard: { cols: 4, rows: 4, n: [7, 9], show: 8, feats: ['color', 'shape', 'motion', 'color+shape', 'shape+motion'] },
+};
+// A field and what is asked about it: the first shape's feature (or two). At least two shapes fit, at most four, and
+// never all of them: a question about one shape was a matter of luck, one about all of them is no question
+export function rememberField(L) {
+  const cells = L.cols * L.rows, kind = pick(L.feats), keys = kind.split('+'), motions = L.feats.some((f) => f.includes('motion'));
+  for (;;) {
+    const n = rnd(L.n[0], L.n[1]), spots = shuffle([...Array(cells).keys()]).slice(0, n), field = Array(cells).fill(null);
+    spots.forEach((i) => { field[i] = { color: pick(COLORS)[0], shape: pick(SHAPES)[0], motion: motions ? pick(MOTIONS)[0] : 'still' }; });
+    const first = field[spots[0]], fit = () => spots.filter((i) => keys.every((k) => field[i][k] === first[k])).length;
+    if (fit() < 2) keys.forEach((k) => { field[spots[1]][k] = first[k]; });
+    if (fit() <= 4 && fit() < n) return { field, kind, first };
+  }
+}
+
 function runRemember(ctx) {
-  const { stage, sfx } = ctx;
-  const L = { easy: { cols: 3, rows: 3, n: [3, 4], show: 7, feats: ['color', 'shape'] }, normal: { cols: 4, rows: 3, n: [4, 5], show: 7, feats: ['color', 'shape', 'motion', 'color+shape'] },
-    hard: { cols: 4, rows: 4, n: [5, 7], show: 6, feats: ['color', 'shape', 'motion', 'color+shape', 'shape+motion'] } }[ctx.level] || {};
+  const { stage, sfx } = ctx, flow = flowOf(ctx);
+  const L = REMEMBER[ctx.level] || {};
   const ROUNDS = 4, timers = [], demoT = [];
-  let round = 0, points = 0, phase = 'show', field = [], want = [], left = 0, wrong = 0, ticker = null, parts = [], sample = '';
+  // a round is worth 200 for all the shapes asked for (each its share, half of it when Lucky showed it) and 100 more
+  // for a round without a mistake or a hint; before: the points up to this round, got: the shares found in it
+  let round = 0, points = 0, phase = 'show', field = [], want = [], left = 0, wrong = 0, ticker = null, parts = [], sample = '', before = 0, got = 0, shown = new Set();
   stage.innerHTML = `<div class="bg-wrap"><p class="bg-q"></p><div class="bg-grid rem" style="--cols:${L.cols};--rows:${L.rows}"></div><button class="btn pink bg-ready">${ctx.tr('bgReady')}</button></div>`;
   const grid = stage.querySelector('.bg-grid'), q = stage.querySelector('.bg-q'), ready = stage.querySelector('.bg-ready');
   const lucky = luckyCorner(ctx), hand = coach(ctx);
@@ -211,14 +246,21 @@ function runRemember(ctx) {
     if (phase !== 'ask' || flow.on) return;
     const i = want.find((x) => !cell(x).classList.contains('open'));
     if (i === undefined) return;
+    shown.add(i);
+    cell(i).classList.add('shown'); // its corner says ½
     lucky.say(BL.remHint[0]);
     hand.to(cell(i), false);
-  });
+  }, lucky);
+  lucky.onAsk(idle.now);
   // preset (the demo): { kind, items: [[cell, shape]] }, the first item is the one asked about
   function newRound(preset) {
     phase = 'show';
+    before = points;
+    got = 0;
+    shown = new Set();
     hud();
     hand.hide();
+    lucky.lamp(false);
     const cells = L.cols * L.rows;
     let kind, first;
     field = Array(cells).fill(null);
@@ -227,12 +269,7 @@ function runRemember(ctx) {
       kind = preset.kind;
       first = preset.items[0][1];
     } else {
-      const n = rnd(L.n[0], L.n[1]), motions = L.feats.some((f) => f.includes('motion'));
-      const spots = shuffle([...Array(cells).keys()]).slice(0, n);
-      spots.forEach((i) => { field[i] = { color: pick(COLORS)[0], shape: pick(SHAPES)[0], motion: motions ? pick(MOTIONS)[0] : 'still' }; });
-      // the question: a feature (or two) of the first shape, so at least one fits
-      kind = pick(L.feats);
-      first = field[spots[0]];
+      ({ field, kind, first } = rememberField(L));
     }
     const fits = (f) => kind.split('+').every((k) => f[k] === first[k]);
     want = field.map((f, i) => (f && fits(f) ? i : -1)).filter((i) => i >= 0);
@@ -250,7 +287,7 @@ function runRemember(ctx) {
     ready.hidden = false;
     ticker?.stop();
     if (!preset) ticker = everySec(() => { secs--; const s = q.querySelector('.bg-secs'); if (s) s.textContent = secs; if (secs <= 0) ask(); });
-    ready.onclick = () => { if (flow?.on) return; sfx.tap(); ask(); };
+    ready.onclick = () => { if (flow.on) return; sfx.tap(); ask(); };
     grid.querySelectorAll('.bg-cell').forEach((b) => { b.onclick = () => tapCell(b); });
   }
   function ask() {
@@ -259,6 +296,7 @@ function runRemember(ctx) {
     phase = 'ask';
     ready.hidden = true;
     grid.classList.add('covered');
+    lucky.lamp(!flow.on);
     want.forEach((i) => { cell(i).dataset.w = '1'; }); // (for the tests)
     const what = parts.map(text).join(' ');
     const sub = ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgFindAll', { x: parts.map((p) => p[0]).join(' ') })}</small>` : '';
@@ -273,7 +311,8 @@ function runRemember(ctx) {
     if (want.includes(i)) {
       b.classList.add('open');
       sfx.catch();
-      points += 100;
+      got += shown.has(i) ? 0.5 : 1;
+      points = before + Math.round((200 * got) / want.length);
       left--;
     } else {
       b.classList.add('miss');
@@ -288,9 +327,10 @@ function runRemember(ctx) {
     if (left > 0) return;
     // the round is over: everything is shown again for a moment
     phase = 'done';
-    if (flow?.on) { setTimeout(() => grid.classList.remove('covered'), 400); return; } // the demo goes on by itself
-    const perfect = !wrong;
-    if (perfect) { points += 150; sfx.happy(); sayOne(lucky, BL.yay, 'happy'); }
+    lucky.lamp(false);
+    if (flow.on) { setTimeout(() => grid.classList.remove('covered'), 400); return; } // the demo goes on by itself
+    const perfect = !wrong && !shown.size;
+    if (perfect) { points += 100; sfx.happy(); sayOne(lucky, BL.yay, 'happy'); }
     hud();
     timers.push(setTimeout(() => {
       grid.classList.remove('covered');
@@ -316,14 +356,15 @@ function runRemember(ctx) {
     if (!on()) return;
     sfx.tap();
     ask();
+    hand.hide(); // the button is gone, the finger with it
     lucky.say(BL.remHow3[0], 'ok', true);
     await W(2800);
     for (const i of [spots[0], spots[2]]) { if (!on()) return; await hand.to(cell(i)); if (!on()) return; tapCell(cell(i)); await W(700); }
     lucky.say(BL.remHow4[0], 'happy', true);
     await W(2400);
   }
-  const flow = demoOrPlay(ctx, {
-    demo, lucky, hand, demoT,
+  demoOrPlay(ctx, {
+    flow, demo, hand, demoT,
     play: (afterDemo) => { round = 0; points = 0; lucky.say(afterDemo ? BL.yourTurn[0] : BL.remStart[0], afterDemo ? 'happy' : 'ok'); newRound(); },
   });
   const cleanup = () => { ticker?.stop(); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
@@ -333,45 +374,83 @@ function runRemember(ctx) {
 // ---------- Number chain (each answer starts the next sum) ----------
 // Blocks to count: a rod for each ten, a cube for each one
 const blocks = (k, cls = '') => `<span class="ch-blk ${cls}">${k >= 10 ? `<span class="tens">${'<i class="ten"></i>'.repeat(Math.floor(k / 10))}</span>` : ''}${k % 10 ? `<span class="ones">${'<i class="one"></i>'.repeat(k % 10)}</span>` : ''}</span>`;
+// The sums are for a girl of 11 or 12: two-digit plus and minus (without carrying on Easy), the times tables, from Normal
+// on dividing, on Hard doubles and halves up to 200
+const CHAIN = {
+  easy: { start: [12, 45], max: 100, table: 10, times: [2, 5], w: { mul: 7, add: 2, sub: 1, low: 4 } },
+  normal: { start: [13, 60], max: 100, table: 10, times: [3, 9], div: true, carry: true, w: { mul: 7, div: 2, add: 2, sub: 2, low: 2 } },
+  hard: { start: [20, 90], max: 200, table: 12, times: [3, 12], div: true, carry: true, twice: true, w: { mul: 7, div: 5, twice: 1.5, half: 1.5, add: 2, sub: 1.5, low: 1.5 } },
+};
+// The next sum after n. seen: the numbers already in the chain (they don't come again). A small number wants its table, a
+// big one comes down again by a minus or a division, so there is something to multiply every few sums
+export function chainSum(n, level, seen = []) {
+  const L = CHAIN[level], all = { mul: [], div: [], twice: [], half: [], add: [], sub: [], low: [] };
+  const put = (kind, op, b, r) => { if (r >= 2 && r <= L.max && !seen.includes(r)) all[kind].push({ a: n, op, b, r }); };
+  if (n <= L.table) for (let b = L.times[0]; b <= L.times[1]; b++) if (b !== 10) put('mul', '×', b, n * b);
+  if (L.div) for (let b = 3; b <= L.table; b++) if (b !== 10 && n % b === 0 && n / b <= L.table && n / b > 1) put('div', '÷', b, n / b);
+  if (L.twice && n > L.table) { put('twice', '×', 2, n * 2); if (n % 2 === 0) put('half', '÷', 2, n / 2); }
+  for (let b = 11; b < 100; b++) {
+    if (b % 10 === 0) continue;
+    if ((n % 10) + (b % 10) > 9 === !!L.carry) put('add', '+', b, n + b);
+    if (n % 10 < b % 10 === !!L.carry) put(n - b <= L.table ? 'low' : 'sub', '−', b, n - b);
+  }
+  const kinds = Object.keys(all).filter((k) => all[k].length && L.w[k]);
+  if (!kinds.length) return seen.length ? chainSum(n, level) : { a: n, op: '+', b: 11, r: n + 11 };
+  let x = Math.random() * kinds.reduce((q, k) => q + L.w[k], 0);
+  return pick(all[kinds.find((k) => (x -= L.w[k]) < 0) || kinds.at(-1)]);
+}
+// The same sum in two steps she can do in her head: 47 + 19 is 47 + 20, then − 1
+export function chainSteps({ a, b, op }) {
+  const t = Math.floor(b / 10) * 10, o = b % 10;
+  if (op === '+' && a < 10) return a + o > 9 ? [`${b} + ${10 - o}`, `+ ${a - 10 + o}`] : [`${b} + ${a}`]; // from the bigger one, over the ten
+  if (op === '+' || op === '−') return o > 7 ? [`${a} ${op} ${t + 10}`, `${op === '+' ? '−' : '+'} ${10 - o}`] : [`${a} ${op} ${t}`, `${op} ${o}`];
+  if (op === '×') {
+    if (a === 10) return [`${b} × 10`];
+    if (a > 12) return a % 10 ? [`${a - (a % 10)} × 2`, `+ ${a % 10} × 2`] : [`${a / 10} × 2`, '× 10'];
+    return { 2: [`${a} + ${a}`], 3: [`${a} × 2`, `+ ${a}`], 4: [`${a} × 2`, '× 2'], 5: [`${a} × 10`, '÷ 2'], 6: [`${a} × 5`, `+ ${a}`], 7: [`${a} × 5`, `+ ${a * 2}`], 8: [`${a} × 4`, '× 2'], 9: [`${a} × 10`, `− ${a}`], 11: [`${a} × 10`, `+ ${a}`], 12: [`${a} × 10`, `+ ${a * 2}`] }[b];
+  }
+  if (b === 2) return a % 20 ? (a > 20 ? [`${a - (a % 20)} ÷ 2`, `+ ${a % 20} ÷ 2`] : [`2 × ? = ${a}`]) : [`${a / 10} ÷ 2`, '× 10'];
+  return a / b > 5 ? [`${b} × 5 = ${b * 5}`, `${b} × ? = ${a}`] : [`${b} × 2 = ${b * 2}`, `${b} × ? = ${a}`];
+}
 function runChain(ctx) {
-  const { stage, sfx } = ctx;
-  const L = { easy: { start: [2, 10], max: 20, op: [1, 9], ops: '+-' }, normal: { start: [5, 20], max: 50, op: [2, 19], ops: '+-' }, hard: { start: [10, 30], max: 100, op: [3, 25], ops: '+-*' } }[ctx.level] || {};
+  const { stage, sfx } = ctx, flow = flowOf(ctx);
+  const level = CHAIN[ctx.level] ? ctx.level : 'normal', L = CHAIN[level];
   const STEPS = 8, timers = [], demoT = [];
-  let n = rnd(L.start[0], L.start[1]), step = 0, points = 0, input = '', cur = null, missed = false, helped = false;
+  let n = 0, step = 0, points = 0, input = '', cur = null, misses = 0, helped = false, seen = [];
   stage.innerHTML = `<div class="bg-wrap"><div class="ch-trail"></div><p class="ch-sum"></p><div class="ch-aid" hidden></div><div class="ch-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, ''].map((k) => `<button class="ch-key${k === '' ? ' blank' : ''}" data-k="${k}">${k}</button>`).join('')}</div></div>`;
   const trail = stage.querySelector('.ch-trail'), sum = stage.querySelector('.ch-sum'), aid = stage.querySelector('.ch-aid');
   const lucky = luckyCorner(ctx), hand = coach(ctx);
   const keyEl = (k) => stage.querySelector(`.ch-key[data-k="${k}"]`);
-  const hud = () => ctx.info(`⭐ ${points} &nbsp;${step + 1}/${STEPS}`);
-  // the blocks: both numbers to add, the taken ones crossed out, groups to multiply
+  const hud = () => ctx.info(`⭐ ${points} &nbsp;${Math.min(step + 1, STEPS)}/${STEPS}`);
+  // what this answer is worth now: less after a mistake, least with help. It stands on the sum, so nothing is a surprise
+  const worth = () => (helped ? 30 : misses ? 60 : 150);
+  // the help: the sum in two steps; on Easy, while the numbers are small, blocks to count (a group for each one)
+  const small = () => level === 'easy' && cur.op !== '÷' && cur.a <= 25 && cur.r <= 25;
   function showAid() {
     helped = true;
     const { a, b, op, r } = cur;
-    aid.innerHTML = op === '+' ? `${blocks(a)}<b>+</b>${blocks(b, 'add')}` : op === '−' ? `${blocks(r)}${blocks(b, 'gone')}` : Array.from({ length: b }, () => blocks(a)).join('<b>+</b>');
-    aid.classList.toggle('small', a + b > 40 || op === '×'); // many blocks: smaller ones, the keys stay in view
+    aid.innerHTML = !small() ? chainSteps(cur).map((x) => `<span class="ch-step">${x}</span>`).join('<b>→</b>')
+      : op === '+' ? `${blocks(a)}<b>+</b>${blocks(b, 'add')}` : op === '−' ? `${blocks(r)}${blocks(b, 'gone')}` : Array.from({ length: b }, () => blocks(a)).join('<b>+</b>');
+    aid.classList.toggle('small', op === '×'); // many blocks: smaller ones, the keys stay in view
     aid.hidden = false;
+    lucky.lamp(false);
   }
-  const idle = idleWatch(HINT_AFTER.chain, () => { if (flow.on || input || aid.hidden === false) return; showAid(); lucky.say(BL.chainHint[0]); });
+  const idle = idleWatch(HINT_AFTER.chain, () => { if (flow.on || helped || step >= STEPS) return; const pic = small(); showAid(); show(); lucky.say((pic ? BL.chainHint : BL.chainSplit)[0]); }, lucky);
+  lucky.onAsk(idle.now);
   function next(preset) {
-    // a sum that stays between 0 and the level's top, different from the last number
-    cur = preset || null;
-    for (let k = 0; !cur && k < 200; k++) {
-      const op = L.ops[rnd(0, L.ops.length - 1)];
-      if (op === '*') { const b = rnd(2, 5); if (n * b <= L.max && n > 1) cur = { a: n, op: '×', b, r: n * b }; continue; }
-      const b = rnd(L.op[0], L.op[1]);
-      const r = op === '+' ? n + b : n - b;
-      if (r >= 0 && r <= L.max && r !== n) cur = { a: n, op: op === '+' ? '+' : '−', b, r };
-    }
+    cur = preset || chainSum(n, level, seen);
+    seen.push(cur.r);
     input = '';
-    missed = false;
+    misses = 0;
     helped = false;
     aid.hidden = true;
+    lucky.lamp(!flow.on);
     show(step > 0);
     hud();
     idle.reset();
   }
   // the first number of a new sum is the last answer: it lands with a hop
-  const show = (landed = false) => { sum.innerHTML = `<span class="ch-a${landed ? ' landed' : ''}">${cur.a}</span> ${cur.op} ${cur.b} = <b class="ch-in${input ? '' : ' empty'}">${input || '?'}</b>`; };
+  const show = (landed = false) => { sum.innerHTML = `<span class="ch-a${landed ? ' landed' : ''}">${cur.a}</span> ${cur.op} ${cur.b} = <b class="ch-in${input ? '' : ' empty'}">${input || '?'}</b>${flow.on ? '' : `<em class="bg-worth">+${worth()}</em>`}`; };
   let wrongT = 0;
   function key(k) {
     if (step >= STEPS) return;
@@ -385,65 +464,63 @@ function runChain(ctx) {
     show();
     if (input.length < String(cur.r).length) return;
     if (+input === cur.r) {
-      points += missed || helped ? 100 : 150;
+      points += worth();
       sfx.catch();
       trail.insertAdjacentHTML('beforeend', `<span class="ch-link">${cur.r}</span>`);
-      if (!flow?.on) { if (!missed && Math.random() < 0.5) sayOne(lucky, BL.yay, 'happy'); else lucky.say(null, 'happy'); }
+      if (!flow.on) { if (worth() === 150 && Math.random() < 0.5) sayOne(lucky, BL.yay, 'happy'); else lucky.say(null, 'happy'); }
       n = cur.r;
       step++;
-      if (flow?.on) return; // the demo sets its own next sum
+      if (flow.on) return; // the demo sets its own next sum
       if (step >= STEPS) { hud(); timers.push(ctx.finishSoon(points, 700)); return; }
       next();
     } else {
-      missed = true;
+      misses++;
+      show();
       sum.classList.remove('shake');
       void sum.offsetWidth;
       sum.classList.add('shake');
-      sayOne(lucky, BL.oops, 'sad');
-      if (aid.hidden) showAid(); // a wrong answer: the blocks come out to help
+      if (misses > 1 && !helped) { showAid(); show(); lucky.say(BL.chainSplit[0]); } else sayOne(lucky, BL.oops, 'sad'); // once she tries again by herself, then the help comes
       timers.push(wrongT = setTimeout(() => { wrongT = 0; input = ''; show(); }, 500));
     }
   }
   stage.querySelectorAll('.ch-key:not(.blank)').forEach((b) => { b.onclick = () => key(b.dataset.k); });
-  // the demo: 3 + 2 with the blocks, the answer 5 starts 5 − 1
+  // the demo: 27 + 19 is 27 + 20, then − 1; its answer 46 starts 46 − 12
   async function demo(on) {
-    const W = (ms) => wait(demoT, ms);
-    n = 3;
-    trail.innerHTML = '<span class="ch-link first">3</span>';
-    next({ a: 3, op: '+', b: 2, r: 5 });
+    const W = (ms) => wait(demoT, ms), type = async (x) => { for (const k of String(x)) { await hand.to(keyEl(k)); if (!on()) return; key(k); await W(120); } };
+    n = 27;
+    trail.innerHTML = '<span class="ch-link first">27</span>';
+    next({ a: 27, op: '+', b: 19, r: 46 });
     lucky.say(BL.chainHow1[0], 'ok', true);
     await W(800);
     await hand.to(sum, false);
-    await W(1800);
+    await W(1600);
     if (!on()) return;
     hand.hide();
     showAid();
     aid.classList.add('bg-ping');
     lucky.say(BL.chainHow2[0], 'ok', true);
-    await W(2900);
+    await W(3600);
     if (!on()) return;
     lucky.say(BL.chainHow3[0], 'ok', true);
-    await W(900);
-    await hand.to(keyEl(5));
+    await type(46);
     if (!on()) return;
-    key('5');
     await W(700);
-    next({ a: 5, op: '−', b: 1, r: 4 });
+    if (!on()) return;
+    next({ a: 46, op: '−', b: 12, r: 34 });
     await hand.to(sum.querySelector('.ch-a'), false);
     lucky.say(BL.chainHow4[0], 'happy', true);
-    await W(2800);
+    await W(2600);
     if (!on()) return;
-    await hand.to(keyEl(4));
-    if (!on()) return;
-    key('4');
-    await W(1200);
+    await type(34);
+    await W(1000);
   }
-  const flow = demoOrPlay(ctx, {
-    demo, lucky, hand, demoT,
+  demoOrPlay(ctx, {
+    flow, demo, hand, demoT,
     play: (afterDemo) => {
       n = rnd(L.start[0], L.start[1]);
       step = 0;
       points = 0;
+      seen = [n];
       trail.innerHTML = `<span class="ch-link first">${n}</span>`;
       lucky.say(afterDemo ? BL.yourTurn[0] : BL.chainStart[0], afterDemo ? 'happy' : 'ok');
       next();
@@ -456,10 +533,11 @@ function runChain(ctx) {
 // ---------- Squares (tap two opposite corners of a rectangle whose four corners are the same colour) ----------
 const TILES = ['#FF5FA2', '#4D9BFF', '#3DBA63', '#FFC21A', '#9B7BFF'];
 function runSquares(ctx) {
-  const { stage, sfx } = ctx;
+  const { stage, sfx } = ctx, flow = flowOf(ctx);
   const L = { easy: { cols: 5, rows: 6, colors: 3, secs: 60 }, normal: { cols: 6, rows: 7, colors: 4, secs: 75 }, hard: { cols: 6, rows: 8, colors: 5, secs: 90 } }[ctx.level] || {};
   const timers = [], demoT = [];
   let grid = [], sel = null, points = 0, secs = L.secs, over = false, ticker = null, busy = false;
+  let shown = '', rest = 0; // the box a hint showed (it pays half) and the seconds till Lucky has the next one: hints alone don't win
   const color = () => rnd(0, L.colors - 1);
   for (let r = 0; r < L.rows; r++) grid.push(Array.from({ length: L.cols }, color));
   const sub = ctx.trSub ? `<small class="bg-sub">${ctx.trSub('bgSquaresHint')}</small>` : '';
@@ -545,9 +623,10 @@ function runSquares(ctx) {
     const [ra, rb, ca, cb] = [Math.min(r0, r), Math.max(r0, r), Math.min(c0, c), Math.max(c0, c)];
     const cells = [];
     for (let row = ra; row <= rb; row++) for (let col = ca; col <= cb; col++) cells.push([row, col]);
-    points += cells.length * 10 + (cells.length >= 9 ? 50 : 0);
+    points += Math.round((cells.length * 10 + (cells.length >= 9 ? 50 : 0)) * (shown === [ra, ca, rb, cb].join() ? 0.5 : 1));
+    shown = '';
     sfx.catch();
-    if (cells.length >= 9 && !flow?.on) { sfx.happy(); sayOne(lucky, BL.yay, 'happy'); }
+    if (cells.length >= 9 && !flow.on) { sfx.happy(); sayOne(lucky, BL.yay, 'happy'); }
     frame(ra, ca, rb, cb, 'pop');
     cells.forEach(([row, col]) => tile(row, col)?.classList.add('gone'));
     busy = true;
@@ -561,21 +640,27 @@ function runSquares(ctx) {
   // stuck for a while: a box's frame, two of its corners glow and the finger points at one
   const idle = idleWatch(HINT_AFTER.squares, () => {
     if (over || flow.on || busy) return;
+    clearHint();
     sel = null;
     box.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
     const [r1, c1, r2, c2] = pick(rects());
+    shown = [r1, c1, r2, c2].join();
+    rest = 12;
+    lucky.lamp(false);
     [[r1, c1], [r2, c2]].forEach(([r, c]) => tile(r, c)?.classList.add('hint'));
-    frame(r1, c1, r2, c2, 'dash');
+    frame(r1, c1, r2, c2, 'dash').innerHTML = '<b>½</b>';
     hand.to(tile(r1, c1), false);
     lucky.say(BL.sqHint[0]);
-  });
+  }, lucky);
+  lucky.onAsk(idle.now);
   function startClock() {
     ticker?.stop();
     ticker = everySec(() => {
       if (over) return;
       secs--;
+      if (rest && !--rest) lucky.lamp(true);
       hud();
-      if (secs <= 0) { over = true; ticker.stop(); sfx.levelup(); clearHint(); timers.push(ctx.finishSoon(points, 600)); }
+      if (secs <= 0) { over = true; ticker.stop(); sfx.levelup(); clearHint(); lucky.lamp(false); timers.push(ctx.finishSoon(points, 600)); }
     });
   }
   ensureStart();
@@ -606,9 +691,9 @@ function runSquares(ctx) {
     tap(r2, c2, tile(r2, c2));
     await W(2200);
   }
-  const flow = demoOrPlay(ctx, {
-    demo, lucky, hand, demoT,
-    play: (afterDemo) => { clearHint(); sel = null; box.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); points = 0; secs = L.secs; hud(); lucky.say(afterDemo ? BL.yourTurn[0] : BL.sqStart[0], afterDemo ? 'happy' : 'ok'); idle.reset(); startClock(); },
+  demoOrPlay(ctx, {
+    flow, demo, hand, demoT,
+    play: (afterDemo) => { clearHint(); sel = null; box.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); points = 0; secs = L.secs; shown = ''; rest = 0; lucky.lamp(true); hud(); lucky.say(afterDemo ? BL.yourTurn[0] : BL.sqStart[0], afterDemo ? 'happy' : 'ok'); idle.reset(); startClock(); },
   });
   const cleanup = () => { ticker?.stop(); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; }, inDemo: () => flow.on };
@@ -639,108 +724,157 @@ function clueIcon(k, v) {
   return bunnySvg({ ...base, [k]: v });
 }
 
+// The clues of a round: { k: the feature, how: 'is' | 'not' | 'or', v: [its value(s)] }. Normal has one "not grey", Hard
+// a "hat or glasses" and often a "not" too, so the clues have to be read, not only looked at
+const WHO = {
+  easy: { n: 6, ask: [2, 2], checks: 9, near: 0 },   // a clue tapped lays the others down, as often as she likes
+  normal: { n: 8, ask: [3, 3], checks: 1, near: 1 }, // one such clue a round
+  hard: { n: 10, ask: [3, 4], checks: 0, near: 2 },  // none: the clues are only words
+};
+const clueFits = (b, c) => (c.how === 'not' ? b[c.k] !== c.v[0] : c.v.includes(b[c.k]));
+const OR = { bow: ['с бантиком', 'a bow'], hat: ['в шляпе', 'a hat'], glasses: ['в очках', 'glasses'] }, NO = { bow: ['без бантика', 'no bow'], hat: ['без шляпы', 'no hat'], glasses: ['без очков', 'no glasses'] };
+function clueWords({ k, how, v }) {
+  const w = wordOf(k, v[0]);
+  if (how === 'not') return k === 'thing' ? NO[v[0]] : ['не ' + w[0], 'not ' + w[1]];
+  if (how === 'or') { const of = (x) => (k === 'thing' ? OR[x] : wordOf(k, x)); return [`${of(v[0])[0]} или ${of(v[1])[0]}`, `${of(v[0])[1]} or ${of(v[1])[1]}`]; }
+  return w;
+}
+const cluePic = ({ k, how, v }) => (how === 'not' ? `<span class="who-no">${clueIcon(k, v[0])}</span>` : clueIcon(k, v[0]));
+// A round: the bunny, its clues, the others. Exactly one bunny fits. For every clue there is one who fits all but that
+// one, so no clue can be left out
+export function whoRound(level) {
+  const L = WHO[level], some = () => ({ ears: pick(EARS)[0], fur: pick(FURS)[0], mark: pick(MARKS)[0], thing: pick(THINGS)[0] });
+  const target = some(), keys = shuffle(Object.keys(FEATURES)).slice(0, rnd(L.ask[0], L.ask[1]));
+  const values = (k) => FEATURES[k].map((x) => x[0]), other = (k) => pick(values(k).filter((v) => v !== target[k] && v !== 'none'));
+  const clues = keys.map((k) => ({ k, how: 'is', v: [target[k]] })), turn = (how, ks) => {
+    const c = shuffle(clues.filter((x) => x.how === 'is' && ks.includes(x.k) && (how === 'not' || target[x.k] !== 'none')))[0];
+    if (c) { c.how = how; c.v = how === 'not' ? [other(c.k)] : shuffle([target[c.k], other(c.k)]); }
+  };
+  if (level === 'hard') { turn('or', ['fur', 'thing']); if (Math.random() < 0.6) turn('not', ['fur', 'thing']); } else if (level === 'normal') turn('not', ['fur', 'thing']);
+  const fits = (b) => clues.every((c) => clueFits(b, c)), key = (b) => Object.values(b).join(), seen = new Set([key(target)]), others = [];
+  const add = (b) => { if (others.length < L.n - 1 && !fits(b) && !seen.has(key(b))) { seen.add(key(b)); others.push(b); return true; } return false; };
+  // one who fails only this clue
+  const nearly = (miss) => { const b = some(); for (const c of clues) b[c.k] = pick(values(c.k).filter((v) => (c === miss) !== clueFits({ [c.k]: v }, c))); return b; };
+  const twice = shuffle(clues).slice(0, L.near);
+  for (const c of [...clues, ...twice]) for (let i = 0; i < 20 && !add(nearly(c)); i++);
+  while (others.length < L.n - 1) add(some());
+  return { target, clues, others };
+}
+
 function runWho(ctx) {
-  const { stage, sfx } = ctx;
-  const L = { easy: { n: 6, ask: [2, 2] }, normal: { n: 8, ask: [3, 3] }, hard: { n: 10, ask: [3, 4] } }[ctx.level] || {};
+  const { stage, sfx } = ctx, flow = flowOf(ctx);
+  const level = WHO[ctx.level] ? ctx.level : 'normal', L = WHO[level];
   const ROUNDS = 6, timers = [], demoT = [];
-  let round = 0, points = 0, target = null, keys = [], all = [], checks = new Set(), tries = 0, locked = false;
-  const cols = L.n > 8 ? 4 : 3;
-  stage.innerHTML = `<div class="bg-wrap"><p class="bg-q who-q"></p><div class="bg-grid who" style="--cols:${cols};--rows:${Math.ceil(L.n / cols)};--ar:1.27"></div></div>`;
+  // checks: the clues that are switched on; used: the ones she has spent; laid: bunnies Lucky put aside
+  let round = 0, points = 0, target = null, clues = [], all = [], checks = new Set(), used = new Set(), laid = new Set(), tries = 0, helped = false, locked = false;
+  const cols = L.n > 6 ? 4 : 3;
+  stage.innerHTML = `<div class="bg-wrap"><div class="bg-q who-q${L.checks ? ' tap' : ''}"></div><div class="bg-grid who" style="--cols:${cols};--rows:${Math.ceil(L.n / cols)};--ar:1.27"></div></div>`;
   const q = stage.querySelector('.who-q'), box = stage.querySelector('.bg-grid');
   const lucky = luckyCorner(ctx), hand = coach(ctx);
   const hud = () => ctx.info(`⭐ ${points} &nbsp;${round + 1}/${ROUNDS}`);
   const text = (pair) => (ctx.lang === 'ru' ? pair[0] : pair[1]);
-  const chip = (k) => q.querySelector(`.who-chip[data-k="${k}"]`);
-  const randomBunny = () => ({ ears: pick(EARS)[0], fur: pick(FURS)[0], mark: pick(MARKS)[0], thing: pick(THINGS)[0] });
-  const fits = (b) => keys.every((k) => b[k] === target[k]);
-  // preset (the demo): { target, keys, others }
+  const chip = (i) => q.querySelector(`.who-chip[data-c="${i}"]`), at = (i) => box.querySelector(`[data-i="${i}"]`);
+  const fits = (b) => clues.every((c) => clueFits(b, c));
+  // what the bunny is worth now: less after a wrong one or with Lucky's help (checking a clue costs nothing)
+  const worth = () => [200, 100, 50][Math.min(2, tries + (helped ? 1 : 0))];
+  const free = (i) => used.has(i) || used.size < L.checks; // this clue can be tapped
+  const marks = () => {
+    clues.forEach((_, i) => { chip(i).classList.toggle('can', free(i)); chip(i).classList.toggle('on', checks.has(i)); });
+    const w = q.querySelector('.bg-worth');
+    if (w) w.textContent = '+' + worth();
+    all.forEach((b, i) => at(i).classList.toggle('out', laid.has(i) || [...checks].some((c) => !clueFits(b, clues[c]))));
+  };
+  // preset (the demo): { target, clues, others }
   function newRound(preset) {
     locked = false;
     tries = 0;
+    helped = false;
     checks = new Set();
+    used = new Set();
+    laid = new Set();
     hud();
     hand.hide();
-    let others = [];
-    if (preset) ({ target, keys, others } = preset);
-    else {
-      target = randomBunny();
-      keys = shuffle(Object.keys(FEATURES)).slice(0, rnd(L.ask[0], L.ask[1]));
-      // the others: none fits all the features asked for, but most share some, so she has to look
-      for (let k = 0; others.length < L.n - 1 && k < 400; k++) {
-        const b = randomBunny();
-        if (fits(b)) continue;
-        if (keys.filter((key) => b[key] === target[key]).length < keys.length - 1 && Math.random() < 0.6) continue;
-        others.push(b);
-      }
-      while (others.length < L.n - 1) { const b = randomBunny(); if (!fits(b)) others.push(b); }
-    }
-    all = shuffle([target, ...others]);
-    q.innerHTML = `🔎 ${ctx.tr('bgWho')}${ctx.trSub ? ` <small class="bg-sub inline">${ctx.trSub('bgWho')}</small>` : ''}<span class="who-chips">${keys.map((k) => `<button class="who-chip" data-k="${k}"><span class="who-ic">${clueIcon(k, target[k])}</span><span>${text(wordOf(k, target[k]))}${ctx.translate ? `<small>${wordOf(k, target[k])[ctx.lang === 'ru' ? 1 : 0]}</small>` : ''}</span></button>`).join('')}</span>`;
-    q.querySelectorAll('.who-chip').forEach((c) => { c.onclick = () => { if (!flow?.on) check(c.dataset.k); }; });
+    const r = preset || whoRound(level);
+    ({ target, clues } = r);
+    all = shuffle([target, ...r.others]);
+    q.innerHTML = `🔎 ${ctx.tr('bgWho')}${ctx.trSub ? ` <small class="bg-sub inline">${ctx.trSub('bgWho')}</small>` : ''}${preset ? '' : '<em class="bg-worth"></em>'}<span class="who-chips">${clues.map((c, i) => `<button class="who-chip" data-c="${i}" data-k="${c.k}"><span class="who-ic">${cluePic(c)}</span>${c.how === 'or' ? `<span class="who-ic">${clueIcon(c.k, c.v[1])}</span>` : ''}<span>${text(clueWords(c))}${ctx.translate ? `<small>${clueWords(c)[ctx.lang === 'ru' ? 1 : 0]}</small>` : ''}</span></button>`).join('')}</span>`;
+    q.querySelectorAll('.who-chip').forEach((c) => { c.onclick = () => { if (!flow.on) check(+c.dataset.c); }; });
     box.innerHTML = all.map((b, i) => `<button class="who-bunny" data-i="${i}"${b === target ? ' data-ok="1"' : ''}>${bunnySvg(b)}</button>`).join('');
     box.querySelectorAll('.who-bunny').forEach((el) => { el.onclick = () => choose(all[+el.dataset.i], el); });
+    marks();
+    lucky.lamp(!preset);
     idle.reset();
   }
   // a clue tapped: the bunnies without it step back (tap it again to bring them back)
-  function check(k) {
-    if (locked) return;
+  function check(i) {
+    if (locked || !free(i)) return;
     sfx.tap();
     idle.reset();
     hand.hide();
-    if (checks.has(k)) checks.delete(k); else checks.add(k);
-    chip(k).classList.toggle('on', checks.has(k));
-    box.querySelectorAll('.who-bunny').forEach((el) => { const b = all[+el.dataset.i]; el.classList.toggle('out', [...checks].some((kk) => b[kk] !== target[kk])); });
+    used.add(i);
+    if (checks.has(i)) checks.delete(i); else checks.add(i);
+    marks();
   }
   function choose(b, el) {
-    if (locked) return;
+    if (locked || el.classList.contains('out') || el.classList.contains('wrong')) return; // one who is out already: a slip of the finger costs nothing
     idle.reset();
     hand.hide();
     if (fits(b)) {
       locked = true;
       el.classList.add('right');
       sfx.catch();
-      if (flow?.on) return; // the demo goes on by itself
-      points += tries ? 100 : 200;
-      if (tries) lucky.say(null, 'happy'); else sayOne(lucky, BL.yay, 'happy');
+      lucky.lamp(false);
+      if (flow.on) return; // the demo goes on by itself
+      points += worth();
+      if (tries || helped) lucky.say(null, 'happy'); else sayOne(lucky, BL.yay, 'happy');
       hud();
       if (round + 1 >= ROUNDS) ctx.won = points;
       timers.push(setTimeout(() => { if (++round >= ROUNDS) ctx.finish(points); else newRound(); }, 1100));
       return;
     }
-    // not this one: Lucky says which feature is different
+    // not this one: the clue it fails shakes, and Lucky says it (a plain one) or sends her back to read
     tries++;
     el.classList.add('wrong');
     sfx.tap();
-    const k = keys.find((key) => b[key] !== target[key]);
-    lucky.say(BL.whoNot[k + ':' + target[k]][0], 'sad');
+    const i = clues.findIndex((c) => !clueFits(b, c)), c = clues[i], ch = chip(i);
+    ch.classList.remove('miss');
+    void ch.offsetWidth;
+    ch.classList.add('miss');
+    marks();
+    lucky.say((c.how === 'is' ? BL.whoNot[c.k + ':' + c.v[0]] : BL.whoRead)[0], 'sad');
   }
-  // stuck: the finger points at a clue to tap
+  // a hint: while a clue can still be tapped the finger points at it (that is free); after that Lucky puts half of the
+  // wrong ones aside, and it takes half of the points. The last wrong one stays: the choice is hers
   const idle = idleWatch(HINT_AFTER.who, () => {
     if (locked || flow.on) return;
-    const k = keys.find((x) => !checks.has(x));
-    if (!k) return;
-    hand.to(chip(k), false);
-    lucky.say(BL.whoHint[0]);
-  });
-  // the demo: a grey bunny with a bow; Lucky taps "grey", then "with a bow", and one bunny is left
+    const i = clues.findIndex((_, k) => free(k) && !checks.has(k));
+    if (i >= 0) { hand.to(chip(i), false); lucky.say(BL.whoHint[0]); return; }
+    const wrong = all.map((_, k) => k).filter((k) => !fits(all[k]) && !at(k).matches('.out, .wrong'));
+    if (wrong.length < 2) { if (!wrong.length) hand.to(at(all.indexOf(target)), false); else lucky.say(BL.whoRead[0]); return; }
+    helped = true;
+    shuffle(wrong).slice(0, Math.floor(wrong.length / 2)).forEach((k) => laid.add(k));
+    sfx.puff?.();
+    marks();
+    lucky.say(BL.whoOut[0]);
+  }, lucky);
+  lucky.onAsk(idle.now);
+  // the demo: a grey bunny with a bow. On Easy Lucky taps both clues, on Normal the one he may, on Hard he only reads
   async function demo(on) {
     const W = (ms) => wait(demoT, ms);
     const t = { ears: 'up', fur: 'grey', mark: 'plain', thing: 'bow' };
     const fakes = [{ fur: 'grey', thing: 'hat' }, { fur: 'white', thing: 'bow' }, { fur: 'ginger', thing: 'bow' }, { fur: 'grey', thing: 'none' }, { fur: 'brown', thing: 'glasses' },
       { fur: 'white', thing: 'none' }, { fur: 'grey', thing: 'glasses' }, { fur: 'ginger', thing: 'hat' }, { fur: 'brown', thing: 'bow' }];
-    newRound({ target: t, keys: ['fur', 'thing'], others: fakes.slice(0, L.n - 1).map((f, i) => ({ ears: i % 2 ? 'lop' : 'up', mark: ['plain', 'spots', 'stripe'][i % 3], ...f })) });
-    lucky.say(BL.whoHow1[0], 'ok', true);
+    newRound({ target: t, clues: [{ k: 'fur', how: 'is', v: ['grey'] }, { k: 'thing', how: 'is', v: ['bow'] }], others: fakes.slice(0, L.n - 1).map((f, i) => ({ ears: i % 2 ? 'lop' : 'up', mark: ['plain', 'spots', 'stripe'][i % 3], ...f })) });
+    const show = async (i, line) => { const can = free(i); await hand.to(chip(i), can); if (!on()) return; if (can) check(i); if (line) lucky.say(line, 'ok', true); };
+    lucky.say((L.checks ? BL.whoHow1 : BL.whoHow5)[0], 'ok', true);
     await W(2600);
     if (!on()) return;
-    await hand.to(chip('fur'));
-    if (!on()) return;
-    check('fur');
-    lucky.say(BL.whoHow2[0], 'ok', true);
+    await show(0, BL.whoHow2[0]);
     await W(2800);
     if (!on()) return;
-    await hand.to(chip('thing'));
+    if (L.checks === 1) { lucky.say(BL.whoHow4[0], 'ok', true); await W(2600); if (!on()) return; }
+    await show(1);
     if (!on()) return;
-    check('thing');
     lucky.say(BL.whoHow3[0], 'happy', true);
     await W(2200);
     if (!on()) return;
@@ -750,20 +884,22 @@ function runWho(ctx) {
     choose(target, el);
     await W(1600);
   }
-  const flow = demoOrPlay(ctx, {
-    demo, lucky, hand, demoT,
+  demoOrPlay(ctx, {
+    flow, demo, hand, demoT,
     play: (afterDemo) => { round = 0; points = 0; lucky.say(afterDemo ? BL.yourTurn[0] : BL.whoStart[0], afterDemo ? 'happy' : 'ok'); newRound(); },
   });
   const cleanup = () => { timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; }, inDemo: () => flow.on };
 }
 
-// targets: three stars at the target, two from 55% of it (game.js starsOf); how: a "How to play" demo
+// targets: three stars at the target, two from 55% of it (game.js starsOf); how: a "How to play" demo.
+// heart: the targets hearts are counted against, as before these ones (Remember! counts its points another way now: a
+// typical game gives as many hearts as it did); rev: the scoring changed, a new record begins
 export const BRAIN_GAMES = [
-  { id: 'bmem', emoji: '📸', brain: true, how: true, energy: 2, great: 24, target: { easy: 1400, normal: 1800, hard: 2200 }, run: runRemember },
-  { id: 'bchain', emoji: '🔢', brain: true, how: true, energy: 2, great: 24, target: { easy: 1050, normal: 1050, hard: 1050 }, run: runChain },
-  { id: 'bsquares', emoji: '🟪', brain: true, how: true, energy: 2, great: 24, target: { easy: 500, normal: 650, hard: 800 }, run: runSquares },
-  { id: 'bwho', emoji: '🔎', brain: true, how: true, energy: 2, great: 24, target: { easy: 1000, normal: 1050, hard: 1100 }, run: runWho },
+  { id: 'bmem', emoji: '📸', brain: true, how: true, energy: 2, great: 24, rev: 1, target: { easy: 1000, normal: 1000, hard: 1000 }, heart: { easy: 1400, normal: 1400, hard: 1400 }, run: runRemember },
+  { id: 'bchain', emoji: '🔢', brain: true, how: true, energy: 2, great: 24, rev: 1, target: { easy: 1000, normal: 1100, hard: 1200 }, heart: { easy: 1050, normal: 1050, hard: 1050 }, run: runChain },
+  { id: 'bsquares', emoji: '🟪', brain: true, how: true, energy: 2, great: 24, rev: 1, target: { easy: 600, normal: 1000, hard: 1500 }, heart: { easy: 500, normal: 650, hard: 800 }, run: runSquares },
+  { id: 'bwho', emoji: '🔎', brain: true, how: true, energy: 2, great: 24, rev: 1, target: { easy: 1200, normal: 1200, hard: 1200 }, heart: { easy: 1000, normal: 1050, hard: 1100 }, run: runWho },
 ];
 
 export const BRAIN_CSS = `
@@ -800,7 +936,12 @@ export const BRAIN_CSS = `
 .bg-cell.miss::after { content: "✗"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: #E2313B; font-weight: 900; z-index: 2; }
 .bg-cell.good { box-shadow: 0 0 0 3px #3DBA63, var(--shadow); }
 .bg-cell.open { box-shadow: 0 0 0 3px #FFD23F, var(--shadow); }
-.bg-ready[hidden] { display: block; visibility: hidden; }
+.bg-ready { min-height: 48px; min-width: 120px; } .bg-ready[hidden] { display: block; visibility: hidden; }
+.bg-cell.shown::before, .sq-frame b { content: "½"; position: absolute; right: -4px; top: -6px; z-index: 3; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFD23F; color: #6B4A00; font-size: 14px; font-weight: 900; line-height: 1; }
+/* what the next answer is worth */
+.bg-worth { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #FFE9A8; color: #8A5A00; font-size: 13px; font-weight: 800; font-style: normal; line-height: 1.3; }
+.ch-sum { position: relative; } .ch-sum .bg-worth { position: absolute; right: -8px; top: -12px; }
+.ch-step { font-size: 21px; font-weight: 800; color: var(--ink); white-space: nowrap; }
 .ch-trail { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 30px; max-width: 340px; }
 .ch-link { padding: 3px 9px; border-radius: 12px; background: #FFE9A8; font-weight: 800; font-size: 14px; color: #8A5A00; }
 .ch-link:not(.first)::before { content: "🥕 "; }
@@ -844,7 +985,11 @@ export const BRAIN_CSS = `
 @keyframes sqDash { to { box-shadow: 0 0 0 5px var(--c), 0 0 20px var(--c); } }
 .who-q { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; }
 .who-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; margin-top: 4px; }
-.who-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 5px; border-radius: 14px; background: #FFE3F0; color: var(--pink-d); font-size: 14px; font-weight: 800; text-align: left; line-height: 1.1; box-shadow: 0 2px 0 #F5B8D4; }
+/* a clue is only words; one that can be tapped looks like a button */
+.who-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 5px; border-radius: 14px; background: none; color: var(--ink); font-size: 14px; font-weight: 800; text-align: left; line-height: 1.1; box-shadow: inset 0 0 0 1.5px #E9DDF0; }
+.who-q.tap .who-chip { min-height: 48px; } /* spent or not: the board under them stays where it is */
+.who-chip.can { color: var(--pink-d); background: #FFE3F0; box-shadow: 0 3px 0 #F5B8D4; }
+.who-chip.miss { animation: shake .4s; box-shadow: 0 0 0 2px #E2313B; }
 .who-chip small { display: block; font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .who-chip.on { background: #FFF; box-shadow: 0 0 0 2px #3DBA63; }
 .who-chip.on::after { content: "✓"; color: #3DBA63; font-weight: 900; }
@@ -852,7 +997,7 @@ export const BRAIN_CSS = `
 .who-ic svg { width: 100%; height: 100%; }
 .who-no { display: block; width: 100%; height: 100%; }
 .who-no::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; border-radius: 2px; background: #E2313B; transform: rotate(-40deg); }
-.bg-grid.who { grid-template-columns: repeat(var(--cols, 3), 1fr); gap: 8px; }
+.bg-grid.who { gap: 8px; }
 .who-bunny { aspect-ratio: 60 / 76; border-radius: 16px; background: #fff; box-shadow: var(--shadow); padding: 6px; transition: opacity .3s, transform .3s; }
 .who-bunny svg { width: 100%; height: 100%; }
 .who-bunny.out { opacity: .25; transform: scale(.88); }
@@ -861,6 +1006,12 @@ export const BRAIN_CSS = `
 @keyframes whoHop { 50% { transform: translateY(-12%); } }
 .bg-lucky { position: absolute; left: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); width: 92px; z-index: 9; pointer-events: none; }
 .bgl-pic svg { width: 100%; height: auto; display: block; }
+.bgl-btn { position: relative; display: block; width: 100%; padding: 0; background: none; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+/* beside his ear: a board may come right down to him, and his bubble is on the other side */
+.bgl-lamp { position: absolute; left: -5px; top: 6px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FFF6CF; box-shadow: 0 0 0 2px #FFD23F, var(--shadow); font-size: 19px; font-style: normal; line-height: 1; transition: opacity .25s, scale .25s; }
+.bgl-btn:not(.on) .bgl-lamp { opacity: 0; scale: .5; }
+.bgl-btn.offer .bgl-lamp { animation: bglLamp 1s ease-in-out infinite; }
+@keyframes bglLamp { 50% { scale: 1.3; box-shadow: 0 0 0 3px #FFD23F, 0 0 18px 6px #FFD23FB3; } }
 .bgl-pic.hop { animation: whoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .bgl-say { position: absolute; left: 88px; bottom: 12px; width: max-content; max-width: min(260px, 100vw - 112px); background: #fff; border-radius: 14px; padding: 7px 10px; font-weight: 800; font-size: 14px; color: var(--ink); box-shadow: var(--shadow); }
 .bgl-say small { display: block; font-weight: 600; font-size: 11.5px; color: var(--muted); }

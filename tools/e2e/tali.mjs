@@ -28,7 +28,7 @@ async function habits() {
 async function together() {
   const { page: p, errors } = await guest();
   // the ball: right to Tali, left to Lucky
-  await idle(p); await p.evaluate(() => game.mind.ball(false));
+  await idle(p); await p.evaluate(() => { Math.random = () => 0.5; game.mind.ball(false); }); // (no passes between the two, no ball over his head)
   let his = 0, mine = 0;
   for (let i = 0; i < 6; i++) {
     if (!await p.waitForSelector('.mind-ball.wait', { timeout: 6000 }).catch(() => 0)) break;

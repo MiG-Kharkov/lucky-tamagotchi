@@ -17,20 +17,19 @@ Lucky, the English she hears in the schoolyard, and the holidays of her own fami
 | Watching is free, binging isn't | Just looking at Lucky costs nothing; only active play counts |
 | Breaks | The phone's own limits (Screen Time) decide how long she plays; the game closes nothing. After 25 minutes of active play Lucky suggests a break in a word ("let's look out of the window"), and she may go on. At night (22:00–07:00) he sleeps; she can wake him gently, he is sleepy, stays while she is there and lies down again when she has gone. Tired or hungry, he won't start a game and shows his nest or his food instead. What keeps the pace is the hearts: they are capped per day, so playing longer gives more to do, not faster growth. **Strict breaks** (a switch in the parents' area, off by default) bring the old rules back: a rest after a set time, a daily limit, rounds of games, no waking at night. A save whose parent had made the limits tighter keeps them on |
 | Life off the screen | Ninja missions and caring for a real bunny happen in the real world |
-| A clear finish line | "Today's plan": four small jobs (care for Lucky in two different ways, grant his wish, the ninja mission, the phrase), then a celebration and "go and play outside" |
+| A clear finish line | "Today's plan": four small jobs (care for Lucky in two different ways, grant his wish, the ninja mission, a comic), then a celebration and "go and play outside" |
 | No manipulation | No ads, purchases, push notifications, online features or data collection |
 
 ## Language
 
 The UI and Lucky's speech are **always English**. A small Russian translation is shown under every line
 and is spoken only when that small 🔊 line is tapped; a tap on the English line says the English again. Nothing is
-ever said in Russian by itself (the phrase quiz asks in English, with the Russian meaning as a small clue). British/Irish English (colour, favourite, "Grand!"),
+ever said in Russian by itself, and no game asks her to read or tap the Russian. British/Irish English (colour, favourite, "Grand!"),
 with occasional Irish (Gaeilge) bonus words.
 
-She has been at English-speaking schools for years, so the phrases of the day and Chat with Lucky are not beginner
-English: they are how people talk in Ireland ("Fair play to you!", "I'm only messing!", "It's lashing!", answering
-with the verb: "Will you have a cup of tea?" "I will!"), sayings ("Don't spill the beans!", "A storm in a teacup"),
-and the questions she really gets asked: where she's from, what languages she speaks, when her birthday is, her pets.
+She has been at English-speaking schools for years, so there are no lessons and no tests: the English is in
+Lucky's comics (below), the way people talk in Ireland ("I'm scarlet.", "What's the story?", "Go on, so."), where a
+phrase is chosen for what it does to the story, not for being right.
 The riddle frog has harder riddles too.
 
 Ukrainian comes with the family's holidays: on her birthday and on Ukrainian Independence Day Lucky also says the
@@ -85,7 +84,7 @@ come at once, most of all when she opens the game. So one director (`js/pace.js`
 
 | | What she does | What it is for |
 |---|---|---|
-| **Bath** | soap him until the foam grows, then rinse it off with the shower, then he shakes himself dry | the mud and the foam show how far she is; a half-washed bunny isn't rewarded |
+| **Bath** | soap him until the foam grows, rinse it off with the shower, then dry him with the hairdryer: his ears flap in the wind | the mud, the foam and the drops show where she still has to go; dry, he puffs up into a ball of fluff, shakes, and the brush is offered. A half-washed bunny isn't rewarded. Once he says what is true: real rabbits get no baths and no hairdryers |
 | **Brush** | stroke downwards, the way the fur grows | five dots fill up; the wrong way he says so |
 | **Nest** | it is **his bed**: what she puts in stays, he sleeps in it at night, naps in it and it stands in his world | what is in it brings his dreams (💭 marks a thing with a dream she hasn't seen), and he has a favourite bedding to find out. She strokes him slowly and he falls asleep; quick strokes tickle |
 | **Check-up** | listens, looks, weighs: a ring shows where | a real fact at each step |
@@ -187,7 +186,7 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
   | Head / body | pat, hop, clap, wave by his cheek, shimmy, twirl, bounce, hands on hips; a wink, a blush, heart or star eyes; rarely helicopter ears | binky, backflip, ninja jump, star jump, spin | hug (now and then too tight), bunny loaf, a cosy doze, melting |
   | Tummy | jiggle, giggle, a drum roll, a cheeky shimmy | drum, a bongo solo | tummy rub, a flop |
   | Feet | paw wiggle, tiptoes, tap-dancing | thump (a real bunny warning; Tali gets a fright), tap dance | thump |
-  | Paws | high five, wave, clap | double high five, clap | paw shake |
+  | Paws | a high five, at once (below) | | paw shake |
   | Tail | wag, look back, chase it | chase, wag | "Gently! A bunny's tail is very delicate." |
   | Nose | sneeze, a sneeze that never comes, three sneezes | boop, a clown's honk, a sneeze | bunny kiss, a blown kiss |
   | Ears | wiggle (3 taps = helicopter) | | ear massage |
@@ -195,6 +194,19 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
   A stroke with a finger makes him purr (bunnies really purr by grinding their teeth), melt, stretch or roll over, and
   lots of strokes give him static fluff. A swipe up makes him jump, down squashes him flat as a pancake, sideways he
   slides, dodges or kicks. Six quick taps tickle him.
+- **He remembers the touch before** (`CHAINS` in `js/tricks.js`): the same place again within six seconds isn't a random
+  answer but the next step of a small scene. Nose: a sneeze, "Hey!", paws over the nose, a dodge ("Missed!"), and then he
+  comes to the glass and boops *her*. Tail: a wag, a look back, he chases it, he sits on it. Feet, tummy and head have theirs.
+  After the last step it starts anew.
+- **High five** (`js/touch.js`): the first tap on or near his paws is a slap already. The paw stays up for the next one, a ring
+  shows it, then the other paw, then both, a little quicker each time. At eight he gives in; now and then he pulls the paw
+  away once ("Too slow!"). It starts under the finger (`pointerdown`), so nothing has to be a double tap or a hold.
+- **Our handshake** (`js/touch.js`, 🤝 in the Tricks row): she makes it up. Every touch is a move he does at once with a
+  sound of its own (a paw, both, the nose, the tummy, an ear, a swipe up, down or to a side), three to six of them; he
+  adds the ending, always the same one, which she picks from his tricks. From then on it's done from memory: the next
+  place glows only after a while, a wrong touch costs nothing, three wrong ones and he wonders if it's really her. One time
+  in four he forgets a move himself and she shows him. Three handshakes are kept. Once a day he may hold out a paw
+  without a word; it can be left.
 - **Rare tricks:** now and then a gesture becomes a big trick instead: Super Bunny's flight (a cape, off one side and
   back from the other, a superhero landing), the Cheshire bunny (only the grin stays; tap it), ninja clones (find the
   real one), a bunny out of a hat, a giant who stomps and then goes tiny, a balloon bunny, Robo-Bunny, a handstand, a
@@ -219,27 +231,39 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
 
 | Action | Mechanics |
 |---|---|
-| 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (soap, foam, then the shower; after a muddy world mud spots to scrub off, sometimes a rubber duck, and now and then he shakes himself dry and splashes the screen), **Brush** (stroke him the way his fur grows: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (his bed, and the one care that gives energy: bedding, a pillow and a toy, which stay in it until she changes them, then slow strokes till he falls asleep and dreams; the dream depends on what is in the bed, floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
-| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes and he has three hearts: a mistake shows the right pad and he plays the same tune again. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. She plays as many as she likes; a game costs Lucky a little energy, and when he is tired he shows his nest. (With strict breaks on they come in rounds: 3 in a row, then new ones 2 hours after the round's first game; the Play sheet says when.) Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), never counted in the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
+| 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (soap, foam, the shower, the hairdryer; after a muddy world mud spots to scrub off, sometimes a rubber duck, and he shakes himself and splashes the screen), **Brush** (stroke him the way his fur grows: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (his bed, and the one care that gives energy: bedding, a pillow and a toy, which stay in it until she changes them, then slow strokes till he falls asleep and dreams; the dream depends on what is in the bed, floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. For the high five he holds the paw up until she slaps it, and a tap on it is as good as the bell. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪; 🤝 is their own handshake), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
+| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, and a card for Lucky's comics. The games have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 40, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes and he has three hearts: a mistake shows the right pad and he plays the same tune again. A game of quick hands opens on Easy until she has played it, the others on Normal; with three stars the next difficulty is suggested, and each difficulty's button shows its stars. While a holiday is on, its three games take the first three's place (below). She plays as many as she likes; a game costs Lucky a little energy, and when he is tired he shows his nest. (With strict breaks on they come in rounds: 3 in a row, then new ones 2 hours after the round's first game; the Play sheet says when.) Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), never counted in the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"; two to four of them, never all; each found is its share of the points), **Number chain** (each answer starts the next sum: two-digit plus and minus and the times tables, from Normal on dividing, on Hard doubles and halves up to 200; the first try is worth 150, after a mistake 60, with help 30, and what it's worth now stands on the sum), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hinted one pays half), **Who's who?** (find the one bunny that fits the clues: on Easy a tap on a clue lays the others down, on Normal once a round and one clue says "not grey", on Hard never and there is "a hat or glasses"). Three difficulties, no points taken away. Lucky plays along in a corner: with a 💡 beside him a tap on him gives a hint. When she has been still for a while (15–20 s) he only offers one: thinking is no mistake and costs nothing; after twice as long it comes by itself. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
 | 🥷 Dojo | A daily real-world ninja mission (pick one of two), caring for a real bunny, ninja breathing |
 | 🎀 Collection | Outfits, places, home decorations, sticker albums, badges |
 | ✏️ Decorate | Drag items and stickers anywhere, resize, flip, delete. Each world has its own layout; lower items stand in front of Lucky. The tray has categories (⭐ super, 🏡 home, 🌍 this world, 🗺️ other worlds, 📒 sticker albums) and a grid; a decoration already on the scene is marked ✓ and selected when tapped again |
-| 💬 Phrase of the day | A conversational phrase (all of them in turn, each once in 51 days) and a 3-question quiz: today's phrase and the ones from 3 and 10 days ago come back |
+| 💬 Lucky's comics | Twelve short comics where her choice of words makes the ending, and comics of her own (below) |
 | 🌙 Put to bed | Voluntary end of the session, with a bonus |
 
 Every third day or so Lucky asks how the child feels (every day was too much); if sad or cross, he offers ninja
 breathing. His questions lean to "would you rather", quizzes and little stories; "tap my nose" is gone.
 
+**Lucky's comics** (`js/comics.js`, texts and pictures in `js/comicstrips.js`). They took the place of the phrase quiz
+and Chat with Lucky: a test with one right answer was a lesson, and it made her read the Russian. A comic is four or
+five pictures from the game's own worlds, one at a time over the whole width; a tap goes on. In the last one but one
+Lucky's bubble is empty: three phrases fit, each with another attitude and another ending, and none is right or wrong.
+The strip at the end can be read again, the shelf shows how many of the endings she has found, and after the first
+reading there is a fourth answer: her own words. A new comic opens each day after she has read the last one, or at
+once when she has found all three endings. **Make your own**: a place, who is in it (a tap changes the face, a finger
+moves them), a thing, the words, up to four pictures; it stays on the shelf. Reading one or making one counts for
+today's plan. The words she writes stay on the phone and are read by the phone's own voice.
+
 **The three big games** (scene cards at the top of the Play sheet; targets for three stars on Easy, Normal and Hard):
 
 | Game | How it plays |
 |---|---|
-| **The Big Run** (`js/run.js`; 3300 / 4300 / 5900) | Lucky runs through the worlds she has opened. A tap jumps, a second one in the air spreads his ears and he glides while the finger is down, a swipe down slides. Hay and logs can be run on, mushrooms throw him to the stars, a bone calls Tali, who picks up what is left behind, a burrow leads into the next world. A bump costs a little, only the clock ends the run |
-| **Up to the Moon** (`js/hop.js`; 1800 / 2700 / 3400) | He bounces up by himself, she steers with a finger: clouds, leaves, biscuits that break, stars, a mushroom and balloons that throw him high; the day turns into a sunset and the stars, and the Moon is at the top. When he falls, Tali catches him on a cloud |
-| **Carrot Tunnels** (`js/dig.js`, `js/digboard.js`; 340 / 340 / 330) | She digs in the ground with a finger and the carrots roll down the tunnels to Lucky. 60 boards, ten for each step, checked by a solver, each also mirrored; four a game, and she goes on from where she stopped |
+| **The Big Run** (`js/run.js`; 3200 / 4700 / 7300) | Lucky runs through the worlds she has opened. A tap jumps, a second one in the air spreads his ears and he glides while the finger is down, a swipe down slides. Hay and logs can be run on, mushrooms throw him to the stars, a bone calls Tali, who picks up what is left behind, a burrow leads into the next world. A bump costs a little, only the clock ends the run |
+| **Up to the Moon** (`js/hop.js`; 3400 / 3700 / 4800) | He bounces up by himself, she steers with a finger: clouds, leaves, biscuits that break, stars, a mushroom and balloons that throw him high; the day turns into a sunset and the stars, and the Moon is at the top. When he falls, Tali catches him on a cloud |
+| **Carrot Tunnels** (`js/dig.js`, `js/digboard.js`; 375 / 365 / 350) | She digs in the ground with a finger and the carrots roll down the tunnels to Lucky. 60 boards, ten for each step, checked by a solver, each also mirrored; four a game, and she goes on from where she stopped |
 
 **Games with Tali** (`js/tgames.js`): eight, new ones first, played in the world itself. Each has something to
-watch for and a moment to choose; tapping without looking gives one star. The bars step
+watch for and a moment to choose; tapping without looking gives one star. A game ends with a card: how the rounds went, the stars,
+*Again!*, and a tip only when there were fewer than three stars. **Steps** 🥉🥈🥇: after three stars the next play is a step harder
+(quicker, closer, a trick more), after two weak ones in a row a step easier; her stars never go down. The bars step
 aside, what to do stands at the top all the time, a hand shows the gesture until she makes it.
 
 | Game | How it plays |
@@ -247,19 +271,25 @@ aside, what to do stands at the top all the time, a hand shows the gesture until
 | Fetch | A ring lies on the grass, each time in another place: flick the ball into it. The way of the flick says where, its speed how far. Tali brings back the ball, a sock, a stick, and a carrot for Lucky. Lucky and Tali change sides |
 | Hide and seek | She closes her eyes while he hides, then turns the camera round the whole world. He can't sit still: his ears pop up. Other bushes have other guests, and a wrong one costs a second, so looking first is quicker |
 | Football | Five kicks; the ball flies the way she flicks it. The goalie walks along the line and dives after it, remembers the side she used last, and from the third kick on he feints |
-| Tug of war | The best of three, and it's about rhythm: "Wait…" while Tali pulls, "PULL!" when he takes a breath (his breaths get shorter). Too early, and Lucky is out of breath. Whoever loses lands in the puddle |
+| Tug of war | The best of three, and it's about rhythm: "Wait…" while Tali pulls, "PULL!" when he takes a breath (his breaths get shorter). Too early, and Lucky is out of breath. Whoever loses lands in the puddle. From the second step the button no longer says when: she watches Tali, and he bluffs (a wink instead of puffs of breath) |
 | Dance-off | Tali dances in coloured light, she repeats it on the pads; a mistake: once more the same. After three stars the next dance is one move longer |
 | Treasure hunt | Tali sniffs at three heaps, his tail wags at the right one; from the second round on it wags at another one too, only shorter. Watching pays |
 | Race | From the side, over logs and rocks: a tap is a jump, a held finger a long one, for two logs close together. A clean jump and carrots give speed, a jump over nothing costs some; Tali keeps close |
 | Photo time | Lucky has a wish ("Catch us both laughing!", with a small picture); she waits for that moment among the funny faces. Three pictures, and she keeps the best one in the book |
 
-**Holiday games** (`js/arcade.js`, `js/holigames.js`): three for each holiday. One and a half to three minutes long, they speed up
+**Holiday games** (`js/arcade.js`, `js/holigames.js`): three for each holiday. A minute and a quarter to three minutes long, they speed up
 smoothly and in waves every 30 seconds, and count points: a combo of good catches or hits raises a multiplier (×2 from
 6, ×3 from 14, ×4 from 25) that a mistake resets; mistakes cost points but never end the game. The difficulty (easy,
 normal, hard: time, speed, how much comes and how many hazards) is chosen on the start card and remembered per game.
 The end card shows 0–3 stars against the game's target for that difficulty, the points and the best, and how many more
 are needed for the next star; **Again!** starts another one while the round has games left. The targets are measured with
-bots on the real code: tapping without looking gives two stars at most, a clumsy player gets two, a good one three.
+bots on the real code, one for each kind of player: somebody new to a game gets one or two stars on Easy, somebody used to
+it mostly two on every difficulty, a skilled player three on Normal and about every third round on Hard (in the shooters and
+Up to the Moon luck counts for more, so there the three are closer together). **Stars once earned stay** (`S.games.stars`):
+a target that changes takes none away, and when a game's own length or points change a new record begins and the old one is
+shown beside it. Hearts are counted against the targets of before 2.3 (`heart`), so a game gives as many as ever.
+A hand shows what to do when she hasn't touched the screen for three seconds, a power says in a word what it does, and a small ×1 says
+that the row is broken. What only floats behind never looks like a thing to catch.
 Covered (another app, the phone sideways), a game waits, and goes on after 3, 2, 1. A new best is
 celebrated. Hearts come from the points against the target, as before.
 
@@ -317,7 +347,7 @@ and a step towards the next belt (3 stamps per belt).
 - **18 decorations** (the trampoline, the treasure chest, the dinosaur egg, the swing, the hot-air balloon, the
   mushroom house and the telescope are super ones), **120 stickers in 12 albums** (a full album gives a special item;
   the farm album a cowboy hat, the jungle-and-dinos album a dino costume, the sky-and-magic album a wizard's hat; music headphones, sport a baseball cap, brainy a graduation cap),
-  **62 badges**, the English tab (jokes, tongue twisters, sayings).
+  **64 badges**, the English tab (jokes, tongue twisters, sayings).
 - Pacing, measured with a 60-day model of the real tables: all stickers in about 3 weeks; the last world in 4 weeks
   with two sessions a day and 6 weeks with one; the level items in 5–9 weeks. An hour a day earns only about twice
   what 12 minutes do. Two stickers in three come from the album closest to done, so the albums fill one after another

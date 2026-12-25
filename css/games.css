@@ -219,7 +219,7 @@
 /* a small phone: the whole card with its Start button on the screen, long rules too */
 @media (min-height: 621px) and (max-height: 700px) { .game-card .g-rules { font-size: 14px; line-height: 1.25; margin: 0; } .game-card .g-sub { font-size: 11px; line-height: 1.2; } .game-card .row { margin-top: 6px; } .game-card:has(.g-demo) h2 { margin: 2px 0; } }
 /* he is drawn whole: long ears and tall hats stand out of the picture's frame */
-.simon-lucky svg, .talk-lucky svg, .bgl-pic svg, .gc-lucky svg, .m-lucky svg { overflow: visible; }
+.simon-lucky svg, .bgl-pic svg, .gc-lucky svg, .m-lucky svg { overflow: visible; }
 /* Copy Lucky: the hearts, and what was wrong and right */
 .game-hud .g-lives { letter-spacing: 1px; font-size: 14px; padding: 0; background: none; box-shadow: none; } .g-lives .em { width: 1.1em; height: 1.1em; }
 .pad.wrong { animation: shake .4s; filter: grayscale(.8) brightness(.95); }
@@ -250,3 +250,15 @@
 .m-lucky.ps-stretch .paw-l { transform: translate(-60px, -112px) rotate(-164deg); } .m-lucky.ps-stretch .paw-r { transform: translate(60px, -112px) rotate(164deg); }
 @keyframes poseSway { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 2deg; } }
 @keyframes posePlane { 0%, 100% { rotate: -9deg; } 50% { rotate: -4deg; } }
+/* 2.3 games */
+/* the stars of each difficulty under its name: kept for good, so she sees what is still to win */
+.g-level .gl-stars { display: flex; gap: 1px; font-style: normal; line-height: 1; margin-top: 1px; }
+.g-level .gl-stars b { font-size: 13px; line-height: 1; color: #D9CCE2; }
+.g-level .gl-stars b.on { color: #F5A800; }
+/* the record from before the game changed, beside the new one */
+.g-best .g-was { display: inline-block; font-size: 12px; font-weight: 700; opacity: .85; margin-left: 8px; }
+.g-best .g-was:first-child { margin-left: 0; }
+/* Back and Done: as easy to hit as any other button */
+.game-card .btn.ghost { min-height: 44px; } .game-card .g-how { margin-top: 8px; }
+/* a small phone, the longest card (old record, next difficulty): still whole, Back too */
+@media (min-height: 621px) and (max-height: 700px) { .gc-in { max-height: calc(100dvh - env(safe-area-inset-top) - 116px); padding: 12px 16px 6px; } .game-card .row + .row { margin-top: 0; } .game-card .g-best { margin: 0 0 4px !important; line-height: 1.2; } }

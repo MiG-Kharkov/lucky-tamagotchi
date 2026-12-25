@@ -1,7 +1,7 @@
 // How a game goes, as a little moving picture on its card: a finger plays a few seconds of it, with the game's own
 // pictures (the holiday games bring theirs). One picture for each kind of game: catch, zap, tap-what-peeks, pairs,
 // copy-me, hop, the big run, fireworks, and the chat. No words, so it says the same in any language; the rules are under it.
-// kind: 'catch' | 'shoot' | 'whack' | 'pairs' | 'copy' | 'run' | 'bigrun' | 'fire' | 'talk'; t: the game's theme (or {})
+// kind: 'catch' | 'shoot' | 'whack' | 'pairs' | 'copy' | 'run' | 'bigrun' | 'fire'; t: the game's theme (or {})
 
 const bad = (e) => `<span class="gd-bad">${e}<i>✕</i></span>`;
 
@@ -11,7 +11,7 @@ export function cardDemo(kind, t = {}, me = '🐰') {
   switch (kind) {
     case 'catch':
       // the basket follows the finger under a good thing; the bad one falls past
-      html = `<span class="gd-a gd-item">${good || '🥕'}</span>${bad(nope || '🍕')}<span class="gd-a gd-basket">${t.basket || me}</span><span class="gd-a gd-yes">+5</span><span class="gd-hand">👆</span>`;
+      html = `<span class="gd-a gd-item">${good || '🥕'}</span>${bad(nope || '🍕')}<span class="gd-a gd-basket">${t.basket || me}</span><span class="gd-a gd-yes">+10</span><span class="gd-hand">👆</span>`;
       break;
     case 'shoot':
       // the finger is held and moved: many small shots. Lifted, he gathers a big one, and it breaks what the small ones can't
@@ -46,9 +46,6 @@ export function cardDemo(kind, t = {}, me = '🐰') {
       break;
     case 'dig':
       html = `<span class="gd-earth"></span><span class="gd-a gd-tun"></span><span class="gd-hole"></span><span class="gd-a gd-car">🥕</span><span class="gd-digme">${me}</span><span class="gd-hand">👆</span>`;
-      break;
-    case 'talk':
-      html = `<span class="gd-q">Hi! 👋</span><span class="gd-opt o1">Hello!</span><span class="gd-opt o2">Thank you!</span><span class="gd-a gd-yes">✓</span><span class="gd-hand">👆</span>`;
       break;
     default:
       return '';
@@ -197,11 +194,6 @@ export const HOWTO_CSS = `
 @keyframes gdBurst { 0%, 45% { opacity: 0; transform: scale(.3); } 52% { opacity: 1; transform: scale(1.2); } 80% { opacity: .9; transform: scale(1.4); } 90%, 100% { opacity: 0; } }
 @keyframes gdTapF { 0%, 18% { left: 150px; top: 116px; transform: none; } 40% { left: 112px; top: 34px; transform: none; } 45% { transform: scale(.8); } 50%, 60% { left: 112px; top: 34px; transform: none; } 80%, 100% { left: 150px; top: 116px; } }
 /* chat */
-.d-talk .gd-q { left: 12px; top: 10px; font-size: 18px; font-weight: 800; background: #fff; border-radius: 14px; padding: 6px 12px; box-shadow: var(--shadow); }
-.d-talk .gd-opt { top: 60px; font-size: 15px; font-weight: 800; background: #fff; border-radius: 12px; padding: 7px 10px; box-shadow: 0 3px 0 #0001; color: var(--ink); }
-.d-talk .o1 { left: 12px; animation-name: gdRight; } .d-talk .o2 { left: 104px; }
-.d-talk .gd-yes { left: 78px; top: 40px; animation-name: gdPop; }
-.d-talk .gd-hand { left: 30px; top: 116px; animation-name: gdTapT; }
 @keyframes gdRight { 0%, 50% { box-shadow: 0 3px 0 #0001; } 56%, 88% { box-shadow: 0 0 0 3px #3DBA63; } }
 @keyframes gdTapT { 0%, 25% { top: 116px; transform: none; } 45% { top: 76px; transform: none; } 50% { transform: scale(.8); } 55%, 70% { top: 76px; transform: none; } 90%, 100% { top: 116px; } }
 `;

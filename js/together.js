@@ -43,6 +43,7 @@ export const LINES = {
     tgKeeper: [['Я вратарь! Ни один мяч не пройдёт!', "I'm the goalie! No ball gets past me!"]],
     tgKeeperKnows: [['Ага! Я запомнил твой угол!', 'Aha! I remember your corner!']],
     tgTugGo: [['Р-р-р! Шарфик мой!', 'Grrr! The scarf is mine!']],
+    tgTugTrick: [['Ха! Попалась!', 'Ha! Fooled you!']],
     tgDanceShow: [['Смотри и повторяй!', 'Watch and copy!']],
     tgDigGo: [['Копаю-копаю! Тут что-то есть!', "Digging, digging! There's something here!"]],
     tgRaceGo: [['На старт! Внимание! Марш!', 'Ready! Steady! Go!']],
@@ -129,5 +130,18 @@ export const TALI_CSS = `
 @keyframes tgSneak { from { transform: translateX(120%) scaleY(.8); } 70% { transform: translateX(10%) scaleY(.8); } to { transform: none; } }
 .dog-body.tgNap { animation: tgNap 6s ease-in-out; transform-origin: 50% 100%; }
 @keyframes tgNap { 10%, 90% { transform: rotate(-8deg) scaleY(.9); } }
+/* the games: how the rounds went, the end card, her step in the list */
+.tg-dots .no { background: #E2313B; } .tg-dots .half { background: #FFC93A; }
+.tg-end { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #2E1D4a4d; animation: tgFade .3s; }
+.tg-end .game-card { position: relative; left: auto; top: auto; transform: none; margin: 0; text-align: center; }
+.tg-step { display: inline-block; padding: 4px 12px; border-radius: 12px; background: #F4ECF7; color: var(--ink); font-size: 14px; font-weight: 800; }
+.game-card .tg-next { margin: 4px 0 6px; font-size: 15.5px; font-weight: 700; color: var(--ink); text-wrap: balance; } .tg-next small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 550; color: var(--muted); }
+.tg-end .game-card .btn { min-height: 48px; }
+/* from step two the button never says when: always lit, and the puffs are drawn on white too */
+.tg-tug.watch { background: linear-gradient(#FFF3B0, #FFC93A); box-shadow: 0 8px 0 #DB9E12, 0 16px 26px #2814324d; } .tg-tug.watch i { opacity: 1; }
+.tg-how .em { filter: drop-shadow(0 0 1px #5B4A78) drop-shadow(0 0 1px #5B4A78); }
+/* the name stays in the middle: the stars are up in the corner */
+.game-item:not(.game-big):has(.gi-best) .gi-text { padding-right: 0; }
+.gi-eased { position: relative; font-size: 12px; font-weight: 700; color: #3E2350; opacity: .85; }
 .dog-wear { position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%); font-size: calc(var(--dw, 120px) * .32); pointer-events: none; animation: popIn .4s cubic-bezier(.3, 1.6, .5, 1); }
 `;

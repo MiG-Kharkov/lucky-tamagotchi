@@ -30,7 +30,8 @@ const listOf = async (c) => (await (await c.match(LIST) || await c.match(PART))?
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
-    const res = await get(LIST, CACHE, (b) => JSON.parse(new TextDecoder().decode(b)).build === CACHE), { files } = await res.clone().json(), c = await caches.open(CACHE);
+    const res = await get(LIST, CACHE, (b) => JSON.parse(new TextDecoder().decode(b)).build === CACHE), { files } = await res.clone().json();
+    let c = await caches.open(CACHE);
     // what is in the phone already, by hash: the versions before, and what came of this one before the network dropped
     const have = new Map();
     for (const k of (await caches.keys()).filter((x) => x.startsWith('lucky-') && x !== AUDIO)) {
@@ -38,11 +39,15 @@ self.addEventListener('install', (e) => {
       for (const [f, h] of Object.entries(await listOf(old))) if (!have.has(h) || k === CACHE) have.set(h, [old, f]);
     }
     await c.put(PART, res.clone());
+    // Safari can keep a cache that was cut off half way by its name only: what is put into it is lost, and the new version
+    // would never come. Then it is made anew.
+    if (!(await c.match(PART))) { await caches.delete(CACHE); c = await caches.open(CACHE); await c.put(PART, res.clone()); }
     await each(Object.entries(files), 8, async ([f, h]) => {
       const was = have.get(h), hit = was && (await was[0].match(was[1]));
       if (hit && was[0] === c && was[1] === f) return;
       await c.put(f, hit || (await get(f, h, async (b) => (await sha(b)) === h)));
     });
+    if ((await c.keys()).length < Object.keys(files).length) { await caches.delete(CACHE); throw new Error('files were lost on the way'); } // the next start begins again
     await c.put('./', (await c.match('./index.html')).clone());
     await c.put(LIST, res); // last: a cache with its list is a whole version
     await c.delete(PART);

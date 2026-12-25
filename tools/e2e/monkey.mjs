@@ -29,7 +29,7 @@ const look = (p) => p.evaluate(() => {
     hearts: S.level * 1e4 + S.hearts, layout: JSON.stringify(S.layout), bg: S.bg, stickers: S.stickers.length, level: S.level };
 });
 // the way back that a child has: what looks like ✕, ◀, Done, OK
-const OUT = ['.pw-cancel', '.overlay.show .g-exit', '.overlay.show .g-done', '.overlay.show .m-exit', '.overlay.show .x', '.overlay.show .btn:not(:disabled)', '.modal.show .x', '.modal.show .btn.ghost:not(:disabled)', '.modal.show .btn:not(:disabled)', '.modal.show button:not(:disabled)', '.sheet .x', '.tg-exit', '#actions .back', '.tray-done', '.act[data-id="back"]'];
+const OUT = ['.pw-cancel', '.cm-x', '.overlay.show .g-exit', '.overlay.show .g-done', '.overlay.show .m-exit', '.overlay.show .x', '.overlay.show .btn:not(:disabled)', '.modal.show .x', '.modal.show .btn.ghost:not(:disabled)', '.modal.show .btn:not(:disabled)', '.modal.show button:not(:disabled)', '.sheet .x', '.tg-exit', '#actions .back', '.tray-done', '.act[data-id="back"]'];
 async function home(p) {
   for (let i = 0; i < 26; i++) {
     const s = await look(p);

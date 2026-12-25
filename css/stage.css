@@ -420,6 +420,40 @@ body.editing .own-bed { pointer-events: none; z-index: 1; } body.editing .surpri
 .mind-thing.dreamy b { position: absolute; right: 8px; top: 4px; color: var(--pink); font-size: 24px; line-height: 1; }
 .mind-thing.dreamy i { position: absolute; left: 4px; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: #fff; } .mind-thing.dreamy i + i { left: -9px; bottom: -20px; width: 9px; height: 9px; }
 
-/* the phrase of the day: he says it himself */
-.ph-art { position: relative; width: 170px; margin: 26px auto 6px; } .ph-art .lucky-svg { width: 100%; display: block; overflow: visible; }
-.ph-art span { position: absolute; right: -54px; top: -18px; font-size: 52px; line-height: 1; padding: 10px 12px; border-radius: 30px 32px 30px 8px; background: #fff; box-shadow: 0 6px 16px rgba(80, 40, 120, .16); animation: dreamFloat 3s ease-in-out infinite; }
+/* ---------- hand to paw (touch.js) ---------- */
+.sh-pad { position: absolute; z-index: 9; touch-action: none; border-radius: 40px; } .sh-pad.round { border-radius: 50%; }
+.sh-full { z-index: 9; }
+.sh-ring { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .95); box-shadow: 0 0 0 3px rgba(255, 95, 162, .55), 0 0 26px 6px rgba(255, 220, 120, .75); z-index: 8; pointer-events: none; font-style: normal; font-size: 34px; display: grid; place-items: center; animation: shRing 1s ease-in-out infinite; }
+.sh-ring:not(:empty) { align-items: start; } .sh-ring:not(:empty)::first-line { line-height: 0; }
+@keyframes shRing { 50% { scale: 1.1; opacity: .75; } }
+.sh-ring.small { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
+.sh-ring.here { animation: shHere .5s ease-out; } @keyframes shHere { 40% { scale: 1.45; } }
+.sh-tap { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 3px solid #fff; z-index: 10; pointer-events: none; animation: shTap .36s ease-out forwards; }
+@keyframes shTap { from { scale: .35; opacity: .95; } to { scale: 1.3; opacity: 0; } }
+.sh-arrow { position: absolute; z-index: 10; font-style: normal; font-size: 46px; margin: -23px 0 0 -23px; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(40, 20, 60, .45)); }
+.sh-arrow.up { animation: shAup 1s ease-in-out infinite; } .sh-arrow.down { animation: shAdown 1s ease-in-out infinite; } .sh-arrow.side { animation: shAside 1s ease-in-out infinite; }
+@keyframes shAup { from { translate: 0 60px; } 70%, to { translate: 0 -60px; } } @keyframes shAdown { from { translate: 0 -60px; } 70%, to { translate: 0 60px; } } @keyframes shAside { from { translate: -70px 0; } 70%, to { translate: 70px 0; } }
+.care-steps .mir, .sh-slot .mir { display: inline-block; transform: scaleX(-1); font-weight: 400; }
+.scene.shaking .loc-arrow { display: none; }
+.ball-n.five-n { transform: translate(-50%, -50%); margin: 0; font-size: 46px; color: #FF5FA2; text-shadow: 0 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 4px 12px rgba(80, 30, 100, .45); }
+.train-row .act.clicker { flex: 2.4 1 0; }
+.act.sh-slot .a-name { font-size: 15px; letter-spacing: -1px; white-space: nowrap; overflow: hidden; }
+.act.clicker.go { animation: clickNow .9s ease-in-out infinite; }
+.act.clicker.now { animation: clickNow .45s ease-in-out infinite; box-shadow: 0 0 0 4px #fff, 0 0 22px 8px rgba(255, 210, 63, .9); } @keyframes clickNow { 50% { transform: scale(1.04); } }
+/* his nose on the glass, when he boops her */
+.nose-print { position: absolute; left: 50%; top: 46%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 170, 190, .5) 0 20%, rgba(255, 255, 255, .45) 34%, rgba(255, 255, 255, 0) 70%); z-index: 30; pointer-events: none; animation: noseP 2.4s ease-out forwards; }
+@keyframes noseP { from { scale: .4; opacity: 0; } 12% { scale: 1.1; opacity: 1; } 60% { opacity: .8; } to { opacity: 0; } }
+
+/* ---------- the hairdryer (main.js startDry) ---------- */
+.care-tool.flip .dryer { scale: -1 1; } .care-tool.held .dryer { animation: dryerHum .12s linear infinite; } @keyframes dryerHum { 50% { translate: 1px -1px; } }
+.lucky.wetfur .lucky-svg { filter: brightness(.9) saturate(1.180) contrast(1.040); }
+.lucky .l-art { transition: scale .3s ease-out; } .lucky.wetfur .l-art { transform-origin: 50% 96%; scale: calc(.95 + var(--fluff, 0) * .2) calc(.97 + var(--fluff, 0) * .1); }
+.lucky.shiver { animation: shiverWet .11s linear 6; } @keyframes shiverWet { 25% { translate: -1.500% 0; } 75% { translate: 1.500% 0; } }
+.lucky.wind-r .ear-l { animation: earWindR .19s ease-in-out infinite alternate; } .lucky.wind-r .ear-r { animation: earWindRs .17s ease-in-out infinite alternate; }
+.lucky.wind-l .ear-r { animation: earWindL .19s ease-in-out infinite alternate; } .lucky.wind-l .ear-l { animation: earWindLs .17s ease-in-out infinite alternate; }
+@keyframes earWindR { from { transform: rotate(30deg); } to { transform: rotate(58deg); } } @keyframes earWindRs { from { transform: rotate(6deg); } to { transform: rotate(17deg); } }
+@keyframes earWindL { from { transform: rotate(-30deg); } to { transform: rotate(-58deg); } } @keyframes earWindLs { from { transform: rotate(-6deg); } to { transform: rotate(-17deg); } }
+.lucky.fluffball .l-art { transform-origin: 50% 96%; animation: fluffball 2.300s ease-in-out; } @keyframes fluffball { 0% { scale: 1.140 1.060; } 14% { scale: 1.340 1.120; } 24% { scale: 1.260 1.090; } 34% { scale: 1.310 1.110; } 85% { scale: 1.280 1.100; } 100% { scale: 1; } }
+.lucky.fluffball .lucky-svg { animation: fluffGlow 2.300s ease-in-out; } @keyframes fluffGlow { 0%, 100% { filter: none; } 20%, 85% { filter: drop-shadow(0 0 5px rgba(255, 214, 170, .95)) drop-shadow(0 0 9px rgba(255, 224, 190, .8)); } }
+.float.soap.pic.fluffbit { background-image: url(../img/care/fluff0.webp); width: 24px; height: 24px; } .float.soap.pic.fluffbit.big { background-image: url(../img/care/fluff1.webp); width: 34px; height: 34px; }
+.cr-wet { transition: opacity .2s; } .cr-wet > g > path { animation: wetDrip 1.400s ease-in-out infinite; } @keyframes wetDrip { 50% { translate: 0 3px; } }

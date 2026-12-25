@@ -49,6 +49,8 @@ Offline mode needs https, so this is only for quick checks.
 | `js/gamekit.js` | Lucky as one picture for a canvas, icons for canvases |
 | `js/antics.js` | Gestures (tap / double / long / stroke / swipe) and the scene antics: what every thing does and how Lucky joins in, props, the scene tools (`kit`) |
 | `js/tricks.js` | Lucky's tricks: the ways he answers each touch on each part of him, and the rare big tricks |
+| `js/touch.js` | Hand to paw: high fives in a row, their own handshake (made up, remembered, performed), its pad over Lucky |
+| `js/comics.js`, `js/comicstrips.js` | Lucky's comics: the shelf, the reader, the maker; and the twelve comics (pictures, bubbles, endings) |
 | `js/ninja.js` | The ninja mission screen: counting, holds, sneak and freeze dance, hunts, look and make |
 | `js/missions.js` | Mission list, skills and the pick grids (with English words) |
 | `js/jokes.js` | Tali's jokes: question/answer and knock-knock, with Lucky's reaction and comment |
@@ -57,7 +59,7 @@ Offline mode needs https, so this is only for quick checks.
 | `js/arcade.js` | The holiday games' engine: a canvas core (loop that pauses when hidden, touch, emoji sprites, sparkles, time bar) and the kinds: shooter, catcher, whack, fireworks, runner; difficulties |
 | `js/holigames.js` | The holiday games: three per holiday, each a kind with a theme (pictures, sounds, hazards, boss) and its point targets |
 | `js/state.js` | Saved state, stat decay, daily limits, levels, mood tiers, parent password storage, Turbo snapshot |
-| `js/i18n.js` | All texts as `[ru, en]` pairs: UI strings, Lucky's lines, jokes, missions, phrases, talk-game dialogues |
+| `js/i18n.js` | All texts as `[ru, en]` pairs: UI strings, Lucky's lines, jokes, missions |
 | `js/dialogs.js` | Lucky's questions with answer choices, stories, riddle frog |
 | `js/wardrobe.js` | 48 outfit items: slots, levels, and the drawn layers behind the rendered ones |
 | `js/content.js` | Worlds, decorations, sticker albums, badges |
@@ -150,7 +152,7 @@ are the quieter looks of earlier versions, still reachable in Turbo previews). `
 (`updateEvent`: the scene is redrawn only when the look changes) and sets `body.ev-<id>` plus `ev-s1`…`ev-s4`.
 
 - The child's birthday is a holiday too: its date is `CONFIG.child.birthday` (`[month, day]`, no year: the game never
-  knows or says her age). The phrase of the day "When is your birthday?" is built from the same date.
+  knows or says her age).
 - **When two are on at once** (`eventOn`): a holiday's day beats the days after one, and those beat the days before;
   then `prio` (Songkran and Independence Day have 1, so a late Easter keeps its days), then the nearer one. New Year
   stays one day after 1 January so the birthday can start on the 3rd.
@@ -199,10 +201,10 @@ are the quieter looks of earlier versions, still reachable in Turbo previews). `
 ## Voices
 
 Lines are pre-recorded with Google Cloud Text-to-Speech, Chirp 3 HD voices: Lucky is **Fenrir**,
-Tali is **Orus**, the frog is **Charon**. 4,953 MP3 files, ~61 MB. If a line has no clip
+Tali is **Orus**, the frog is **Charon**. 5,245 MP3 files, ~64 MB. If a line has no clip
 (a new line, or a changed name), the game automatically uses the device's built-in voice.
 
-- **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/jokes.js`, `js/english.js` or `js/missions.js`, run `node tools/gen-voices.mjs`.
+- **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/comicstrips.js`, `js/mindlines.js`, `js/jokes.js`, `js/english.js` or `js/missions.js`, run `node tools/gen-voices.mjs`.
   It records only new and changed lines and removes clips that are no longer used.
   The Google key is read from `.env.local` (`GOOGLE_TTS_KEY=...`). This file is git-ignored.
   Never commit or share it.
@@ -268,16 +270,19 @@ The checks are in `tools/e2e` (Playwright with the installed Chrome; `BROWSER=we
 ```bash
 cd tools/e2e && npm i
 node smoke.mjs        # start, care, talk, place, play, every sheet, small and big phones
+node touch.mjs        # high fives, the handshake, the same place touched again and again, the hairdryer
+node comics.mjs       # the comics: every ending, her own words, her own comic, every picture there and every word in its bubble
 node mind.mjs         # his wishes, calling him, the ball, the book
 node stories.mjs      # all ten stories, each solved with its gesture
 node pace.mjs         # the first minutes after opening: how much happens, nothing opens by itself
 node tali.mjs         # his visit from the first step to the last
 node together.mjs     # the eight games with Tali, each played to the end
-node games.mjs        # the big games, a bot plays; leaving, being tired
+node brain.mjs        # the four thinking games on every difficulty, their demos, the hint and when it's offered
+node games.mjs        # the big games, a bot plays; leaving, being tired; `themes`: every holiday game to its end card
 node digboards.mjs    # every board of Carrot Tunnels can be solved
 node saves.mjs        # games saved by earlier versions lose nothing
 node offline.mjs      # no network, a cut-off download, an update
-node upgrade.mjs      # the step from 1.21.1 to this version with a real save
+node upgrade.mjs      # the step from 1.21.1 to this version with a real save (`upgrade.mjs v2.2.0`: from that one)
 node things.mjs       # moving things: the camera, the edge of the screen, holiday things, Lucky's way to them, two fingers
 node limits.mjs       # nothing is closed to her: long play, waking him at night, Tali's list; and the parents' strict breaks
 node time.mjs          # the clock: midnight, dates put ahead and back, a closed game, two copies, a full storage

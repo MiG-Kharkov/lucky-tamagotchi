@@ -3,7 +3,7 @@
 // mushrooms throw him up to the stars, a bone calls Tali to run along and pick up what is left behind, and a burrow is
 // a short cut into another world. A bump costs a little, nothing ends the run but the clock.
 //   run(ctx) → { stop() → points, cleanup() }
-import { core, hud, multOf, playSfx, clamp, rnd, pickW, one, peek } from './arcade.js';
+import { core, hud, multOf, broken, playSfx, clamp, rnd, pickW, one, peek } from './arcade.js';
 import { image } from './gamekit.js';
 import { SPRITES } from './sprites.js';
 import { lane, band, path, runner, shadow as shade, canRun } from './lane.js';
@@ -80,7 +80,7 @@ export function run(ctx) {
   const puff = (n) => A.burst(PX() * u - 20 * u, gy - P.y * u, ['#ffffff', '#EDE3D2'], n, { speed: 70, size: 16, life: 0.4, gravity: 60 });
   peek(() => ({ kind: 'run', A, P, T, things, points, dist, leg, route, px: PX(), jump, slide: () => { P.slide = 0.75; }, hold: (v) => { hold = v; } }));
 
-  function bump() { P.stun = 0.8; combo = 0; points = Math.max(0, points - 10); A.float(PX() * u, sy(P.y + 130), '−10', '#FF9C9C', 26); A.shake = 0.22; playSfx(ctx, 'bonk'); }
+  function bump() { P.stun = 0.8; combo = broken(A, combo, PX() * u, sy(P.y + 175)); points = Math.max(0, points - 10); A.float(PX() * u, sy(P.y + 130), '−10', '#FF9C9C', 26); A.shake = 0.22; playSfx(ctx, 'bonk'); }
   function take(t, byTali) {
     t.done = true;
     if (t.bone) { T.on = 11; T.x = -260; playSfx(ctx, 'bark'); ctx.speak?.(RUN_LINES.tali); A.float(sx(t.x), sy(t.y + 40), '🦴', '#fff', 34); return; }

@@ -38,7 +38,7 @@ const DO = {
     for (const k of ['wash', 'brush', 'nest', 'train', 'checkup']) for (const b of ['#lvlCard', '#menuBtn']) {
       if (k === 'checkup') await p.evaluate(() => window.game.checkup()); else await care(p, k); await sleep(k === 'checkup' ? 1500 : 1300);
       const m = await mode(p); await tap(p, b); await sleep(700);
-      const s = await p.evaluate(() => ({ m: window.game.now().mode, open: !!document.querySelector('.sheet-wrap.show, #sheetWrap.show, #menu.show, #menu:not([hidden])'), left: document.querySelectorAll('.care-tool:not(.away), .how-hand, .vet-spot, .nest-pad').length }));
+      const s = await p.evaluate(() => ({ m: window.game.now().mode, open: !!document.querySelector('.sheet-wrap.show, #sheetWrap.show, #menu.show, #menu:not([hidden])'), left: document.querySelectorAll('.care-tool:not(.away), .cr-wet, .how-hand, .vet-spot, .nest-pad').length }));
       R.ok(m !== 'main' && s.m === 'main' && s.open && !s.left, `out: ${b} works in the middle of ${k} (${m}→${s.m}, left ${s.left})`);
       await p.evaluate(() => { document.querySelector('#sheet .x')?.click(); }); await sleep(300); if (b === '#menuBtn') await tap(p, b); await idle(p); await sleep(400);
     }

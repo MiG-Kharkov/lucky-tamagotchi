@@ -140,26 +140,11 @@ input, select { font: inherit; }
 .stk { aspect-ratio: 1; display: grid; place-items: center; font-size: 30px; border-radius: 16px; background: #F4ECF7; color: #D8C6DB; font-weight: 800; }
 .stk.on { background: #fff; box-shadow: var(--shadow); }
 
-.phrase { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
-.phrase .big-emoji { text-align: center; }
 .say-line { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); font-size: 18px; font-weight: 700; }
 .say-line .spk { margin-left: auto; font-size: 18px; opacity: .8; }
 .flag { flex: none; font-size: 11px; font-weight: 800; color: #fff; background: var(--purple); border-radius: 8px; padding: 3px 6px; }
-.ga { display: flex; align-items: center; gap: 10px; background: #E9FBEF; border-radius: 18px; padding: 10px 14px; }
-.ga .flag { background: #3BAA66; font-size: 16px; }
-.quiz-box { margin-top: 14px; text-align: center; }
-.quiz { display: flex; flex-direction: column; gap: 8px; text-align: left; }
 /* the Russian under an English line: small, heard only when tapped */
 .say-sub { display: block; width: 100%; min-height: 40px; text-align: left; background: none; padding: 8px 14px; font-size: 14.5px; font-weight: 600; color: var(--muted); }
-.quiz-q { font-size: 16px; }
-.quiz-clue { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 8px 12px; box-shadow: var(--shadow); }
-.quiz-clue .big { font-size: 34px; }
-.quiz-clue .say-sub { padding: 6px 0; }
-.opt .spk { float: right; opacity: .7; }
-.opt { background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); font-weight: 600; text-align: left; font-size: 15.5px; }
-.opt.right { background: #DDF7E6; box-shadow: 0 0 0 2px #3BAA66; }
-.opt.wrong { background: #FFE1E6; }
-.q-res { text-align: center; margin-top: 6px; }
 
 .form { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; background: #fff; border-radius: var(--radius); padding: 6px 14px; box-shadow: var(--shadow); }
 .form label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #F4ECF7; font-weight: 600; font-size: 15px; }
@@ -345,18 +330,6 @@ body.covered #app { visibility: hidden; }
 .simon-grid.many { grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(94%, 380px); }
 .simon-grid.many .pad { border-radius: 20px; font-size: min(9vw, 36px); }
 
-.talk { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 76px 18px 30px; }
-.talk-lucky { width: min(34%, 140px); }
-.talk-lucky svg { width: 100%; }
-.talk-q { position: relative; background: #fff; border-radius: 22px; padding: 14px 18px; font-size: 20px; font-weight: 800; box-shadow: var(--shadow); max-width: 100%; }
-.talk-q::before { content: ""; position: absolute; left: 50%; top: -9px; width: 18px; height: 18px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
-.talk-hint { font-size: 14px; font-weight: 700; color: var(--purple); padding: 4px 10px; }
-.talk-hint[hidden] { display: none; }
-.talk-tr { font-size: 15px; color: var(--muted); font-weight: 600; }
-.talk-opts { display: flex; flex-direction: column; gap: 10px; width: min(100%, 400px); margin-top: 4px; }
-.talk-opt { background: #fff; border-radius: 18px; padding: 14px 16px; font-size: 17px; font-weight: 700; box-shadow: 0 4px 0 #E6D6EA; text-align: left; }
-.talk-opt.right { background: #DDF7E6; box-shadow: 0 0 0 3px #3BAA66; }
-.talk-opt.wrong { background: #FFE1E6; opacity: .7; animation: shake .4s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 
@@ -1271,10 +1244,24 @@ body.ev-ukraine.ev-s3 { --ev-deco: "🌻"; background: radial-gradient(circle at
 @keyframes shyR { 15%, 85% { transform: translate(4px, -62px) rotate(-24deg); } }
 .lucky.tilt .head { animation: listenTilt 1.4s ease-in-out; }
 .lucky.highfive .paw-r { animation: highFive 1s ease-in-out; }
-@keyframes highFive { 25%, 70% { transform: translate(28px, -72px) rotate(-12deg) scale(1.35); } 35% { transform: translate(30px, -76px) rotate(-6deg) scale(1.45); } }
+@keyframes highFive { 18%, 72% { transform: translate(46px, -40px) rotate(30deg) scale(1.75, 1.9); } 32% { transform: translate(41px, -31px) rotate(48deg) scale(1.55, 1.6); } }
 .lucky.highten .paw-r { animation: highFive 1s ease-in-out; }
 .lucky.highten .paw-l { animation: highFiveL 1s ease-in-out; }
-@keyframes highFiveL { 25%, 70% { transform: translate(-28px, -72px) rotate(12deg) scale(1.35); } 35% { transform: translate(-30px, -76px) rotate(6deg) scale(1.45); } }
+@keyframes highFiveL { 18%, 72% { transform: translate(-46px, -40px) rotate(-30deg) scale(1.75, 1.9); } 32% { transform: translate(-41px, -31px) rotate(-48deg) scale(1.55, 1.6); } }
+/* hand to paw (touch.js): a paw held up at the side of his head, the slap, and the quick moves of a handshake */
+.lucky.up-r .paw-r { transform: translate(46px, -40px) rotate(30deg) scale(1.75, 1.9); transition: transform .15s ease-out; }
+.lucky.up-l .paw-l { transform: translate(-46px, -40px) rotate(-30deg) scale(1.75, 1.9); transition: transform .15s ease-out; }
+.lucky.slap-r .paw-r { animation: slapR .32s ease-out; } .lucky.slap-l .paw-l { animation: slapL .32s ease-out; }
+@keyframes slapR { 0%, 100% { transform: translate(46px, -40px) rotate(30deg) scale(1.75, 1.9); } 28% { transform: translate(38px, -26px) rotate(58deg) scale(1.45, 1.5); } }
+@keyframes slapL { 0%, 100% { transform: translate(-46px, -40px) rotate(-30deg) scale(1.75, 1.9); } 28% { transform: translate(-38px, -26px) rotate(-58deg) scale(1.45, 1.5); } }
+.lucky.sh-nose .head { animation: shNose .38s ease-out; } @keyframes shNose { 35% { transform: translateY(5px) scale(1.05, .93); } }
+.lucky.sh-tummy { transform-origin: 50% 100%; animation: shTummy .4s ease-out; } @keyframes shTummy { 25% { scale: 1.08 .95; } 60% { scale: .97 1.03; } }
+.lucky.sh-ear .ear-l { animation: earUpL .42s ease-out; } .lucky.sh-ear .ear-r { animation: earUpR .42s ease-out; }
+.lucky.sh-up { animation: shUp .42s ease-out; } @keyframes shUp { 40% { translate: 0 -15%; scale: .97 1.05; } 85% { scale: 1.05 .95; } }
+.lucky.sh-down { transform-origin: 50% 100%; animation: shDown .42s ease-out; } @keyframes shDown { 40% { scale: 1.16 .74; } 80% { scale: .98 1.04; } }
+.lucky.sh-side { animation: shSide .42s ease-in-out; } @keyframes shSide { 50% { scale: -1 1; translate: 0 -5%; } }
+.lucky.sh-wink .head { animation: listenTilt .7s ease-in-out; }
+.lucky.hidenose .paw-l { transform: translate(10px, -64px) rotate(22deg) scale(1.2); } .lucky.hidenose .paw-r { transform: translate(-10px, -64px) rotate(-22deg) scale(1.2); }
 .lucky.pawshake .paw-r { animation: pawShake 1.4s ease-in-out; }
 @keyframes pawShake { 15%, 85% { transform: translate(10px, -22px) scale(1.5); } 30%, 60% { transform: translate(10px, -30px) scale(1.5); } 45%, 75% { transform: translate(10px, -14px) scale(1.5); } }
 .lucky.loaf { animation: loaf 2.6s ease-in-out; transform-origin: 50% 100%; }
@@ -1628,8 +1615,8 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 .bubble.tighter .b-sub { font-size: 11.5px; }
 /* the best score in the Play list keeps clear of the game's name */
 .game-item:has(.gi-best) .gi-text { padding-right: 56px; }
-/* Collection and the phrase of the day keep one height: the tabs and the quiz don't make the sheet jump */
-.sheet:has(.coll-tabs), .sheet:has(.quiz-box) { height: 86%; }
+/* The collection keeps one height: its tabs don't make the sheet jump */
+.sheet:has(.coll-tabs) { height: 86%; }
 /* Home tiles in Collection are one height */
 .tile-art.dec-tile { min-height: 0; overflow: hidden; }
 .tile-art.dec-tile svg { width: 80%; height: 100%; }
@@ -1772,5 +1759,3 @@ body .lucky.napping:has(.cr-in) { animation: none; } .lucky.napping:has(.cr-in) 
 /* the places of a world: arrows at the scene's sides */
 .scene.has-dog .checkup-bag { right: auto; left: 6%; }
 /* the care row while Lucky naps: the buttons look asleep too */
-/* the quiz on its own: the phrase card steps aside */
-.phrase.quizzing { display: none; }

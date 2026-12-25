@@ -18,6 +18,7 @@ the phone only shows pictures: real fur, grass and light, and nothing to compute
 | `grade.mjs` | dusk and night made from the day's pictures, for a world whose own aren't rendered |
 | `thumbs.mjs` | the small pictures of the worlds in the Collection (only the world: words, buttons and guests are hidden) |
 | `softedge.mjs` | melts the straight side of a cloud that the edge of the picture has cut |
+| `holes.mjs` | fills the black left on the ground under the things that stand on it (the running and holiday games draw the ground alone); it belongs to the worlds she can run through: `img/<world>-day/ground.webp` |
 | `appicon.mjs` | the app's icon and the bunny of the waking-up screen, from Lucky as the game draws him |
 
 ## A world

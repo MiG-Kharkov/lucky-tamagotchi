@@ -127,3 +127,23 @@ export const NOT_FOR_BUNNIES = [
   ['🍞', ['Хлеб', 'Bread'], ['Хлеб нам не подходит: животик заболит.', "Bread isn't good for us: it gives a tummy ache."]],
 ];
 export const NO_SHAKE = [['Нет-нет! Это мне нельзя.', 'No, no! Not for me.']];
+
+// high fives in a row and their own handshake (touch.js)
+export const TOUCH = {
+  five: [['Дай пять!', 'High five!'], ['Ещё разок!', 'One more!'], ['Есть!', 'Got it!']],
+  tooSlow: [['Не успела!', 'Too slow!'], ['Мимо! Хи-хи!', 'Missed me! Hee hee!']],
+  fiveEnd: [['Всё, лапы горят!', 'My paws are on fire!'], ['Стоп, стоп, ты победила!', 'OK, OK, you win!']],
+  offer: [['А давай придумаем рукопожатие? Только наше!', 'Shall we make up a handshake? Just ours!']],
+  need: [['Хотя бы три движения!', 'Three moves at least!']],
+  start: [['Касайся меня или смахивай. Я запомню каждое движение!', "Tap me or swipe me. I'll remember every move!"]],
+  more: [['Хм, неплохо! А дальше?', 'Ooh, not bad! And then?'], ['Мне нравится! Что ещё?', 'I like it! What else?']],
+  full: [['Шесть! Больше в лапы не влезет.', "Six! That's all my paws can hold."]],
+  finish: [['А мой финал? Выбирай!', 'And my big finish? You pick!']],
+  together: [['А теперь вместе, с самого начала!', 'Now together, from the top!']],
+  done: [['Наше! И больше ничьё.', "That's ours! Nobody else's."], ['Идеально!', 'Nailed it!'], ['Никто так не умеет!', 'Nobody does it like us!']],
+  fast: [['Ого! Не пальцы, а молния!', 'Whoa! Lightning fingers!']],
+  forget: [['Стой, стой… а что дальше?', "Wait, wait… what's next?"]],
+  recall: [['Точно! Вот это!', 'Right! That one!']],
+  wrong: [['Хи-хи, не то!', 'Hee hee, not that one!'], ['Почти. Смотри, где светится!', 'Close. Look where it glows!']],
+  notYou: [['Ты точно {name}? Подозрительно…', 'Are you really {name}? Suspicious…']],
+};

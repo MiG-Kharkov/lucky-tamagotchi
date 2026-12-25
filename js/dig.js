@@ -3,7 +3,7 @@
 // Four boards a game, no clock; the next game goes on from the board after (the boards and how things roll: digboard.js).
 //   dig(ctx) → { stop() → points, cleanup() }; a board is worth up to 100 points
 import { core, playSfx, clamp, peek, rrect } from './arcade.js';
-import { bake, paint, image, sprite } from './gamekit.js';
+import { bake, paint as paintMe, image, sprite } from './gamekit.js'; // (paint() below is the earth's)
 import { board, Ground, BALL, DIG, FLOOR } from './digboard.js';
 
 export const DIG_LINES = {
@@ -156,7 +156,7 @@ export function dig(ctx) {
     for (let i = 0; i < Math.min(5, came); i++) A.emoji('🥕', W * side + (i - 2) * q * 0.11, H - 8 - q * (0.62 + (i % 2) * 0.05), q * 0.4, { rot: (i - 2) * 0.25 });
     const im = sad > 0 ? me.sad : face > 0 || over ? me.happy : me.ok, s = Math.min(h * 1.0, 150), hop = over ? Math.abs(Math.sin(A.t * 9)) * 10 : 0, k = Math.sin(chew * 12) * 0.03 * chew;
     g.fillStyle = '#0000004d'; g.beginPath(); g.ellipse(cx, H - 9, s * 0.4, s * 0.07, 0, 0, 7); g.fill();
-    if (im.complete) { g.save(); g.translate(cx + (sad > 0 ? Math.sin(A.t * 50) * 3 : 0), H - 8 - hop); g.scale(1 + k, 1 - k); paint(g, im, -s / 2, -s * 1.02, s, s * 1.05); g.restore(); }
+    if (im.complete) { g.save(); g.translate(cx + (sad > 0 ? Math.sin(A.t * 50) * 3 : 0), H - 8 - hop); g.scale(1 + k, 1 - k); paintMe(g, im, -s / 2, -s * 1.02, s, s * 1.05); g.restore(); }
     // carrots have fallen where they can't go on, and she has stopped: the board can be started again
     const lost = !over && !A.down && idle > 6 && digs > 0.5 && G.balls.every((b) => b.still > 1 || b.rest > 3 || b.tries > 1) && G.balls.some((b) => b.kind === 'carrot' && b.y > b.from + 14);
     if (lost !== again.classList.contains('stuck')) again.classList.toggle('stuck', lost);
