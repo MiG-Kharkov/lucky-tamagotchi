@@ -161,6 +161,7 @@ export function createAntics(api) {
   }
   function go(pctX, ms = 700) {
     L.style.setProperty('--go', ms + 'ms');
+    L.style.setProperty('--side', pctX > 55 ? -1 : 1); // which way he falls over
     L.style.left = pctX + '%';
     api.hop(L, 'walk', ms + 150);
   }
@@ -729,6 +730,16 @@ export function createAntics(api) {
       sfx.magic();
       setTimeout(() => { api.setTemp('happy', 2500); line('wish', 1); }, 700);
     }),
+  };
+
+  // the moon: a slow moon jump, the cheese it is made of (he says), one of its stars for his head, a falling star to wish on
+  R.moon = {
+    press: (c) => { sfx.note(523); api.fxAt(c.x, c.y, ['✨'], 5, 'spark'); },
+    tap: who(oneOf('moon',
+      () => { pose('laugh', 2000, 'moonjump', 2100); sfx.boing(); line('moonJump', 0.8); },
+      () => { prop('cheese', 3500); api.setTemp('happy', 1800); sfx.pop(); line('moonCheese', 1); })),
+    double: who((c) => { fly('⭐', [c.x, c.y], head(), 900, { size: 28, spin: 360 }); setTimeout(() => { prop('star', 5000); sfx.sparkle(); line('starHead'); }, 900); }),
+    long: R.star.long,
   };
 
   R.crater = {
@@ -1461,9 +1472,10 @@ export function createAntics(api) {
   let lastCatch = '';
   D.pond = {
     press: (c) => { sfx.splash(); api.floatFx(c.x, c.y, '', 'ripple'); },
-    tap: (c) => { popUp('🐸', c.x, c.y - 16, 1800, 30, 'pop-rise'); sfx.croak(); if (api.free()) line('pond', 0.8); },
+    tap: (c) => { if (c.el.querySelector('.pond-frog')) api.hop(c.el, 'croak', 900); else popUp('🐸', c.x, c.y - 16, 1800, 30, 'pop-rise'); sfx.croak(); if (api.free()) line('pond', 0.8); },
     double: who((c) => {
       const a = begin('frogHead'), [x, y] = centerOf(c.el), top = api.luckyPoint(0.5, 0.04);
+      api.hop(c.el, 'frogout', 3700); // the pond's own frog is the one on his head
       fly('🐸', [x, y], top, 700, { arc: 90, size: 30, stay: 2300 });
       sfx.croak();
       at(a, 700, () => { api.setTemp('ok', 2200); api.hop(L, 'squash', 700); line('frogHead', 1); });
@@ -2351,8 +2363,8 @@ export function createAntics(api) {
     busy: () => !!act,
     // New Year: Lucky counts down from five and the sky fills with fireworks
     countdown: () => { if (api.free()) countdown(); },
-    // the scene tools Lucky's tricks are made of (tricks.js)
-    kit: { begin, end, at, hold, onEnd, pose, prop, unprop, line, lineWith, chatLine, fly, popUp, rainbow, spray, dark, sceneRect, head, nose, mouth, feet, paw, earPt },
+    // the scene tools Lucky's tricks and wishes are made of (tricks.js, mind.js)
+    kit: { ...kit, chatLine, dark },
     // Tali's joke: Lucky listens to the question, then laughs and does something that fits.
     // Returns how long to wait before Lucky's comment (0 when he can't take part right now).
     think() {

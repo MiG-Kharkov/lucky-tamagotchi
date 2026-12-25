@@ -10,3 +10,6 @@ node_modules/
 *.log
 # Local Claude Code session files
 .claude/
+__pycache__/
+tools/e2e/shots/
+files.json

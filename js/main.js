@@ -6,11 +6,22 @@ import { IDIOMS, TWISTERS, IDIOM_BY_ID, TWISTER_BY_ID } from './english.js';
 import { openMission } from './ninja.js';
 import { PLACES, DECOR, ALBUMS, STICKERS, BADGES, SUPER } from './content.js';
 import { ZONES, ZONE_IDS, LOCATIONS, LOCATION_IDS, locationsOf, MODULES } from './zones/index.js';
-import { TOGETHER, playTogether, offerGames, CSS as TG_CSS, ARRIVALS, MOMENTS, DEPARTURES, TALI_CSS } from './together.js';
+import { ARRIVALS, MOMENTS, DEPARTURES, TALI_CSS } from './together.js';
+import { TOGETHER, playTogether, offerGames } from './tgames.js';
 import { WEAR, WEAR_BY_ID, SLOTS } from './wardrobe.js';
+import * as care from './care3d.js';
 import { VERSION, BUILD } from './version.js';
 import { CONFIG } from './config.js';
 import * as art from './art.js';
+import { prop3d } from './wear3d.js';
+import { stage, picture, thumb, skyOf } from './stage.js';
+import { SPRITES } from './sprites.js';
+import { icon, watch, pictureOf } from './icons.js';
+import { createLife } from './life.js';
+import { createMind } from './mind.js';
+import { createTali } from './tali.js';
+import { createStories } from './stories.js';
+import { MIND, SIGNS, STORIES } from './mindlines.js';
 import { sfx, unlockAudio, setSound, setVoice, stopSpeech, speak, soundStatus, testSound } from './sound.js';
 import { REPLY, ASKS, MOOD_OPTS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from './dialogs.js';
 import { GAMES, HOLIDAY_GAMES, openGame } from './game.js';
@@ -22,7 +33,7 @@ import { speechText } from './voicekey.js';
 import { EVENTS, EVENT_BY_ID, eventOn, eventPreview, holidayOnly, justPassed } from './events.js';
 
 // the worlds after level 30 bring their own animations
-document.head.insertAdjacentHTML('beforeend', `<style id="zone-css">${MODULES.map((z) => z.css || '').join('\n')}\n${TG_CSS}\n${TALI_CSS}\n${BRAIN_CSS}\n${HOWTO_CSS}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style id="zone-css">${MODULES.map((z) => z.css || '').join('\n')}\n${TALI_CSS}\n${BRAIN_CSS}\n${HOWTO_CSS}</style>`);
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -52,8 +63,10 @@ const luckyPic = (o) => luckyArt({ ...o, extra: EV && EV.stage >= 3 && !o.wear?.
 const ui = {
   top: $('#top'), stats: $('#stats'), scene: $('#scene'), bg: $('#bg'), bubble: $('#bubble'),
   decor: $('#decor'), decorFront: $('#decorFront'), hunt: $('#hunt'), dog: $('#dog'), lucky: $('#lucky'), fx: $('#fx'), actions: $('#actions'),
+  cam: $('#cam'), near: $('#near'), air: $('#air'), menu: $('#menu'),
   tray: $('#tray'), choices: $('#choices'), editTools: $('#editTools'), sheetWrap: $('#sheetWrap'), sheet: $('#sheet'), overlay: $('#overlay'), modal: $('#modal'), toast: $('#toast'),
 };
+watch(ui.sheet, ui.modal, ui.toast, ui.actions, ui.menu, ui.bubble, ui.choices, ui.fx, ui.overlay); // emoji there become rendered icons
 
 let mode = 'main'; // main | wash | game | mission | sleep | edit
 let tempFace = null, tempFaceUntil = 0;
@@ -137,6 +150,7 @@ function say(pair, who = 'lucky', { auto = false, chain = false, ambient = false
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => ui.bubble.classList.remove('show'), speechMs(main) + 1500 + (sub ? 1500 : 0));
   };
+  setTimeout(fitBubble, 420); // the camera may still be on its way to him
   if (mode !== 'sleep') speak(main, S.lang, who, speed);
   lastSaid = { main, who, at: Date.now() };
   const ms = speechMs(main);
@@ -152,13 +166,14 @@ const sayAuto = (pair, who = 'lucky') => say(pair, who, { auto: true });
 // On a short screen a long line could reach down over Lucky's head: then the bubble's text gets smaller (measured
 // on the layout box, not the bubble's pop-in animation)
 function fitBubble() {
-  const B = ui.bubble, parts = [...ui.lucky.querySelectorAll('.head, .ear')];
-  if (!parts.length) return;
-  const top = ui.scene.getBoundingClientRect().top, headTop = Math.min(...parts.map((g) => g.getBoundingClientRect().top));
-  const over = () => top + B.offsetTop + B.offsetHeight + 9 - headTop;
-  if (over() <= 0) return;
-  B.classList.add('tight');
-  if (over() > 0) B.classList.add('tighter');
+  const sc = ui.scene.getBoundingClientRect(), up = (el) => (el ? sc.bottom - el.getBoundingClientRect().top : 0), room = sc.height - ui.bubble.offsetHeight;
+  const heads = [ui.lucky, ...ui.lucky.querySelectorAll('.r-head, .w-head, .pp.season')].filter((el) => el.getBoundingClientRect().width), top = Math.max(...heads.map(up));
+  if (top > 0) ui.scene.style.setProperty('--say-b', Math.min(top + 12, room + 4) + 'px');
+  if (dogHere) { // Tali's words stand over his head, and over Lucky's hat if they reach it
+    const left = sc.left + sc.width * 0.56 - ui.bubble.offsetWidth / 2, own = Math.max(up(ui.dog.querySelector('.dog-body')) + 14, 0);
+    const hat = Math.max(0, ...heads.slice(1).filter((el) => el.getBoundingClientRect().right > left + 8).map(up));
+    ui.scene.style.setProperty('--say-dog', Math.min(Math.max(own, hat && hat + 10), room) + 'px');
+  }
 }
 
 function hideBubble() { clearTimeout(bubbleTimer); ui.bubble.classList.remove('show'); }
@@ -259,16 +274,16 @@ function riddle(r) {
 const toastQ = [];
 let toastOn = false;
 function toast(html, ms = 3500) {
-  if ((toastOn && ui.toast.innerHTML === html) || toastQ.some(([h]) => h === html)) return;
+  if ((toastOn && toast.now === html) || toastQ.some(([h]) => h === html)) return;
   toastQ.push([html, ms]);
   if (toastQ.length > 4) toastQ.splice(0, toastQ.length - 4);
   if (!toastOn) nextToast();
 }
 function nextToast() {
-  if (toastOn || modalOpen || !toastQ.length) return;
+  if (toastOn || modalOpen || !toastQ.length || ['together', 'game', 'mission'].includes(mode)) return; // in a game the notices wait
   const [html, ms] = toastQ.shift();
   toastOn = true;
-  ui.toast.innerHTML = html;
+  ui.toast.innerHTML = toast.now = html;
   ui.toast.classList.add('show');
   clearTimeout(toast.t);
   toast.t = setTimeout(() => { ui.toast.classList.remove('show'); toast.t = setTimeout(() => { toastOn = false; nextToast(); }, 350); }, Math.max(2500, ms));
@@ -321,11 +336,15 @@ function hop(elm, cls = 'hop', maxMs = 4000) {
   timers[cls] = setTimeout(off, maxMs); // safety net in case the animation never ran
 }
 
+// What moves by itself: his breath, ears and eyes, the camera, the air (life.js). It rests while the scene is covered.
+const life = createLife({ ui, awake: () => mode !== 'game' && mode !== 'sleep' });
+
 // Scene antics: the worlds' details, decorations, Tali and Lucky's props (antics.js)
 const antics = createAntics({
   ui,
-  ok: () => mode === 'main' && !sheetOpen && !modalOpen,
-  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask,
+  // while one of the day's stories is on, the world's things wait (a tap on a flower would end it)
+  ok: () => mode === 'main' && !sheetOpen && !modalOpen && !stories.running(),
+  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !stories.running(),
   talking: () => storyOn(),
   world: () => S.bg,
   place: () => sceneKey(),
@@ -368,6 +387,67 @@ const tricks = createTricks({
   thump: () => thump(),
   chase: () => { hop(ui.lucky, 'chase'); setTemp('laugh', 2200); },
   say: (list) => say(fresh(list)),
+});
+
+// Tali while he visits: where he runs and what he does by himself (tali.js)
+let dogWears = ''; // his sunglasses, while he shows off
+const tali = createTali({
+  ui, kit: antics.kit, life, hop, fxAt, hearts: heartsBurst,
+  here: () => dogHere, active: () => userActive(), wide: () => isWide,
+  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !chainQ.length && !leavingAt && !antics.busy() && Date.now() >= busyUntil && !document.hidden,
+  svg: (face) => art.dog({ face, wear: dogWears }),
+});
+
+// Lucky's mind: his wishes, his memory, the ball, the book about him (mind.js)
+const mind = createMind({
+  S: () => S, hash: st.hash, dayKey: st.dayKey, today: () => st.today(S).date,
+  ui, kit: antics.kit, life, hop, fxAt,
+  hearts: heartsBurst,
+  light: () => placeLight(), winter: () => placeWinter(), air: () => shownAir, outside: () => !INDOORS.has(sceneKey()),
+  bedIn: () => st.minutesToBed(Date.now(), S.settings),
+  dogHere: () => dogHere, dogEl: () => (dogHere ? ui.dog.querySelector('.dog-body') : null),
+  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !storyOn(),
+  quiet: () => quietNow() && !careRow && !document.hidden && Date.now() - lastInput > 4500 && !life.away(),
+  active: () => userActive(),
+  reward: () => { st.boost(S, 'fun', 2); award(addH(1, 'world', 10)); renderStats(); },
+  boost: (k, n) => { st.boost(S, k, n); renderStats(); },
+  ask: (sign) => askSign(sign),
+  tali: () => (dogHere ? tali : null),
+  food: () => { openCare(); showFoodRow(); },
+  brush: () => { openCare(); startBrush(); },
+  nest: () => { openCare(); startNest(); },
+  icon: (id, e) => icon(id, e),
+  news: (p) => { sfx.sparkle(); setTimeout(() => toast(`<b>📖 ${tr('bookNew')}</b>${bi(p.name)}`, 4500), 2600); renderTop(); st.save(S); },
+});
+
+// What happens to him in a day: a burr, wet paws, a lost toy, a storm… (stories.js)
+const stories = createStories({
+  S: () => S, T0: () => st.today(S), ui, kit: antics.kit, life, hop, fxAt, hearts: heartsBurst, point: luckyPoint, xy: sceneXY, L,
+  free: () => mode === 'main' && !sheetOpen && !modalOpen && !ask && !careRow && !storyOn(),
+  quiet: () => quietNow() && !document.hidden && Date.now() - lastInput > 3500,
+  active: () => userActive(), playedMs: () => S.session.activeMs,
+  wide: () => isWide, outside: () => !INDOORS.has(sceneKey()), light: () => placeLight(), winter: () => placeWinter(), air: () => shownAir, place: () => sceneKey(),
+  dogHere: () => dogHere, icon: (id, e) => icon(id, e), face: (f) => luckyPic({ face: f, wear: S.wear }),
+  say: (list) => say(fresh(list), 'lucky', { urgent: true }),
+  boost: (k, n) => { st.boost(S, k, n); renderStats(); },
+  row: (html, fn) => {
+    careRow = 'story';
+    clearTimeout(careIdle); // the row stays till the story is over
+    ui.actions.classList.add('care-row');
+    ui.actions.innerHTML = html;
+    ui.actions.querySelectorAll('.act').forEach((b) => { b.onclick = () => { sfx.tap(); fn(b.dataset.id, b); }; });
+  },
+  bar: () => { if (careRow === 'story') buildActions(); },
+  done: (id, first) => {
+    (S.moments ||= {})[id] ||= st.today(S).date;
+    st.boost(S, 'fun', 8);
+    award(addH(2, 'world', 10));
+    stat('stories');
+    careDone('story');
+    renderStats();
+    if (first) { mind.news(); setTimeout(() => toast(`<b>📖 ${tr('bookNew')}</b>${bi(STORIES[id].name)}`, 4500), 2600); }
+    st.save(S);
+  },
 });
 
 function confetti() {
@@ -465,7 +545,7 @@ function nextRewardHint(lvl) {
 
 function rewardArt(r) {
   if (r.kind === 'outfit') return luckyArt({ face: 'happy', wear: { ...S.wear, [r.slot]: r.id } });
-  if (r.kind === 'place') return `<div class="rv-place">${art.scene(r.id)}</div>`;
+  if (r.kind === 'place') return `<div class="rv-place">${thumb(r.id)}</div>`;
   if (r.kind === 'decor') return `<div class="rv-decor">${art.decor(r.id)}</div>`;
   return `<div class="big-emoji">${r.id}</div>`;
 }
@@ -539,6 +619,27 @@ const DECOR_W = { rainbow: 72, lantern: 12, hutch: 31, bowl: 18, ball: 13, tent:
 const DECOR_POS = { rainbow: [50, 35], lantern: [88, 33], hutch: [17, 70], bowl: [86, 92], ball: [10, 93],
   tent: [82, 68], snowman: [88, 76], igloo: [18, 71], rocket: [86, 62], castle: [20, 65], pond: [74, 92], trampoline: [78, 84], chest: [13, 86], dinoEgg: [89, 80],
   swing: [16, 72], balloon: [88, 58], mushroom: [84, 72], telescope: [12, 80] };
+// A rendered world is twice as wide as the screen: there the decorations stand round Lucky, not on top of each other.
+// By the middle stay his house, the bowl, the ball and what hangs in the sky; the rest is to the left and the right.
+const WIDE_POS = { rainbow: [50, 30], lantern: [97, 31], hutch: [9, 69], bowl: [89, 91], ball: [9, 92],
+  castle: [-33, 63], igloo: [-17, 74], snowman: [-41, 79], tent: [-24, 87], dinoEgg: [-6, 88], telescope: [-45, 90],
+  rocket: [110, 61], chest: [106, 85], pond: [125, 91], swing: [131, 69], mushroom: [144, 62], trampoline: [143, 80], balloon: [119, 42] };
+// where the middle of the sky is taken by the world's own sight (the castle's towers, the planet with its rings)
+const SIDE_POS = { castle: { rainbow: [-20, 30] }, space: { rainbow: [124, 26] } };
+const widePos = (id, key) => SIDE_POS[key]?.[id] || WIDE_POS[id];
+const homePos = (id) => (isWide ? widePos(id, sceneKey()) : DECOR_POS[id]);
+let isWide = false; // the world on the screen is a wide one
+// Worlds that became wide: what still stands where the game had put it moves to its new place; what she has moved, turned
+// or sized herself stays exactly there.
+function spreadOut(key) {
+  S.wide ||= {};
+  if (S.wide[key]) return;
+  S.wide[key] = 1;
+  for (const it of S.layout?.[key] || []) {
+    const p = it.k === 'decor' && DECOR_POS[it.id];
+    if (p && Math.abs(it.x - p[0]) < 1 && Math.abs(it.y - p[1]) < 1.5 && it.s === 1 && !it.f) { [it.x, it.y] = widePos(it.id, key); it.h = 1; }
+  }
+}
 
 // The background is a 400×700 picture drawn bottom-aligned and scaled to cover the scene (xMidYMax slice).
 // The decoration layers get exactly the same box.
@@ -554,7 +655,7 @@ function fitLayer(el, w, h) {
 const sceneSize = () => ({ width: ui.scene.clientWidth, height: ui.scene.clientHeight }); // layout size, not the scaled one
 function fitDecor() {
   const r = sceneSize();
-  if (r.width && r.height) [ui.decor, ui.decorFront].forEach((l) => fitLayer(l, r.width, r.height));
+  if (r.width && r.height) [ui.bg, ui.near, ui.decor, ui.decorFront, ui.hunt].forEach((l) => fitLayer(l, r.width, r.height));
 }
 // % of the visible scene → % of the picture (for defaults placed in the middle of what's on screen)
 function sceneToArt(xp, yp) {
@@ -586,7 +687,7 @@ function layout() {
   if (!S.layout[key]) {
     // the worlds after level 30 and the second places start bare: a dozen decorations would hide their own things
     S.layout[key] = ZONE_IDS.has(S.bg) || key !== S.bg ? [] : DECOR.filter((d) => S.level >= d.level && !S.decorOff.includes(d.id))
-      .map((d) => ({ k: 'decor', id: d.id, x: DECOR_POS[d.id][0], y: DECOR_POS[d.id][1], s: 1, f: 0 }));
+      .map((d) => ({ k: 'decor', id: d.id, x: homePos(d.id)[0], y: homePos(d.id)[1], s: 1, f: 0, h: 1 })); // h: put here by the game, may still go aside
   }
   return S.layout[key];
 }
@@ -595,7 +696,7 @@ function layout() {
 function placeNewDecor(id) {
   if (!S.layout[S.bg]) { const k = S.loc?.[S.bg]; if (k) delete S.loc[S.bg]; layout(); if (k) S.loc[S.bg] = k; } // the first place's layout made as usual
   const items = S.layout[S.bg];
-  if (!items.some((it) => it.id === id)) items.push({ k: 'decor', id, x: DECOR_POS[id][0], y: DECOR_POS[id][1], s: 1, f: 0 });
+  if (!items.some((it) => it.id === id)) items.push({ k: 'decor', id, x: homePos(id)[0], y: homePos(id)[1], s: 1, f: 0, h: 1 });
 }
 
 // Items below this line (in % of the picture) are closer to the viewer, in front of Lucky
@@ -617,6 +718,62 @@ function renderDecor() {
   ui.decor.innerHTML = html(false);
   ui.decorFront.innerHTML = html(true);
   ui.editTools.hidden = !(mode === 'edit' && editSel >= 0);
+  if (mode !== 'edit') { settle(items); makeRoom(ui.bg, ui.decor, ui.decorFront); }
+}
+
+// How the things on the ground share it, in the picture's units: what is taken already (her things, Lucky, and the world's
+// own things she can tap: a monkey, a scarecrow, a lantern, not a meadow's flowers and not a whole castle), and how far
+// aside a thing must go to be seen, and tapped, on its own.
+function ground(bg, box, els) {
+  const k = ART_W / box.width, rect = (el) => { const r = el.getBoundingClientRect(); return [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k]; };
+  const covers = ([ax, ay, aw, ah], [x, y, w, h]) => (Math.max(0, Math.min(ax + aw, x + w) - Math.max(ax, x)) * Math.max(0, Math.min(ay + ah, y + h) - Math.max(ay, y))) / Math.min(aw * ah, w * h);
+  const taken = els.map(rect).map(([x, y, w, h]) => [x + w * 0.06, y + h * 0.06, w * 0.88, h * 0.88]);
+  taken.push([110, 430, 180, 215]); // Lucky
+  for (const el of bg.querySelectorAll('svg:not(.ev-layer) [data-tap]')) {
+    const [x, y, w, h] = rect(el);
+    if (w > 38 && w < 230 && h > 38 && h < 260 && y + h > 430 && y < 640) taken.push([x + w * 0.12, y + h * 0.1, w * 0.76, h * 0.86]);
+  }
+  const aside = (r) => {
+    const worst = (dx) => Math.max(...taken.map((t) => covers([r[0] + dx, r[1], r[2], r[3]], t)));
+    let best = 0, least = worst(0);
+    for (let d = 12; d < 420 && least > 0.1; d += 12) for (const dx of r[0] + r[2] / 2 < 200 ? [-d, d] : [d, -d]) {
+      if (r[0] + dx < -185 || r[0] + r[2] + dx > 585) continue;
+      const c = worst(dx);
+      if (c < least - 0.05) { least = c; best = dx; }
+    }
+    taken.push([r[0] + best, r[1], r[2], r[3]]);
+    return best;
+  };
+  return { rect, aside };
+}
+
+// What the game itself has put on the ground goes aside once, if it hides something of this world, and stays there. Where
+// she has put a thing, it stands.
+function settle(items) {
+  const box = ui.decor.getBoundingClientRect(), all = [...ui.decor.querySelectorAll('.pl'), ...ui.decorFront.querySelectorAll('.pl')];
+  if (!isWide || !box.width || !items.some((it) => it.h)) return;
+  const mine = (el) => items[el.dataset.i].h && !['rainbow', 'lantern', 'balloon'].includes(items[el.dataset.i].id);
+  const g = ground(ui.bg, box, all.filter((el) => !mine(el) && !['rainbow', 'lantern', 'balloon'].includes(items[el.dataset.i].id)));
+  for (const { el, r } of all.filter(mine).map((el) => ({ el, r: g.rect(el) })).sort((a, b) => b.r[2] * b.r[3] - a.r[2] * a.r[3])) {
+    const it = items[el.dataset.i], dx = g.aside(r);
+    if (dx) { it.x = +(it.x + (dx / ART_W) * 100).toFixed(1); el.style.left = it.x + '%'; }
+  }
+  for (const it of items) delete it.h;
+}
+
+// A holiday thing that would stand behind or in front of one of hers goes aside to the nearest free ground of the wide world.
+function makeRoom(bg, ...decor) {
+  const layer = bg.querySelector('.ev-layer'), box = decor[0]?.getBoundingClientRect();
+  if (!layer || !isWide || !box.width) return;
+  const { rect, aside } = ground(bg, box, decor.flatMap((d) => [...d.querySelectorAll('.pl')]));
+  const things = [...layer.children].filter((el) => el.matches('g') && el.querySelectorAll('[data-tap]').length === 1).map((el) => {
+    if (el.dataset.at !== undefined) el.setAttribute('transform', el.dataset.at); else el.dataset.at = el.getAttribute('transform') || '';
+    return { el, r: rect(el) };
+  }).filter(({ r }) => r[1] + r[3] > 440 && r[2] < 130); // what stands on the ground
+  for (const { el, r } of things.sort((a, b) => b.r[2] * b.r[3] - a.r[2] * a.r[3])) {
+    const dx = aside(r);
+    if (dx) el.setAttribute('transform', `translate(${dx} 0) ${el.dataset.at}`);
+  }
 }
 
 // Tapping an item outside Decorate mode: it answers, and Lucky often joins in (antics.js)
@@ -637,17 +794,29 @@ onLayers('pointerdown', (e) => {
   const i = Number(el.dataset.i);
   if (editSel !== i) { editSel = i; LAYERS.forEach((l) => l.querySelectorAll('.pl.sel').forEach((x) => x.classList.remove('sel'))); el.classList.add('sel'); ui.editTools.hidden = false; }
   const r = ui.decor.getBoundingClientRect();
-  drag = { el, i, r, id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: layout()[i].x, y0: layout()[i].y, minY: artVisibleTop() + 3, moved: false };
+  const it = layout()[i];
+  drag = { el, i, id: e.pointerId, px: e.clientX, py: e.clientY, gx: e.clientX - (r.left + (it.x / 100) * r.width), gy: e.clientY - (r.top + (it.y / 100) * r.height), minY: artVisibleTop() + 3, moved: false };
   el.setPointerCapture(e.pointerId);
 });
-onLayers('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const it = layout()[drag.i];
-  it.x = Math.max(2, Math.min(98, drag.x0 + ((e.clientX - drag.sx) / drag.r.width) * 100));
-  it.y = Math.max(drag.minY, Math.min(98, drag.y0 + ((e.clientY - drag.sy) / drag.r.height) * 100));
+// where the finger is, in the picture's own % (the camera may be turned, and turns while she holds a thing at the edge)
+function dragTo() {
+  const r = ui.decor.getBoundingClientRect(), it = layout()[drag.i], [lo, hi] = isWide ? [-47, 147] : [2, 98];
+  it.x = Math.max(lo, Math.min(hi, ((drag.px - drag.gx - r.left) / r.width) * 100));
+  it.y = Math.max(drag.minY, Math.min(98, ((drag.py - drag.gy - r.top) / r.height) * 100));
   drag.el.style.left = it.x + '%';
   drag.el.style.top = it.y + '%';
+}
+setInterval(() => {
+  if (!drag?.moved || !isWide) return;
+  const w = innerWidth, d = drag.px < 44 ? 1 : drag.px > w - 44 ? -1 : 0;
+  if (d) { life.pan(d * 9, true); dragTo(); }
+}, 30);
+onLayers('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.px = e.clientX;
+  drag.py = e.clientY;
   drag.moved = true;
+  dragTo();
 });
 const endDrag = (e) => {
   if (!drag || (e && e.pointerId !== drag.id)) return;
@@ -736,7 +905,9 @@ function addItem(o) {
     return;
   }
   if (items.filter(shownNow).length >= MAX_ITEMS) return toast('✏️ ' + tr('editFull'), 2500); // hidden holiday stickers don't count
-  const [x, y] = o.k === 'decor' && DECOR_POS[o.id] ? DECOR_POS[o.id] : sceneToArt(50 + Math.random() * 20 - 10, 55 + Math.random() * 16 - 8).map((v) => +v.toFixed(1));
+  // it appears where she is looking (in a narrow world a decoration has its own place)
+  const seen = (life.panX / (ui.decor.offsetWidth || 390)) * 100;
+  const [x, y] = o.k === 'decor' && !isWide && DECOR_POS[o.id] ? DECOR_POS[o.id] : sceneToArt(50 + Math.random() * 20 - 10, o.k === 'decor' ? Math.min(78, homePos(o.id)[1]) : 55 + Math.random() * 16 - 8).map((v, i) => +(v - (i ? 0 : seen)).toFixed(1));
   items.push({ k: o.k, id: o.id, x, y, s: 1, f: 0 });
   editSel = items.length - 1;
   sfx.pop();
@@ -787,6 +958,7 @@ function finishEdit(silent = false) {
   document.body.classList.remove('editing');
   ui.tray.hidden = true;
   editScale(false);
+  life.home();
   renderDecor();
   st.save(S);
   if (silent === true) return;
@@ -815,8 +987,11 @@ function collectionCheck() {
 }
 
 // Counters for badges
+// what he will remember tomorrow
+const REMEMBER = { brushes: 'brush', washes: 'wash', games: 'games', brainGames: 'games', dogVisits: 'tali', missions: 'mission' };
 function stat(key, n = 1) {
   S.stats[key] = (S.stats[key] || 0) + n;
+  if (REMEMBER[key]) mind.did(REMEMBER[key]);
   checkBadges();
 }
 
@@ -904,6 +1079,7 @@ function moodFace() {
 
 function renderLucky(force = false) {
   const face = moodFace();
+  life.mood({ glad: ['happy', 'laugh', 'stars', 'hearts', 'surprised'].includes(face) ? 1 : tier() === 'max' ? 0.6 : 0.2, sleepy: face === 'sleep' });
   const look = JSON.stringify(wornNow()) + S.belt;
   if (!force && face === shownFace && look === shownOutfit) return;
   const sameLook = look === shownOutfit;
@@ -913,8 +1089,8 @@ function renderLucky(force = false) {
   if (!force && sameLook && ui.luckyArt && art.setLuckyFace(ui.luckyArt, face)) return;
   // the picture is redrawn; the props layers stay: behind him (a cape) and on top (sunglasses, umbrella…)
   if (!ui.luckyArt) {
-    ui.lucky.innerHTML = '<svg class="l-back" viewBox="0 0 200 210" aria-hidden="true"></svg><div class="l-art"></div><svg class="l-props" viewBox="0 0 200 210" aria-hidden="true"></svg>';
-    [ui.propsBack, ui.luckyArt, ui.props] = ui.lucky.children;
+    ui.lucky.innerHTML = '<svg class="l-care" viewBox="0 0 200 210" aria-hidden="true"></svg><svg class="l-back" viewBox="0 0 200 210" aria-hidden="true"></svg><div class="l-art"></div><svg class="l-props" viewBox="0 0 200 210" aria-hidden="true"></svg><svg class="l-care l-care-front" viewBox="0 0 200 210" aria-hidden="true"></svg>';
+    [ui.careBack, ui.propsBack, ui.luckyArt, ui.props, ui.careFront] = ui.lucky.children;
   }
   ui.luckyArt.innerHTML = luckyArt({ face, wear: wornNow() });
   ui.lucky.classList.toggle('has-hat', !!wornNow()?.head);
@@ -923,37 +1099,46 @@ function renderLucky(force = false) {
 const STAT_ICONS = { hunger: '🥕', fun: '🎈', clean: '🫧', energy: '⚡' }; // 💗 is the level's hearts
 
 function buildStats() {
-  ui.stats.innerHTML = Object.keys(STAT_ICONS).map((k) => `<div class="stat" data-k="${k}">
-    <span class="s-ico">${STAT_ICONS[k]}</span><div class="s-body"><span class="s-name">${tr(k)}</span><div class="s-bar"><i></i></div></div></div>`).join('');
+  ui.stats.innerHTML = Object.keys(STAT_ICONS).map((k) => `<span class="stat" data-k="${k}"><span class="s-ico">${icon(k, STAT_ICONS[k])}</span></span>`).join('');
 }
 
-// Called every second: a bar is touched only when its whole-number value changes (each change animates)
+// Called every second: a ring is touched only when its whole-number value changes (each change animates)
 function renderStats() {
-  ui.stats.querySelectorAll('.stat').forEach((row) => {
-    const v = Math.round(S.pet[row.dataset.k]);
-    if (row.v === v) return;
-    row.v = v;
-    row.querySelector('i').style.width = v + '%';
-    row.classList.toggle('low', v < 35);
+  ui.stats.querySelectorAll('.stat').forEach((el) => {
+    const v = Math.round(S.pet[el.dataset.k]);
+    if (el.v === v) return;
+    el.v = v;
+    el.style.setProperty('--v', v);
+    el.classList.toggle('low', v < 35);
   });
 }
 
 function renderTop() {
-  const icon = (EV && EV.stage >= 3 ? EV.icon : '💗') + ' ', badge = $('#lvlCard .lvl-badge').firstChild;
-  if (badge.nodeValue !== icon) badge.nodeValue = icon;
   $('#lvlNum').textContent = S.level;
-  $('#lvlLabel').textContent = tr('lv');
-  $('#lvlBar').style.width = Math.round((S.hearts / st.levelNeed(S.level)) * 100) + '%';
-  if (renderTop.belt !== S.belt) { renderTop.belt = S.belt; $('#beltChip').innerHTML = art.belt(BELTS[S.belt].color, 44); }
+  $('#lvlBar').style.strokeDasharray = `${Math.round((S.hearts / st.levelNeed(S.level)) * 100)} 100`;
+  if (renderTop.belt !== S.belt) { renderTop.belt = S.belt; $('#beltChip .mi-e').innerHTML = art.belt(BELTS[S.belt].color, 34); }
   $('#turboBadge').hidden = !turbo();
+  // something in the menu waits for her: today's phrase
+  const fresh1 = !st.today(S).phraseSeen;
+  ui.stats.classList.toggle('new', !!S.mind?.fresh); // a new page in the book about him
+  $('#menuBtn').classList.toggle('new', fresh1);
+  $('#wordBtn').classList.toggle('new', fresh1);
+}
+
+// The menu: what isn't needed every minute (the phrase, decorating, the belt, bed, the parents' area)
+function toggleMenu(on = ui.menu.hidden) {
+  if (on) for (const [id, k] of [['wordBtn', 'wordTitle'], ['editBtn', 'decorate'], ['beltChip', 'belt'], ['sleepBtn', 'bedBtn'], ['gearBtn', 'parents']]) $(`#${id} .mi-t`).textContent = tr(k);
+  ui.menu.hidden = !on;
 }
 
 const ACTIONS = [
-  { id: 'care', e: '🐰', label: 'luckyBtn', fn: () => openCare() }, // ('care' is the real-pet card's word)
-  { id: 'play', e: () => (EV && EV.stage >= 3 ? EV.icon : '🎈'), fn: () => openPlay() },
-  { id: 'dojo', e: '🥷', fn: () => openDojo() },
-  { id: 'collection', e: '🎀', fn: () => openCollection() },
+  { id: 'care', e: () => icon('care', '🥕'), label: 'luckyBtn', fn: () => openCare() }, // ('care' is the real-pet card's word)
+  { id: 'play', e: () => icon('play', '🎈'), fn: () => openPlay() },
+  { id: 'dojo', e: () => icon('dojo', '🥷'), fn: () => openDojo() },
+  { id: 'collection', e: () => icon('collection', '🎀'), fn: () => openCollection() },
 ];
+
+const TALI_TAB = { id: 'tali', e: () => icon('tali', '🐶'), name: () => dogName() }; // while he is visiting
 
 // The bar again when something around it changed (a holiday's stage, the language): a care flow on the way keeps its
 // own row; only the usual bar would leave its buttons dead (they wait for mode 'main')
@@ -972,22 +1157,35 @@ function refreshBar() {
 
 function buildActions() {
   careRow = null;
+  clearTimeout(careIdle);
   ui.actions.classList.remove('care-row', 'train-row');
-  ui.actions.innerHTML = ACTIONS.map((a) => `<button class="act" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${tr(a.label || a.id)}</span></button>`).join('');
+  ui.actions.innerHTML = [...ACTIONS, ...(dogHere ? [TALI_TAB] : [])].map((a) => `<button class="act" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${a.name ? a.name() : tr(a.label || a.id)}</span></button>`).join('');
   ui.actions.querySelectorAll('.act').forEach((b) => {
     b.onclick = () => {
       finishWash(); // Wash looks like the main screen: a button there ends the wash and does its thing
       finishBrush();
       if (mode !== 'main') return;
       sfx.tap();
-      ACTIONS.find((a) => a.id === b.dataset.id).fn();
+      (b.dataset.id === 'tali' ? showTaliRow : ACTIONS.find((a) => a.id === b.dataset.id).fn)();
     };
   });
 }
 
+let shownAir = null; // what falls or flies in the air now (snow, petals…)
+const INDOORS = new Set(['dojo', 'dojoHall', 'candyFactory', 'space', 'spaceMoon', 'reef']);
 function renderBg() {
   const key = sceneKey();
-  ui.bg.innerHTML = art.scene(key) + holidayLayers(key);
+  const world = stage(key, lightNow());
+  ui.bg.innerHTML = world.back + holidayLayers(key);
+  ui.near.innerHTML = world.near || '';
+  ui.scene.classList.toggle('lit', !!world.lit);
+  ui.scene.dataset.light = world.light || 'day';
+  life.room(world.wide || 0);
+  isWide = !!world.wide;
+  if (isWide) spreadOut(key);
+  life.air(shownAir = world.air || null);
+  $('#app').style.setProperty('--sky-top', world.top || '#8ECDF2');
+  fitDecor();
   ui.hunt.innerHTML = EV ? art.huntScene(EV.id, key, EV.stage, EV.days <= 7) : '';
   antics.refreshEggs();
   shownSky = null;
@@ -1043,6 +1241,7 @@ function goLoc(dir) {
     if (next !== S.bg) { S.placesSeen ||= []; if (!S.placesSeen.includes(next)) { S.placesSeen.push(next); checkBadges(); } }
     renderBg();
     renderDecor();
+    life.arrive(dir);
     layers.forEach((el) => { el.getAnimations().forEach((a) => a.cancel()); el.animate([{ transform: `translateX(${dir * 35}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'ease-out' }); });
     st.save(S);
     setTimeout(() => { goLoc.busy = false; }, 400); // the picture slides in and Lucky walks on first
@@ -1060,6 +1259,7 @@ function goPlace(id) {
   if (!S.worldsSeen.includes(id)) { S.worldsSeen.push(id); checkBadges(); }
   renderBg();
   renderDecor();
+  life.arrive(Math.random() < 0.5 ? 1 : -1);
 }
 
 // ---------- holidays (events.js): the same game, decorated for a few weeks before each holiday ----------
@@ -1288,8 +1488,10 @@ function feed(f) {
     lastFeedAt = Date.now();
     stat('feeds');
     const bite = f.treat && T0.treats >= 3 && maybeIdiom('treat', 0.5);
-    const ms = bite ? 4000 : say(fresh(hungerBefore < 30 ? LUCKY.feedStarving : hungerBefore > 80 ? LUCKY.feedNearlyFull
-      : Math.random() < 0.6 && LUCKY.food[f.id] ? LUCKY.food[f.id] : LUCKY.eat));
+    const liked = mind.did('feed', f.id); // his own taste: the favourite, the polite one, the same again
+    const ms = bite ? 4000 : say(fresh(liked || (hungerBefore < 30 ? LUCKY.feedStarving : hungerBefore > 80 ? LUCKY.feedNearlyFull
+      : Math.random() < 0.6 && LUCKY.food[f.id] ? LUCKY.food[f.id] : LUCKY.eat)));
+    if (liked === MIND.tasteLove) { heartsBurst(x1, y1 - 60, 7); setTemp('hearts', 2200); }
     // Ate too fast: hiccups
     if (quick || Math.random() < 0.12) setTimeout(hiccups, ms + 300);
     award(addH(2, 'feed', 10));
@@ -1316,25 +1518,62 @@ function leaveMain(next) {
   mode = next;
 }
 
+// What stands round Lucky while he is looked after: the tub, the nest (care3d.js). [behind him, in front of him]
+function surround([back, front]) {
+  clearTimeout(surround.t);
+  for (const [el, html] of [[ui.careBack, back], [ui.careFront, front]]) { el.classList.remove('away', 'rinse'); el.innerHTML = html; }
+}
+function surroundAway(ms = 0) {
+  clearTimeout(surround.t);
+  surround.t = setTimeout(() => {
+    [ui.careBack, ui.careFront].forEach((el) => el.classList.add('away'));
+    surround.t = setTimeout(() => surround(['', '']), 700);
+  }, ms);
+}
+// where a point of the screen is in his own picture
+function onLuckyArt(e) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ui.careFront.getScreenCTM().inverse()); return [p.x, p.y]; }
+// the sponge or the brush under her finger; until she takes it, it lies beside him and beckons
+let tool = null;
+function takeTool(html) {
+  dropTool();
+  if (!html) return;
+  tool = document.createElement('div');
+  tool.className = 'care-tool';
+  tool.innerHTML = html;
+  const [x, y] = luckyPoint(1.02, 0.5);
+  tool.style.translate = `${x}px ${y}px`;
+  ui.fx.appendChild(tool);
+}
+function moveTool(x, y) { if (!tool) return; tool.classList.add('held'); tool.style.translate = `${x}px ${y}px`; tool.style.rotate = `${Math.sin((x + y) / 14) * 9}deg`; }
+function dropTool() { const t = tool; tool = null; if (t) { t.classList.add('away'); setTimeout(() => t.remove(), 350); } }
+
+let foamN = 0;
 function startWash() {
   leaveMain('wash');
+  comeNear(60e3, 1.2);
   washGain = 0;
   cleanBefore = S.pet.clean;
   ui.scene.classList.add('washing');
+  foamN = 0;
+  if (care.TUB) { surround(care.tub()); sfx.splash(); hop(ui.lucky, 'squash', 700); ui.lucky.classList.add('in-tub'); }
   // after a muddy world (or when he asked for a bath) there are mud spots to scrub off
   const muddy = ['farm', 'dino', 'jungle', 'village', 'irish'].includes(S.bg) || (wishOf().kind === 'wash' && !st.today(S).wishDone) || Math.random() < 0.3;
+  // (in his own picture, so it stays on him while he walks up and the camera comes near)
   mudSpots = muddy ? [[0.3, 0.45], [0.7, 0.5], [0.45, 0.75], [0.62, 0.3]].slice(0, 3 + Math.floor(Math.random() * 2)).map(([fx, fy]) => {
-    const d = document.createElement('i');
-    d.className = 'mud';
-    const [x, y] = luckyPoint(fx, fy);
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
-    ui.fx.appendChild(d);
+    const d = document.createElementNS('http://www.w3.org/2000/svg', 'g'), x = fx * 200, y = fy * 210;
+    d.setAttribute('class', 'cr-mud');
+    d.innerHTML = care.mud(x, y, mudN++);
+    ui.careFront.prepend(d);
     return { d, x, y, left: 5 };
   }) : [];
-  if (Math.random() < 0.35) {
+  const duck = Math.random() < 0.35;
+  setTimeout(() => { // he is here, and near: the sponge beside him, now and then a duck
+    if (mode !== 'wash') return;
+    if (!tool) takeTool(care.img('sponge', '', 64));
+    if (!duck) return;
     const at = (fx) => luckyPoint(fx, 0.85), r = ui.scene.getBoundingClientRect(), free = ([px, py]) => !document.elementFromPoint(r.left + px, r.top + py)?.closest('[data-tap], .pl');
-    const [x, y] = free(at(1.05)) ? at(1.05) : at(-0.05); antics.popUp('🦆', x, y, 6000, 34, 'pop-stay duck'); setTimeout(() => sfx.squeak(), 300); }
+    const [x, y] = free(at(1.05)) ? at(1.05) : at(-0.05); antics.popUp('🦆', x, y, 6000, 34, 'pop-stay duck'); setTimeout(() => sfx.squeak(), 300);
+  }, 1100);
   say(mudSpots.length ? fresh(LUCKY.washMud) : P('washHint'));
   clearTimeout(washIdle);
   washIdle = setTimeout(finishWash, 8000);
@@ -1347,15 +1586,21 @@ function washMove(e) {
   washLast = now;
   const lr = ui.lucky.getBoundingClientRect();
   if (e.clientX < lr.left || e.clientX > lr.right || e.clientY < lr.top || e.clientY > lr.bottom) return;
-  const [x, y] = sceneXY(e);
-  floatFx(x, y, '', 'soap');
+  const [x, y] = sceneXY(e), [ax, ay] = onLuckyArt(e);
+  if (!tool) takeTool(care.img('sponge', '', 64)); // she was quicker than the sponge
+  moveTool(x, y);
+  floatFx(x, y, '', care.has('bubble0') ? 'soap pic' + (Math.random() < 0.4 ? ' big' : '') : 'soap');
+  if (care.TUB && washGain > foamN * 2.2 && foamN < 13) { // the foam grows where she rubs
+    ui.careFront.querySelector('.cr-foam')?.insertAdjacentHTML('beforeend', care.foam(ax, ay, foamN++));
+    if (foamN === 9) ui.careFront.querySelector('.cr-foam')?.insertAdjacentHTML('beforeend', care.foamHat());
+  }
   if (Math.random() < 0.3) sfx.bubble();
   // a spot under the finger fades a little with each stroke
   for (const m of mudSpots) {
-    if (m.left > 0 && Math.hypot(m.x - x, m.y - y) < 34) {
+    if (m.left > 0 && Math.hypot(m.x - ax, m.y - ay) < 27) {
       m.left--;
       m.d.style.opacity = m.left / 5;
-      if (!m.left) { m.d.remove(); sfx.pop(); fxAt(m.x, m.y, ['✨'], 2, 'spark'); if (mudSpots.every((s) => !s.left)) say(fresh(LUCKY.washMudDone)); }
+      if (!m.left) { m.d.remove(); sfx.pop(); fxAt(x, y, ['✨'], 2, 'spark'); if (mudSpots.every((s) => !s.left)) say(fresh(LUCKY.washMudDone)); }
     }
   }
   st.boost(S, 'clean', 1.6);
@@ -1371,7 +1616,11 @@ function finishWash() {
   if (mode !== 'wash') return;
   clearTimeout(washIdle);
   mode = 'main';
+  stepBack(2600);
   ui.scene.classList.remove('washing');
+  ui.lucky.classList.remove('in-tub');
+  dropTool();
+  if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(foamN ? 900 : 0); } // the foam runs down, the tub goes
   // a real wash: enough rubbing, all the mud scrubbed off, or rubbed until fully clean (when he was nearly clean already)
   const scrubbed = mudSpots.length > 0 && mudSpots.every((m) => !m.left);
   mudSpots.forEach((m) => m.d.remove());
@@ -1391,11 +1640,14 @@ function finishWash() {
       hop(ui.lucky, 'shakeOff', 1200);
       screenDrops();
       ms = say(fresh(LUCKY.washShake));
+    } else if (care.has('towel')) { // a towel over his ears for a moment
+      setTimeout(() => { if (mode !== 'main') return; const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = care.towel(); ui.props.appendChild(g); setTimeout(() => g.remove(), 3000); }, 1500);
+      ms = say(fresh(cleanBefore < 30 ? LUCKY.washDirty : LUCKY.clean));
     } else ms = say(fresh(cleanBefore < 30 ? LUCKY.washDirty : LUCKY.clean));
     careDone('wash', null, Math.max(2200, ms + 400));
   }
 }
-let mudSpots = [];
+let mudSpots = [], mudN = 0;
 // drops on the glass that run down and dry
 function screenDrops() {
   const box = document.createElement('div');
@@ -1430,6 +1682,7 @@ const CARE_ITEMS = [
   ['wash', '🫧', () => startWash()],
   ['brush', '🪮', () => startBrush()],
   ['nest', '🪺', () => startNest()],
+  ['ball', '🎾', () => { buildActions(); mind.ball(false); }],
   ['train', '🎯', () => openTraining()],
 ];
 
@@ -1512,12 +1765,15 @@ function careDone(kind, food = null, delay = 0) {
 // ----- brushing -----
 let brushGain = 0, brushTufts = 0, brushIdle = 0, brushLast = 0, brushBall = null, brushBallDone = false;
 
+const brushTool = () => (pictureOf('🪮') ? `<img src="${pictureOf('🪮')}" alt="" draggable="false" style="width:64px">` : '');
 function startBrush() {
   leaveMain('brush');
+  comeNear(60e3, 1.2);
   brushGain = 0;
   brushTufts = 0;
   brushBallDone = false;
   ui.scene.classList.add('brushing');
+  setTimeout(() => { if (mode === 'brush' && !tool) takeTool(brushTool()); }, 1100); // beside him, when he is here and near
   brushBall = document.createElement('div');
   brushBall.className = 'fluff-ball';
   ui.scene.appendChild(brushBall);
@@ -1534,9 +1790,12 @@ function brushMove(e) {
   const lr = ui.lucky.getBoundingClientRect();
   if (e.clientX < lr.left || e.clientX > lr.right || e.clientY < lr.top || e.clientY > lr.bottom) return;
   const [x, y] = sceneXY(e);
+  if (!tool) takeTool(brushTool());
+  moveTool(x, y);
   // a tuft of fluff flies off into the ball
   const t = document.createElement('i');
   t.className = 'fluff-tuft';
+  if (care.has('fluff0')) { t.classList.add('pic'); t.innerHTML = care.img('fluff' + (brushTufts % 2), '', 26); }
   ui.fx.appendChild(t);
   const b = brushBall.getBoundingClientRect(), sc = ui.scene.getBoundingClientRect(), bx = b.left - sc.left + b.width / 2, by = b.top - sc.top + b.height / 2;
   t.animate([{ transform: `translate(${x}px, ${y}px) scale(1)` }, { transform: `translate(${(x + bx) / 2}px, ${Math.min(y, by) - 40}px) scale(.9)`, offset: 0.5 }, { transform: `translate(${bx}px, ${by}px) scale(.4)` }],
@@ -1571,6 +1830,7 @@ function finishBrush(said = false) {
   clearTimeout(brushIdle);
   mode = 'main';
   ui.scene.classList.remove('brushing');
+  dropTool();
   const ball = brushBall;
   brushBall = null;
   if (ball) { ball.classList.add('away'); setTimeout(() => ball.remove(), 600); }
@@ -1630,10 +1890,14 @@ function startNest() {
   if (S.pet.energy >= 90 && !turbo() && !(wishOf().kind === 'nest' && !T0.wishDone)) return say(fresh(LUCKY.nestNotSleepy));
   if ((T0.naps || 0) >= 3 && !turbo()) return say(fresh(LUCKY.nestEnough));
   leaveMain('nest');
-  nest = { step: 0, picks: [], el: document.createElement('div'), timers: [] };
-  nest.el.className = 'nest';
-  nest.el.innerHTML = '<div class="nest-bowl"></div><div class="nest-in"></div>';
-  ui.scene.appendChild(nest.el);
+  nest = { step: 0, picks: [], ids: [], el: document.createElement('div'), timers: [] };
+  comeNear(60e3, 1.12);
+  if (care.NEST) surround(care.nest());
+  else {
+    nest.el.className = 'nest';
+    nest.el.innerHTML = '<div class="nest-bowl"></div><div class="nest-in"></div>';
+    ui.scene.appendChild(nest.el);
+  }
   say(fresh(LUCKY.nestHint));
   nestRow();
 }
@@ -1650,7 +1914,9 @@ function nestRow() {
       if (b.dataset.id === 'back') return endNest(false);
       const [e] = opts.find(([, id]) => id === b.dataset.id);
       nest.picks.push(e);
-      nest.el.querySelector('.nest-in').insertAdjacentHTML('beforeend', `<i class="ni${nest.step}">${nest.step === 0 ? e.repeat(5) : e}</i>`);
+      nest.ids.push(b.dataset.id);
+      if (care.NEST) { surround(care.nest(nest.ids)); ui.lucky.dataset.nest = nest.ids.length; hop(ui.lucky, 'squash', 500); }
+      else nest.el.querySelector('.nest-in').insertAdjacentHTML('beforeend', `<i class="ni${nest.step}">${nest.step === 0 ? e.repeat(5) : e}</i>`);
       sfx.pop();
       nest.step++;
       if (nest.step < NEST_STEPS.length) nestRow();
@@ -1701,11 +1967,13 @@ function endNest(done) {
   nest.timers.forEach(clearTimeout);
   const el = nest.el;
   nest = null;
+  if (care.NEST) surroundAway(done ? 1500 : 0);
   ui.lucky.classList.remove('napping');
   ui.scene.querySelectorAll('.dream').forEach((d) => d.remove());
   el.classList.add('away');
   setTimeout(() => el.remove(), 900);
   if (mode === 'nest') mode = 'main';
+  stepBack(done ? 2600 : 500);
   showCareRow();
 }
 
@@ -1970,6 +2238,48 @@ function endCheckup(complete) {
   careDone('checkup');
 }
 
+// ---------- looking round ----------
+// Lucky's eyes follow her finger. A finger drawn across the picture (not across him or a thing being dragged) turns the
+// camera; he waits, and it comes back to him by itself. While she strokes him the camera comes nearer.
+let look = null, nearUntil = 0;
+ui.scene.addEventListener('pointerdown', (e) => {
+  life.lookAt(e.clientX, e.clientY);
+  look = (mode === 'main' || mode === 'edit') && !e.target.closest('.lucky, .dog, button:not(.st-toy), .choices, .pl') ? { x: e.clientX, y: e.clientY, on: false, t: Date.now(), ground: !e.target.closest('[data-tap], .bubble, .surprise, .frog, .mind-ball, .mind-thing') } : null;
+  if (e.target.closest('.lucky')) {
+    const r = ui.lucky.getBoundingClientRect();
+    life.push((e.clientX - r.left) / r.width - 0.5, 0.35);
+    if (mode === 'main') comeNear(2600);
+  }
+});
+ui.scene.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' && !e.buttons && mode !== 'main') return;
+  life.lookAt(e.clientX, e.clientY);
+  if (!look) return;
+  const dx = e.clientX - look.x;
+  if (!look.on && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(e.clientY - look.y) * 1.4) look.on = true;
+  if (look.on) { life.pan(dx, mode === 'edit'); look.x = e.clientX; }
+});
+const endLook = () => { look = null; };
+// a tap on the ground (not on a thing): he comes there
+ui.scene.addEventListener('pointerup', (e) => {
+  const d = look, r = ui.scene.getBoundingClientRect();
+  look = null;
+  if (d && d.ground && !d.on && mode === 'main' && !stories.running() && Date.now() - d.t < 450 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 14 && e.clientY - r.top > r.height * 0.52) mind.come(e);
+});
+ui.scene.addEventListener('pointercancel', endLook);
+// the camera close to Lucky for a while: a cuddle, a wash, a brush
+function comeNear(ms, k = 1.13) {
+  life.home();
+  life.zoom(k, 6);
+  stepBack(ms);
+}
+// and away from him again: in ms, or when he is no longer looked after
+function stepBack(ms) {
+  nearUntil = Date.now() + ms;
+  clearTimeout(comeNear.t);
+  comeNear.t = setTimeout(function back() { const left = nearUntil - Date.now(); if (left > 30) { comeNear.t = setTimeout(back, left); return; } if (['wash', 'brush', 'nest', 'checkup'].includes(mode)) { comeNear.t = setTimeout(back, 1200); return; } life.zoom(1, 0); }, ms);
+}
+
 // ---------- taps ----------
 
 let tapCount = 0, tapTimes = [], earTimes = [], tickledAt = 0, answeredAt = 0;
@@ -2016,6 +2326,7 @@ function luckyPress(part, p) {
   if (p.second) return; // the second tap of a double tap
   // feet, tail and paws: a giggle, a wag, a high five
   if (part === 'feet' || part === 'tail' || part === 'paw') {
+    if (part === 'tail') mind.tail();
     const w = tricks.touch('tap', part, p);
     if (w.say) antics.line(w.say, part === 'feet' ? 0.5 : 0.7, 15000);
     st.boost(S, 'fun', 2);
@@ -2100,7 +2411,8 @@ function stroke(p) {
   heartsBurst(x, y, 3);
   st.boost(S, 'fun', 3);
   stat('strokes');
-  if (w.say) antics.line(w.say, 0.9, 10000);
+  const liked = mind.stroked(partOf(p.target)); // his favourite spot
+  if (liked) antics.line(liked, 1, 9000); else if (w.say) antics.line(w.say, 0.9, 10000);
   renderStats();
 }
 
@@ -2319,20 +2631,18 @@ function maybeVisitor(now) {
   setTimeout(() => b.remove(), ms + 200);
 }
 
-// Quiet moments (no taps for a while): Lucky does real bunny things by himself - grooming, a stretch, a flop…
-let nextFidgetAt = Date.now() + 40e3;
+// Quiet moments: now and then a trick he has learned
+let nextFidgetAt = Date.now() + 90e3;
 function maybeFidget(now) {
   maybeCheckupBag(now);
   if (now < nextFidgetAt || mode !== 'main' || sheetOpen || modalOpen || ask || chainQ.length || !windowActive() || now - lastInput < 12e3 || now < busyUntil) return;
-  nextFidgetAt = now + 35e3 + Math.random() * 35e3;
+  nextFidgetAt = now + 120e3 + Math.random() * 90e3;
   const known = learnedTricks();
-  if (known.length && Math.random() < 0.25) {
-    const t = pick(known);
-    hop(ui.lucky, t.cls, t.ms + 100);
-    if (Math.random() < 0.4) setTimeout(() => say(fresh(LUCKY.trickSelf)), t.ms + 200);
-    return;
-  }
-  antics.fidget();
+  if (!known.length || antics.busy()) return;
+  const t = pick(known); // a trick she taught him, all by himself (the rest of what he does is mind.js)
+  mind.wait(t.ms + 4000);
+  hop(ui.lucky, t.cls, t.ms + 100);
+  if (Math.random() < 0.4) setTimeout(() => say(fresh(LUCKY.trickSelf)), t.ms + 200);
 }
 
 // Daily surprise: a present appears after a minute of play
@@ -2405,6 +2715,43 @@ function checkPlan(T0) {
   setTimeout(() => say(fresh(LUCKY.planDone)), 400);
 }
 
+// What he needs, in words: each ring with its name and what helps it
+const NEED_HELP = { hunger: 'feed', fun: 'play', clean: 'wash', energy: 'nest' };
+function openNeeds() {
+  const html = `<div class="needs">${Object.keys(STAT_ICONS).map((k) => { const v = Math.round(S.pet[k]); return `<button class="need ${v < 35 ? 'low' : ''}" data-k="${k}" style="--v:${v}"><span class="nd-i">${icon(k, STAT_ICONS[k])}</span><span class="nd-t"><b>${tr(k)}</b><span class="nd-bar"><i></i></span></span><span class="nd-go">${tr(NEED_HELP[k])} ›</span></button>`; }).join('')}</div>
+    <button class="book-open ${mind.book().fresh ? 'new' : ''}"><span class="bo-i">${icon('book', '📖')}</span><span class="nd-t"><b>${tr('bookTitle')}</b><small>${mind.book().known + stories.list().filter((m) => m.at).length} / ${mind.book().all + stories.ids.length}</small></span><span class="nd-go">›</span></button>`;
+  openSheet(tr('luckyBtn'), html, (root) => { root.querySelector('.book-open').onclick = () => { sfx.tap(); openBook(); }; root.querySelectorAll('.need').forEach((b) => {
+    b.onclick = () => { sfx.tap(); closeSheet(); if (b.dataset.k === 'fun') return openPlay(); openCare(); setTimeout(() => ui.actions.querySelector(`.act[data-id="${NEED_HELP[b.dataset.k]}"]`)?.click(), 350); };
+  }); });
+}
+
+// What I know about Lucky: his tastes and the language of his body; what she hasn't found yet says where to look
+function openBook() {
+  const b = mind.book();
+  b.seen();
+  renderTop();
+  const html = `<div class="bk-stage"><div class="lucky bk">${luckyPic({ face: 'happy', wear: S.wear })}</div></div>
+    <h3 class="bk-h">${tr('bookPages')} <i>${b.pages.filter((p) => p.known).length} / ${b.pages.length}</i></h3>
+    <div class="bk-list">${b.pages.map((p) => `<div class="bk-page ${p.known ? 'on' : ''}"><span class="bk-e">${p.known ? p.e : '?'}</span><div>${p.known ? `${bi(p.text)}<p class="bk-tip">🐇 ${L(p.tip)}</p>` : `<b>${L(p.name)}</b><p class="bk-how">${L(p.how)}</p>`}</div></div>`).join('')}</div>
+    <h3 class="bk-h">${tr('bookMoments')} <i>${stories.list().filter((m) => m.at).length} / ${stories.list().length}</i></h3>
+    <div class="bk-moments">${stories.list().map((m) => `<div class="bk-moment ${m.at ? 'on' : ''}"><span>${m.at ? m.e : '?'}</span><b>${m.at ? L(m.name) : ''}</b><small>${m.at ? new Date(m.at + 'T12:00').toLocaleDateString('en-IE', { day: 'numeric', month: 'long' }) : ''}</small></div>`).join('')}</div>
+    ${(S.photos || []).length ? `<h3 class="bk-h">${tr('bookPhotos')} <i>${S.photos.length}</i></h3><div class="bk-photos">${[...S.photos].reverse().map((p) => `<figure>${photoArt(p)}<figcaption>${new Date(p.at + 'T12:00').toLocaleDateString('en-IE', { day: 'numeric', month: 'long' })}</figcaption></figure>`).join('')}</div>` : ''}
+    <h3 class="bk-h">${tr('bookSigns')} <i>${b.signs.filter((x) => x.known).length} / ${b.signs.length}</i></h3>
+    <p class="muted center">${tr('bookHint')}</p>
+    <div class="bk-signs">${b.signs.map((x) => `<button class="bk-sign ${x.known ? 'on' : ''}" data-id="${x.id}" ${x.known ? '' : 'disabled'}><b>${x.known ? L(x.name) : '?'}</b><small>${x.known ? L(x.yes) : ''}</small></button>`).join('')}</div>`;
+  openSheet('📖 ' + tr('bookTitle'), html, (root) => {
+    const who = root.querySelector('.lucky');
+    root.querySelectorAll('.bk-sign.on').forEach((c) => { c.onclick = () => {
+      const x = b.signs.find((y) => y.id === c.dataset.id);
+      sfx.tap();
+      root.querySelector('.bk-stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      who.innerHTML = luckyPic({ face: x.face, wear: S.wear });
+      hop(who, x.cls, x.ms);
+      speak(speechText(x.yes[1]), 'en', 'lucky');
+    }; });
+  });
+}
+
 function openPlan() {
   const T0 = st.today(S);
   const html = `<p class="muted center">${tr('planHint')}</p><div class="plan-list">${PLAN.map(([id, e, done]) => `
@@ -2468,11 +2815,12 @@ function askQ(q, who, opts, onPick, { compact = false } = {}) {
   askTimer = setTimeout(cancelAsk, 35000); // no answer: quietly remove it, no nagging
 }
 
-// The room between the question bubble (and its tail) and the choices decides how big Lucky can be there
-const askRoom = () => ui.choices.offsetTop - (ui.bubble.offsetTop + ui.bubble.offsetHeight) - 30;
+// The room between the top row and the choices is for the question's bubble and, under it, Lucky: as big as he fits
+const askRoom = () => ui.choices.offsetTop - $('#top').offsetHeight - ui.bubble.offsetHeight - 34;
 function fitAsk() {
-  const w = Math.max(56, Math.min(190, ui.scene.clientWidth * 0.4, (askRoom() * 200) / 210));
+  const w = Math.max(56, Math.min(230, ui.scene.clientWidth * 0.52, (askRoom() * 200) / 210));
   ui.scene.style.setProperty('--askW', Math.round(w) + 'px');
+  ui.scene.style.setProperty('--say-b', Math.round(ui.choices.offsetHeight + 14 + w * 1.05 + 16) + 'px');
 }
 
 function hideChoices() {
@@ -2558,6 +2906,26 @@ function startAsk(a) {
   }
 }
 
+// "That was in Bunny. Do you know what it means?": he shows the move again and again while she thinks (mind.js)
+function askSign(s) {
+  if (!canAsk() || careRow) return;
+  mind.askedSign();
+  lastAskAt = Date.now();
+  ask = { sign: s.id };
+  const opts = shuffle([s.yes, ...s.no]);
+  const again = () => { if (ask?.sign !== s.id) return; setTemp(s.face, s.ms); hop(ui.lucky, s.cls, s.ms); setTimeout(again, s.ms + 3200); };
+  askQ(fresh(MIND.guess), 'lucky', opts, (i, btn) => {
+    if (opts[i] !== s.yes) { markWrong(btn); answer(fresh(MIND.guessNo), 'lucky', { end: false }); return; }
+    sfx.happy();
+    setTemp('laugh', 1500);
+    const ms = answer(fresh(s.say));
+    if (mind.learned(s.id)) { stat('signs'); setTimeout(() => toast(`<b>📖 ${tr('bookNew')}</b>${bi(s.name)}`, 4500), ms); }
+    renderTop();
+    st.save(S);
+  });
+  setTimeout(again, 1600);
+}
+
 function storyNode(id) {
   const n = STORY[id];
   if (!n.opts) { setTemp('laugh', 1500); answer(n.say); return; }
@@ -2590,7 +2958,7 @@ function showFrog(force = false) {
   T0.frog = true;
   const f = document.createElement('button');
   f.className = 'frog';
-  f.textContent = '🐸';
+  f.innerHTML = icon('frog', '🐸');
   ui.scene.appendChild(f);
   hop(f, 'in', 1200);
   sfx.croak();
@@ -2728,19 +3096,24 @@ function openPlay() {
   const { left } = gameRound(), can = left > 0;
   if (!can) say(P('noGames'));
   const note = roundNote();
-  // while a holiday is on, its own three games take the usual ones' place, and Chat with Lucky (the English
-  // questions and answers) stays as the fourth
-  const holiday = !!(EV && EV.stage >= 3 && HOLIDAY_GAMES[EV.id]);
-  const list = holiday ? [...HOLIDAY_GAMES[EV.id], GAMES.find((g) => g.id === 'talk')] : GAMES;
+  // the three big games first, each with a picture; while a holiday is on, its own games are above them
+  const holiday = EV && EV.stage >= 3 && HOLIDAY_GAMES[EV.id] || [], all = [...holiday, ...GAMES, ...BRAIN_GAMES];
   const best = (g) => { const b = Math.max(0, ...Object.entries(S.games.best).filter(([k]) => k.startsWith(g.id + ':')).map(([, v]) => v)); return b ? `<i class="gi-best">🏆 ${b}</i>` : ''; };
-  const html = `<p class="muted center">${note}</p>${holiday ? `<p class="center g-holi-head">${EV.icon} ${tr('holidayGames')}</p>` : ''}
-    <div class="game-list">${list.map((g) => `<button class="game-item" data-id="${g.id}" ${can ? '' : 'disabled'}>
-      <span class="gi-emoji">${g.emoji}</span><span class="gi-text"><b>${tr('g_' + g.id)}</b><small>${tr('g_' + g.id + '_hint')}</small></span>${g.target ? best(g) : ''}</button>`).join('')}</div>
+  const item = (g, off, art = '') => `<button class="game-item${art ? ` game-big gb-${g.id}` : ''}" data-id="${g.id}" ${off ? 'disabled' : ''}>
+      ${art || `<span class="gi-emoji">${icon(g.icon, g.emoji)}</span>`}<span class="gi-text"><b>${tr('g_' + g.id)}</b><small>${tr('g_' + g.id + '_hint')}</small></span>${g.target ? best(g) : ''}</button>`;
+  const me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
+  const ART = {
+    run: `<i class="gb-far"></i><i class="gb-path"></i><i class="gb-runner"></i>`,
+    hop: `<i class="gb-moon"></i><i class="gb-pad p0"></i><i class="gb-pad p1"></i>${me('laugh')}`,
+    dig: `<i class="gb-tun"></i>${icon('carrot', '🥕')}${icon('gem', '💎')}${me('happy')}`,
+  };
+  const html = `<p class="muted center">${note}</p>${holiday.length ? `<p class="center g-holi-head">${EV.icon} ${tr('holidayGames')}</p><div class="game-list">${holiday.map((g) => item(g, !can)).join('')}</div>` : ''}
+    <div class="game-list big-list">${GAMES.filter((g) => ART[g.id]).map((g) => item(g, !can, ART[g.id])).join('')}</div>
+    <div class="game-list">${GAMES.filter((g) => !ART[g.id]).map((g) => item(g, !can)).join('')}</div>
     <p class="center g-brain-head">🧠 <b>${tr('brainGames')}</b> · ${tr('brainFree')}</p>
-    <div class="game-list brain-list">${BRAIN_GAMES.map((g) => `<button class="game-item" data-id="${g.id}">
-      <span class="gi-emoji">${g.emoji}</span><span class="gi-text"><b>${tr('g_' + g.id)}</b><small>${tr('g_' + g.id + '_hint')}</small></span>${best(g)}</button>`).join('')}</div>`;
-  openSheet((holiday ? '' : '🎈 ') + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
-    b.onclick = () => { sfx.tap(); closeSheet(); startGame(list.find((g) => g.id === b.dataset.id) || BRAIN_GAMES.find((g) => g.id === b.dataset.id)); };
+    <div class="game-list brain-list">${BRAIN_GAMES.map((g) => item({ ...g, target: 1 }, false)).join('')}</div>`;
+  openSheet((holiday.length ? '' : '🎈 ') + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
+    b.onclick = () => { sfx.tap(); closeSheet(); startGame(all.find((g) => g.id === b.dataset.id)); };
   }));
 }
 
@@ -2753,8 +3126,11 @@ function closeGame() {
   mode = 'main';
   cover(false);
   if (!modalOpen && modalQ.length) nextModal(); // windows that waited for the end of the game
+  setTimeout(nextToast, 1200);
 }
 
+// the open worlds he can run through
+const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jungle', 'dino', 'aurora', 'spaceMoon'];
 function startGame(game) {
   if (S.pet.energy < (game.brain ? 10 : 22)) return say(P('tooTired'));
   if (S.pet.hunger < 25) { setTemp('sad', 1500); return say(fresh(LUCKY.gameRefuse)); }
@@ -2767,6 +3143,10 @@ function startGame(game) {
     svgOk: luckyPic({ face: 'ok', wear: S.wear }),
     svgHappy: luckyPic({ face: 'laugh', wear: S.wear }),
     svgSad: luckyPic({ face: 'sad', wear: S.wear }),
+    world: picture(sceneKey(), lightNow()), key: sceneKey(), // they play where he is now
+    worlds: RUN_WORLDS.filter((k) => S.worldsSeen.includes(k) || (k === 'spaceMoon' && S.worldsSeen.includes('space'))), skyOf,
+    nameOf: (k) => (k === 'spaceMoon' ? tr('theMoon') : L(PLACES.find((p) => p.id === k)?.name || ['', ''])),
+    at: (lv) => S.games.at?.[game.id + ':' + lv] || 0, keepAt: (lv, n) => { (S.games.at ||= {})[game.id + ':' + lv] = n; st.save(S); },
     // Lucky's voice in the game (English), and the "How to play" demo seen once per game
     speak: (pair) => speak(fill(L(pair), S.lang), S.lang, 'lucky'),
     howSeen: (id) => (S.howSeen || []).includes(id),
@@ -2895,7 +3275,7 @@ function startMission(m) {
   cover(true);
   openMission(ui.overlay, m, {
     lang: S.lang, translate: S.settings.translate, fast: turbo(), tr,
-    luckyArt: (face) => luckyPic({ face, wear: S.wear }),
+    luckyArt: (face) => luckyPic({ face, wear: S.wear }), world: picture('dojo', lightNow()),
     onClose: closeGame,
     onDone: (result) => { closeGame(); missionComplete(m, result); },
   });
@@ -2953,12 +3333,30 @@ function missionCheer() {
 // Today's ninja look: the mask she drew and the animal cloud she saw
 const todayIs = (x) => x && x.d === st.today(S).date;
 const ninjaSky = () => (todayIs(S.ninja.cloud) ? S.ninja.cloud.e : null);
+// The light in the world is the light in the window: day, the golden hour round sunrise and sunset, night after it,
+// by the sun of Ireland (minutes from midnight, month by month), and snow from December to the middle of January.
+const SUN = [[515, 990], [470, 1050], [405, 1105], [395, 1220], [330, 1275], [300, 1310], [315, 1300], [365, 1245], [420, 1170], [475, 1100], [470, 990], [510, 965]];
+function lightNow(t = Date.now()) {
+  const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), [up, down] = SUN[d.getMonth()];
+  const light = m < up - 25 || m > down + 45 ? 'night' : m < up + 45 || m > down - 45 ? 'dusk' : 'day';
+  const winter = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 15);
+  return { light, winter };
+}
+// …and in the place he is in now: the northern lights are always at night, and among the firs it is always winter
+const placeLight = () => (['aurora', 'night'].includes(sceneKey()) ? 'night' : lightNow().light);
+const placeWinter = () => lightNow().winter || ['winter', 'winterRink', 'aurora'].includes(sceneKey());
 let shownSky = null, shownMask = null;
 function applyNinjaLook() {
   const mask = todayIs(S.ninja.mask) ? S.ninja.mask.c : null;
   if (mask !== shownMask && ui.props) { shownMask = mask; antics.setSticky('eyes', mask ? 'mask' : null, mask); }
   const sky = ninjaSky();
   if (sky !== shownSky) { shownSky = sky; antics.sky(sky); }
+  const L0 = lightNow(), now2 = L0.light + L0.winter;
+  if (renderBg.light !== now2 && mode === 'main' && !antics.busy()) {
+    const was = renderBg.light;
+    renderBg.light = now2; // first: drawing the world comes back here
+    if (was) { renderBg(); renderDecor(); }
+  }
 }
 
 function careComplete() {
@@ -3003,7 +3401,7 @@ function collectionBody(tab) {
   }
   if (tab === 'places') {
     return `<div class="tiles places">${PLACES.map((pl) => { const locked = S.level < pl.level; return `<button class="tile ${S.bg === pl.id ? 'sel' : ''} ${locked ? 'locked' : ''}" data-p="${pl.id}">
-      <div class="tile-art place">${art.scene(pl.id)}</div><span>${L(pl.name)}</span>${locked ? `<i class="lock">🔒 ${tr('unlockAt', { n: pl.level })}</i>` : ''}</button>`; }).join('')}</div>`;
+      <div class="tile-art place">${thumb(pl.id)}</div><span>${L(pl.name)}</span>${locked ? `<i class="lock">🔒 ${tr('unlockAt', { n: pl.level })}</i>` : ''}</button>`; }).join('')}</div>`;
   }
   if (tab === 'decor') {
     return `<div class="row"><button class="btn pink big deco-go">${tr('decorateBtn')}</button></div><div class="tiles deco-tiles">${DECOR.map((d) => { const locked = S.level < d.level; return `<button class="tile ${locked ? 'locked' : ''}" data-d="${d.id}">
@@ -3152,26 +3550,48 @@ function quizStep(box) {
 
 // ---------- the dog ----------
 
+// What she can do with Tali: he has a tab in the dock while he is here; a tap turns the dock into his row. His buttons
+// answer at once: a chat that is on stops for them (waiting for it made them feel broken).
+const taliLeft = { joke: () => jokesLeft() > 0, twist: () => twistersLeft() > 0 };
+function taliChip() { if (!careRow && mode === 'main') buildActions(); }
+function showTaliRow() {
+  careRow = 'tali';
+  ui.actions.classList.add('care-row');
+  const items = [['joke', '😂', 'joke', taliLeft.joke()], ['twist', '👅', 'twister', taliLeft.twist()], ['together', '🐾', 'playTogether', togetherLeft() > 0]];
+  ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>`
+    + items.map(([id, e, k, on]) => `<button class="act" data-id="${id}" ${on ? '' : 'disabled'}><span class="a-ico">${icon(id, e)}</span><span class="a-name">${tr(k)}</span></button>`).join('');
+  bindCareRow((id) => {
+    if (id === 'back') return buildActions();
+    if (!dogHere || ask) return;
+    stopChain();
+    antics.end();
+    buildActions();
+    if (id === 'joke') taliJoke(DOG.jokeMore); else if (id === 'twist') taliTwister(); else openTogether();
+  });
+}
+
 function dogArrive() {
   dogHere = true;
   stat('dogVisits');
   ui.scene.classList.add('has-dog');
   const giftToday = S.dog.giftDay === st.today(S).date;
-  ui.dog.innerHTML = `<div class="dog-body">${art.dog({ face: 'happy' })}</div>
-    ${giftToday ? '' : `<button class="gift" aria-label="gift">🎁</button>`}
-    <button class="joke-btn joke-go" aria-label="joke">😂</button>
-    <button class="joke-btn twist-btn" aria-label="tongue twister">👅</button>
-    ${togetherLeft() > 0 ? `<button class="pill together">🐾 ${tr('playTogether')}</button>` : ''}`;
+  ui.dog.innerHTML = `<div class="dog-body">${art.dog({ face: 'happy' })}</div>`;
+  // his present lies on the grass between the two of them, wherever he runs
+  ui.scene.querySelectorAll('.gift').forEach((g) => g.remove());
+  if (!giftToday) ui.dog.insertAdjacentHTML('afterend', `<button class="gift" aria-label="gift">${icon('gift', '🎁')}</button>`);
+  taliChip();
   const body = ui.dog.querySelector('.dog-body');
   // he runs in with a ball, sneaks up for a "Boo!", comes in sunglasses, brings a letter, somersaults in, jumps in
   // from the sky, pops out of the ground or rolls in on a skateboard
   const arrival = pick(ARRIVALS), entry = arrival.entry;
-  hop(body, entry, 1900);
+  tali.reset();
+  // most times he comes running from far off; the other entrances (a jump from the sky, a skateboard…) now and then
+  if (entry === 'enter' && isWide && !INDOORS.has(sceneKey())) tali.arrive(); else hop(body, entry, 1900);
   nextMomentAt = Date.now() + 50e3 + Math.random() * 30e3;
   if (entry === 'enterSkate') { ui.dog.insertAdjacentHTML('beforeend', `<span class="skate">${(EV && EV.stage >= 3 && HOLIDAY_RIDE[EV.id]) || '🛹'}</span>`); setTimeout(() => ui.dog.querySelector('.skate')?.remove(), 1500); sfx.whoosh(); }
   if (entry === 'enterDig') setTimeout(() => { const d = body.getBoundingClientRect(), sc = ui.scene.getBoundingClientRect(); fxAt(d.left - sc.left + d.width / 2, d.bottom - sc.top - 10, ['💨', '🌱'], 6, 'spark'); sfx.puff(); }, 200);
   if (entry === 'enterJump') setTimeout(() => sfx.boing(), 500);
-  const gift = ui.dog.querySelector('.gift');
+  const gift = ui.scene.querySelector('.gift');
   // one present a day, even when Tali comes more often
   if (gift) gift.onclick = () => {
     if (mode !== 'main') return;
@@ -3182,32 +3602,6 @@ function dogArrive() {
     const g = rollGift(0.25, 0.05);
     setTimeout(() => showModal({ custom: (host, done) => revealGift(host, { title: tr('fromDog', { dog: dogName() }), rewards: [g], line: LUCKY.levelUp }, done) }), 1200);
     st.save(S);
-  };
-  // His buttons answer at once: a chat that is on stops for them (waiting for it made them feel broken)
-  ui.dog.querySelector('.joke-go').onclick = (e) => {
-    e.stopPropagation();
-    if (mode !== 'main' || ask) { sfx.tap(); return; }
-    sfx.pop();
-    stopChain();
-    antics.end();
-    taliJoke(DOG.jokeMore);
-  };
-  ui.dog.querySelector('.twist-btn').onclick = (e) => {
-    e.stopPropagation();
-    if (mode !== 'main' || ask) { sfx.tap(); return; }
-    sfx.pop();
-    stopChain();
-    antics.end();
-    taliTwister();
-  };
-  const tog = ui.dog.querySelector('.together');
-  if (tog) tog.onclick = (e) => {
-    e.stopPropagation();
-    if (mode !== 'main' || ask) { sfx.tap(); return; }
-    sfx.tap();
-    stopChain();
-    antics.end();
-    openTogether();
   };
   // hello, then straight away a joke (a cheering-up one if Lucky is sad)
   setTimeout(() => {
@@ -3228,7 +3622,7 @@ function dogArrive() {
     S.dog.met = true;
     if (sad || Math.random() < 0.4) taliJoke(sad ? DOG.cheer : DOG.jokeNew, [...scene, ...hello]);
     else talk([...scene, ...hello], true);
-  }, entry === 'tgSneak' ? 1700 : 700);
+  }, entry === 'tgSneak' || tali.busy() ? 1900 : 700);
 }
 
 // ---------- Lucky and Tali play together (js/together.js) ----------
@@ -3248,6 +3642,12 @@ function taliKit() {
     luckyAt: luckyPoint,
     dogAt: (fx = 0.5, fy = 0.3) => { const b = body(); if (!b) return luckyPoint(1.4, 0.5); const r = b.getBoundingClientRect(), sc = ui.scene.getBoundingClientRect(); return [r.left - sc.left + r.width * fx, r.top - sc.top + r.height * fy]; },
     dogWear: (emoji, ms) => {
+      const pic = emoji === '😎' && prop3d('taliShades');
+      if (pic) { // on his nose, and they stay there when he makes a face
+        dogWears = pic; tali.face('happy');
+        setTimeout(() => { dogWears = ''; if (dogHere && !ui.dog.querySelector('.d-lie')) tali.face('happy'); }, ms);
+        return;
+      }
       const w = document.createElement('span');
       w.className = 'dog-wear';
       w.textContent = emoji;
@@ -3269,27 +3669,35 @@ function openTogether() {
   }));
 }
 
+// a photo of the two of them: where, what faces they pulled, what he had on
+const PHOTOS_MAX = 60;
+const photoArt = (p) => `<span class="ph">${thumb(p.k)}<span class="ph-l">${luckyPic({ face: p.f, wear: p.w || {} })}</span><span class="ph-d">${art.dog({ face: p.d })}</span></span>`;
+
 function startTogether(game) {
   if (mode !== 'main' || !dogHere || !game) return;
   stopChain();
   antics.end();
+  tali.stop();
   mode = 'together';
+  if (toastOn) { const html = ui.toast.innerHTML; hideToast(); toastQ.unshift([html, 3000]); } // notices wait for the end of the game
   const d = S.dog;
   d.stayUntil = Math.max(d.stayUntil, Date.now() + 90e3); // he doesn't go home in the middle of a game
   d.games = (d.games || 0) + 1;
   d.playedGames = [...(d.playedGames || []).filter((id) => id !== game.id), game.id];
   stat('dogPlays');
-  if (togetherLeft() <= 0) ui.dog.querySelector('.together')?.remove();
   st.save(S);
   tgRun = playTogether(game, {
-    scene: ui.scene, lucky: ui.lucky, dog: ui.dog, sfx, hop, setTemp, LUCKY, DOG, lang: S.lang, translate: S.settings.translate,
+    ui, key: sceneKey(), wide: isWide, sfx, hop, setTemp, LUCKY, DOG, lang: S.lang, translate: S.settings.translate, life, skyOf,
     say: (list, who) => say(fresh(list), who),
-    fly: antics.fly, popUp: antics.popUp, fxAt, hearts: heartsBurst, luckyPoint,
-    luckyPic: (face) => luckyPic({ face, wear: S.wear }),
-    dogPic: (face) => art.dog({ face }),
+    fly: antics.fly, popUp: antics.popUp, fxAt, hearts: heartsBurst, luckyPoint, taliFace: (f, ms) => tali.face(f, ms),
+    photo: (p) => photoArt({ ...p, k: sceneKey(), w: S.wear }),
+    keepPhoto: (p) => { S.photos = [...(S.photos || []), { ...p, k: sceneKey(), w: { ...S.wear }, at: st.dayKey() }].slice(-PHOTOS_MAX); st.save(S); },
+    peek: (o) => { if (window.game) window.game.tg = o; },
     onDone: (stars) => {
       tgRun = null;
       if (mode === 'together') mode = 'main';
+      tali.wait(16e3);
+      setTimeout(nextToast, 1500);
       nextMomentAt = Date.now() + 60e3;
       if (stars === null) return; // closed before the end
       st.boost(S, 'fun', 15);
@@ -3304,7 +3712,7 @@ function startTogether(game) {
 
 // a little moment of theirs while he is here (nose to nose, a butterfly, a stick, a nap, a snack)
 function taliMoment(now) {
-  if (now < nextMomentAt || mode !== 'main' || sheetOpen || modalOpen || ask || chainQ.length || antics.busy() || !userActive() || now < busyUntil) return;
+  if (now < nextMomentAt || mode !== 'main' || sheetOpen || modalOpen || ask || chainQ.length || antics.busy() || tali.busy() || !userActive() || now < busyUntil) return;
   nextMomentAt = now + 70e3 + Math.random() * 50e3;
   talk(pick(MOMENTS)(taliKit()), true);
 }
@@ -3355,7 +3763,6 @@ function taliJoke(lead = null, before = []) {
   // after the last joke of the visit: "That's all my jokes for now! I'll learn some new ones."
   const last = jokesLeft() <= 0 ? [() => { const b = ui.dog.querySelector('.dog-body'); if (b) hop(b, 'hop'); return 300; }, timed('dog', DOG.jokesOut[0])] : [];
   talk([...before, ...(lead ? [timed('dog', fresh(lead))] : []), ...(ears ? idiomSteps(ears) : []), ...jokeSteps(nextJoke()), ...last], true);
-  if (jokesLeft() <= 0) ui.dog.querySelector('.joke-go')?.remove();
   st.save(S);
   return true;
 }
@@ -3466,13 +3873,13 @@ function taliTwister() {
     },
     timed('dog', fresh(DOG.twisterDone)),
   ], true);
-  if (twistersLeft() <= 0) ui.dog.querySelector('.twist-btn')?.remove();
   st.save(S);
   return true;
 }
 
 // Tali: tap - he barks, double tap - spins after his tail, long press - belly rub
 gestures(ui.dog, (t) => (mode === 'main' ? t.closest('.dog-body') : null), (kind, body, p) => {
+  tali.stop(); // she touches him: he stops what he was doing and comes back
   if (kind === 'press') { if (!p.second) { sfx.bark(); hop(body); say(fresh(DOG.tap), 'dog'); } return; }
   antics.dog(kind, body);
 });
@@ -3489,11 +3896,15 @@ function dogLeave(silent = false) {
 function goHome(silent, saidBye = false) {
   if (!dogHere) return;
   dogHere = false;
+  if (careRow === 'tali') careRow = null;
+  if (!careRow) refreshBar(); // the bar without him; a check-up or a nest keeps its own
   leavingAt = 0;
   if (!silent && !saidBye && mode === 'main' && !sheetOpen) sayAuto(fresh(DOG.bye), 'dog');
-  const body = ui.dog.querySelector('.dog-body');
-  body?.classList.add('leave');
-  setTimeout(() => { if (!dogHere) { ui.dog.innerHTML = ''; ui.scene.classList.remove('has-dog'); } }, silent ? 0 : 1200);
+  const gone = () => { if (!dogHere) { ui.dog.innerHTML = ''; ui.scene.classList.remove('has-dog'); tali.reset(); ui.scene.querySelector('.gift')?.remove(); } };
+  if (silent) return gone();
+  if (isWide && !INDOORS.has(sceneKey())) return tali.leave(gone); // back into the distance
+  ui.dog.querySelector('.dog-body')?.classList.add('leave');
+  setTimeout(gone, 1200);
 }
 
 // Tali's visits happen while the child plays, not at set times, so there is nothing to miss:
@@ -3556,7 +3967,8 @@ function renderSleep(force = false) {
   const time = fmtTime(until);
   ui.overlay.className = 'overlay show sleep-ov' + (night ? '' : ' rest');
   cover(true);
-  const bgHtml = night ? art.scene('night') + holidayLayers('night') : `${art.scene(sceneKey())}${holidayLayers(sceneKey())}<div class="rest-decor">${ui.decor.innerHTML}${ui.decorFront.innerHTML}</div><div class="rest-veil"></div>`;
+  document.documentElement.style.setProperty('--sleep-top', night ? '#070B26' : '');
+  const bgHtml = night ? picture('night', lightNow()) + holidayLayers('night') : `${picture(sceneKey(), lightNow())}${[...ui.bg.querySelectorAll('.ev-layer, .ev-top')].map((l) => l.outerHTML).join('')}<div class="rest-decor">${ui.decor.innerHTML}${ui.decorFront.innerHTML}</div><div class="rest-veil"></div>`;
   requestAnimationFrame(() => {
     const rd = ui.overlay.querySelector('.rest-decor'), bg = ui.overlay.querySelector('.sleep-bg');
     if (rd && bg) { const r = bg.getBoundingClientRect(); fitLayer(rd, r.width, r.height); }
@@ -3976,6 +4388,9 @@ function loop() {
   if (tick % 60 === 0) applyNinjaLook();
   maybeVisitor(now);
   maybeFidget(now);
+  stories.tick(now);
+  mind.tick(now);
+  tali.tick(now);
   maybeSurprise(now, T0);
   maybeMood(T0);
   maybeFrog(now, T0);
@@ -4007,8 +4422,10 @@ document.addEventListener('pointerdown', () => {
 window.addEventListener('blur', () => silence());
 window.addEventListener('focus', () => { lastInput = Date.now(); lastSpeech = Date.now(); });
 
+const newVersion = () => { st.save(S); location.reload(); };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { silence(); st.save(S); return; }
+  if (newVersion.waits && (mode === 'main' || mode === 'sleep')) { newVersion(); return; } // before the hello: the new version says it
   const gap = resume();
   lastInput = Date.now();
   lastSpeech = Date.now();
@@ -4130,9 +4547,10 @@ function nicholasPresent() {
 function greet(gap) {
   if (holidayHi()) return;
   const h = new Date().getHours();
-  if (h < 12 && gap > 6 * 3600e3 && maybeIdiom(h < 8 ? 'early' : 'morning', 0.5)) return;
+  const mine = gap > 1800e3 ? mind.hello() : null; // something he remembers about the two of them
+  if (!mine && h < 12 && gap > 6 * 3600e3 && maybeIdiom(h < 8 ? 'early' : 'morning', 0.5)) return;
   setTemp('happy', 1500);
-  sayAuto(fresh(greetList(gap)));
+  sayAuto(fresh(mine || greetList(gap)));
 }
 
 function start() {
@@ -4169,6 +4587,11 @@ function start() {
   renderFluffies();
   updateEvent(true);
   migrateLayout();
+  // a tap anywhere else closes the menu (before it does its own thing), a choice in it too
+  document.addEventListener('pointerdown', (e) => { if (!ui.menu.hidden && !e.target.closest('#menu, #menuBtn')) toggleMenu(false); }, true);
+  ui.menu.addEventListener('click', (e) => { if (e.target.closest('.mi')) toggleMenu(false); });
+  $('#menuBtn').onclick = () => { finishWash(); finishBrush(); sfx.tap(); toggleMenu(); };
+  ui.stats.onclick = () => { finishWash(); finishBrush(); if (mode === 'main') { sfx.tap(); openNeeds(); } };
   $('#beltChip').onclick = () => {
     if (mode !== 'main') return;
     sfx.tap();
@@ -4194,21 +4617,30 @@ function start() {
   document.body.classList.add('ready'); // the waking-up screen goes away
 }
 
-// Offline cache only on real https hosting. In local development remove any old cache
-// so the browser doesn't mix old and new files.
+// Offline: the whole game is kept in the phone (sw.js). In local development only when asked for (?sw); otherwise any
+// old cache goes, so the browser doesn't mix old and new files.
 if ('serviceWorker' in navigator) {
-  if (location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
-  else {
-    navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  const sw = navigator.serviceWorker, had = !!sw.controller, t0 = Date.now();
+  if (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw')) {
+    sw.register('./sw.js').then((r) => { setInterval(() => r.update().catch(() => {}), 3600e3); }).catch(() => {});
+    // A new version is ready in full. Right after the start, before anything was touched, it opens at once; later it
+    // waits until she comes back to the game (never in the middle of play).
+    sw.addEventListener('controllerchange', () => { if (!had) return; if (Date.now() - t0 < 12e3 && lastInput < t0) newVersion(); else newVersion.waits = true; });
+    // the voices that haven't come yet go on coming, a while after the start
+    setTimeout(() => sw.ready.then((r) => r.active?.postMessage('voices')).catch(() => {}), 9000);
+  } else {
+    sw.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
     window.caches?.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
   }
 }
+navigator.storage?.persist?.().catch(() => {}); // ask the phone not to clear the game's storage
 
 
-if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, st, loop, save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
-  talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), toast: (html) => toast(html), frog: () => showFrog(true), dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
+if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, pan: (d) => life.pan(d, true), st, loop, mind, tali, stories, showPlace: (w, k) => { S.bg = w; S.loc = k === w ? {} : { [w]: k }; renderBg(); renderDecor(); }, feed: (id) => feed(FOODS.find((f) => f.id === id)), ask: () => ask, sign: (id) => mind.show(SIGNS.find((x) => x.id === id)), askSign: (id) => { lastInput = Date.now(); busyUntil = 0; askSign(SIGNS.find((x) => x.id === id)); }, book: () => openBook(), save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
+  talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), level: (n) => showModal({ custom: (host, done) => revealLevel(host, n, done) }), toast: (html) => toast(html), frog: () => showFrog(true), dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
   game: (id) => startGame(GAMES.find((g) => g.id === id) || BRAIN_GAMES.find((g) => g.id === id) || Object.values(HOLIDAY_GAMES).flat().find((g) => g.id === id)), together: (id) => startTogether(TOGETHER.find((g) => g.id === id)), taliMoment: () => { nextMomentAt = 0; taliMoment(Date.now()); }, taliLeave: () => dogLeave(), wish: () => wishOf(), goLoc: (d) => goLoc(d), place: () => sceneKey(), checkup: () => startCheckup(), checkupState: () => checkup && { step: checkup.step, w: checkup.weight, ready: !!checkup.ready }, trainWin: () => !!(train && train.win && !train.clicked && Date.now() >= train.win.from && Date.now() <= train.win.to), ask: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); },
   startHoliday: (g) => startGame(g), trick: (k) => tricks.force(k), tricks: () => tricks.names(), touch: (g, part, dir) => tricks.touch(g, part, { dir }),
   now: () => ({ mode, chain: chainQ.length, keep: chainKeep, held: !!chainHeld, busy: antics.busy(), modalOpen, sheetOpen, ask: !!ask, modalQ: modalQ.length }) };
 
+st.rescue().then((back) => { if (back) location.reload(); }); // (looks before the start saves anything)
 start();

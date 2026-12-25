@@ -1,5 +1,19 @@
 // Coral reef (level 35): under the sea in a bubble helmet. A glowing jellyfish, corals where a little clownfish
 // hides, a giant clam with a pearl, a sea turtle that works as a taxi and a sunken pirate chest.
+import { SPRITES } from '../sprites.js';
+import { jellyFace } from '../worlds/reef.js';
+// the rendered turtle (img/reef-day) as big as a taxi: her shell under Lucky, 200 units wide like every prop; '' where it isn't rendered
+const taxiPic = () => {
+  const p = SPRITES['reef-day'], s = p?.tshell; if (!s) return '';
+  const k = 172 / s[2], im = (n) => (p[n] ? `<image href="img/reef-day/${n}.webp" x="${p[n][0]}" y="${p[n][1]}" width="${p[n][2]}" height="${p[n][3]}"/>` : '');
+  return `<g><g transform="translate(${100 - k * (s[0] + s[2] / 2)} ${222 - k * (s[1] + s[3])}) scale(${k})">${im('tfar')}${im('tback')}${im('thead')}${im('tshell')}<g class="zr-pfl">${im('tnear')}</g></g></g>`;
+};
+// the rendered jellyfish on a long tentacle, small enough to hold like a balloon
+const jellyPic = () => {
+  const p = SPRITES['reef-day'], b = p?.jbell; if (!b) return '';
+  const k = 62 / b[2], im = (n) => (p[n] ? `<image href="img/reef-day/${n}.webp" x="${p[n][0]}" y="${p[n][1]}" width="${p[n][2]}" height="${p[n][3]}"/>` : '');
+  return `<path d="M158 164 Q150 100 166 38" stroke="#F3A6EE" stroke-width="3" fill="none" stroke-linecap="round"/><g transform="translate(${166 - k * (b[0] + b[2] / 2)} ${44 - k * (b[1] + b[3])}) scale(${k})">${im('jtent')}${im('jbell')}${jellyFace(b)}</g>`;
+};
 
 // seaweed that sways (d: a head start, so the strands don't move in step)
 const weed = (x, y, h, c, d = 0, w = 8) => `<g class="zr-weed amb" style="animation-delay:-${d}s"><path d="M${x} ${y} q-11 ${-h / 4} 0 ${-h / 2} q11 ${-h / 4} 0 ${-h / 2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round"/></g>`;
@@ -163,8 +177,8 @@ export default {
 .zr-flash { transform-box: fill-box; transform-origin: center; }
 [data-tap="jelly"].zr-glowon .zr-flash { animation: zrFlash 2.6s ease-in-out; }
 @keyframes zrFlash { 15%, 80% { opacity: 1; transform: scale(1.7); } }
-[data-tap="jelly"].zr-disco .zr-bell { animation: zrDisco .6s linear 4; }
-@keyframes zrDisco { 0%, 100% { fill: #FF8BD8; } 25% { fill: #7FE3FF; } 50% { fill: #FFE36B; } 75% { fill: #8CF59B; } }
+[data-tap="jelly"].zr-disco .zr-tint { animation: zrDisco .6s linear 4; }
+@keyframes zrDisco { 0%, 100% { fill: #FF8BD8; opacity: .6; } 25% { fill: #7FE3FF; opacity: .6; } 50% { fill: #FFE36B; opacity: .6; } 75% { fill: #8CF59B; opacity: .6; } }
 .zr-tswim { transform-box: fill-box; transform-origin: center; animation: zrSwim 4s ease-in-out infinite; }
 @keyframes zrSwim { 50% { transform: translate(-4px, -7px) rotate(-3deg); } }
 .zr-ff { transform-box: fill-box; transform-origin: 100% 0; animation: zrFlipper 1.5s ease-in-out infinite alternate; }
@@ -228,13 +242,13 @@ export default {
     reefEyepatch: { slot: 'eyes', art: () => `<path d="M48 70 Q90 58 108 82 M134 98 Q146 102 154 112" stroke="#2A1B2E" stroke-width="4" fill="none" stroke-linecap="round"/>
       <ellipse cx="121" cy="90" rx="16" ry="14" fill="#2A1B2E"/><path d="M115 85 l12 10 M127 85 l-12 10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/>` },
     // the jellyfish as a balloon: he holds it by a long tentacle
-    reefJelly: { slot: 'hand', art: () => `<path d="M158 164 Q150 100 166 38" stroke="#F3A6EE" stroke-width="3" fill="none" stroke-linecap="round"/>
+    reefJelly: { slot: 'hand', art: () => jellyPic() || `<path d="M158 164 Q150 100 166 38" stroke="#F3A6EE" stroke-width="3" fill="none" stroke-linecap="round"/>
       <g transform="translate(166 22) scale(1.25) translate(-166 -22)"><path d="M150 36 q-4 10 0 18 M182 36 q4 10 0 18 M160 38 q3 10 -1 18 M172 38 q-3 10 1 18" stroke="#C9A6FF" stroke-width="2.6" fill="none" stroke-linecap="round"/>
       <path d="M142 36 Q140 2 166 2 Q192 2 190 36 Q184 41 178 37 Q172 42 166 37 Q160 42 154 37 Q148 41 142 36Z" fill="#F7A6EE"/>
       <path d="M150 22 Q153 10 164 7" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".75"/>
       <circle cx="159" cy="22" r="2.4" fill="#5B2A63"/><circle cx="173" cy="22" r="2.4" fill="#5B2A63"/><path d="M162 28 q4 4 8 0" stroke="#5B2A63" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>` },
     // the turtle taxi under him (behind his drawing: he sits on her shell); she faces left, a class turns her round
-    reefTurtle: { slot: 'ride', back: true, art: () => `<g><g class="zr-pfl"><path d="M44 206 q-24 14 -44 12 q14 -16 38 -22z" fill="#8FD49C"/></g><path d="M156 206 q20 8 28 22 q-18 0 -32 -12z" fill="#78C489"/>
+    reefTurtle: { slot: 'ride', back: true, art: () => taxiPic() || `<g><g class="zr-pfl"><path d="M44 206 q-24 14 -44 12 q14 -16 38 -22z" fill="#8FD49C"/></g><path d="M156 206 q20 8 28 22 q-18 0 -32 -12z" fill="#78C489"/>
       <ellipse cx="2" cy="190" rx="18" ry="14" fill="#9EDB8F"/><circle cx="-5" cy="186" r="3.2" fill="#2A2730"/><circle cx="-6" cy="185" r="1.1" fill="#fff"/><path d="M-12 195 q6 4 12 0" stroke="#2A2730" stroke-width="2" fill="none" stroke-linecap="round"/>
       <ellipse cx="100" cy="196" rx="84" ry="28" fill="#3F955C"/><ellipse cx="100" cy="191" rx="76" ry="22" fill="#6CC383"/>
       <path d="M86 182 l14 -7 14 7 v10 l-14 7 -14 -7z M44 190 l16 -9 M44 190 l16 8 M156 190 l-16 -9 M156 190 l-16 8" stroke="#3F955C" stroke-width="2.4" fill="#58B074"/>

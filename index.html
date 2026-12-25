@@ -16,41 +16,51 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/stage.css">
+  <link rel="stylesheet" href="css/games.css">
 </head>
 <body>
   <!-- shown until the game has started (a slow connection right after an update can take a while) -->
   <div class="boot" id="boot" aria-hidden="true">
-    <div class="boot-bunny">🐰</div>
+    <img class="boot-bunny" src="icons/lucky.webp" width="170" height="170" alt="">
     <p class="boot-text">Lucky is waking up…<small>Лаки просыпается…</small></p>
     <a class="boot-retry" href="./">↻ Tap to try again<small>Нажми, чтобы попробовать ещё раз</small></a>
   </div>
   <div id="app">
+    <!-- the top of the screen: his level, what he needs, the holiday, everything else behind one button -->
     <header class="top" id="top">
-      <button class="lvl" id="lvlCard">
-        <span class="lvl-top"><span class="lvl-badge">💗 <small id="lvlLabel">Lv.</small> <b id="lvlNum">1</b></span><span class="plan" id="plan"></span></span>
-        <div class="bar"><i id="lvlBar"></i></div>
+      <button class="lvl" id="lvlCard" aria-label="level and today's plan">
+        <svg class="lvl-ring" viewBox="0 0 48 48" aria-hidden="true"><circle class="lr-bg" cx="24" cy="24" r="21"/><circle class="lr-fg" id="lvlBar" cx="24" cy="24" r="21" pathLength="100"/></svg>
+        <span class="lvl-badge"><b id="lvlNum">1</b></span><span class="plan" id="plan"></span>
       </button>
-      <button class="belt-chip" id="beltChip" aria-label="belt"></button>
+      <button class="stats" id="stats" aria-label="how Lucky feels"></button>
       <span class="turbo-badge" id="turboBadge" hidden>TURBO</span>
-      <button class="icon-btn" id="sleepBtn" aria-label="sleep">🌙</button>
-      <button class="icon-btn gear" id="gearBtn" aria-label="parents">⚙️</button>
+      <button class="top-btn ev-btn" id="eventBtn" aria-label="holiday calendar" hidden></button>
+      <button class="top-btn menu-btn" id="menuBtn" aria-label="menu"><i></i><i></i><i></i></button>
     </header>
-    <section class="stats" id="stats"></section>
+    <div class="menu" id="menu" hidden>
+      <button class="mi" id="wordBtn"><span class="mi-e">💬</span><span class="mi-t"></span></button>
+      <button class="mi" id="editBtn"><span class="mi-e">🎨</span><span class="mi-t"></span></button>
+      <button class="mi" id="beltChip"><span class="mi-e belt"></span><span class="mi-t"></span></button>
+      <button class="mi" id="sleepBtn"><span class="mi-e">🌙</span><span class="mi-t"></span></button>
+      <button class="mi" id="gearBtn"><span class="mi-e">⚙️</span><span class="mi-t"></span></button>
+    </div>
     <main class="scene" id="scene">
-      <div class="bg" id="bg"></div>
+      <div class="cam" id="cam">
+        <div class="bg" id="bg"></div>
+        <div class="decor" id="decor"></div>
+        <div class="dog" id="dog"></div>
+        <div class="lucky" id="lucky"></div>
+        <div class="decor decor-front" id="decorFront"></div>
+        <div class="hunt" id="hunt"></div>
+        <div class="near" id="near"></div>
+      </div>
       <div class="dusk"></div>
-      <button class="word-btn" id="wordBtn" aria-label="phrase">💬</button>
-      <button class="word-btn edit-btn" id="editBtn" aria-label="decorate">✏️</button>
-      <button class="word-btn ev-btn" id="eventBtn" aria-label="holiday calendar" hidden></button>
+      <canvas class="air" id="air" aria-hidden="true"></canvas>
+      <div class="fx" id="fx"></div>
       <div class="edit-tools" id="editTools" hidden><button data-a="minus">➖</button><button data-a="plus">➕</button><button data-a="flip">↔️</button><button data-a="del">🗑️</button></div>
-      <div class="decor" id="decor"></div>
       <div class="bubble" id="bubble"></div>
       <div class="choices" id="choices" hidden></div>
-      <div class="dog" id="dog"></div>
-      <div class="lucky" id="lucky"></div>
-      <div class="decor decor-front" id="decorFront"></div>
-      <div class="hunt" id="hunt"></div>
-      <div class="fx" id="fx"></div>
     </main>
     <nav class="actions" id="actions"></nav>
     <nav class="tray" id="tray" hidden></nav>
@@ -60,6 +70,7 @@
   <div class="modal" id="modal"></div>
   <div class="toast" id="toast"></div>
   <div class="rotate-hint" aria-hidden="true"><div class="rh-phone">📱</div><p>Please turn your phone upright</p><small>Поверни телефон вертикально</small></div>
+  <script src="js/boot.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

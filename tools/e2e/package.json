@@ -1,0 +1,7 @@
+{
+  "name": "lucky-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser checks for the game (development only: the game itself has no dependencies)",
+  "dependencies": { "playwright-core": "1.56.1" }
+}

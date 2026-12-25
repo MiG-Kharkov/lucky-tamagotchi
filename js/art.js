@@ -1,189 +1,28 @@
 import { wearLayers, WEAR_BY_ID } from './wardrobe.js';
 import { MODULES as ZONES } from './zones/index.js';
+import { luckySvg, dogSvg } from './chars.js';
+import { decor3d } from './decor3d.js';
+
+export { LUCKY_FACES, setLuckyFace } from './chars.js';
+import { hol, onSheep } from './holiday3d.js';
+import { prop3d } from './wear3d.js';
+import { pictureOf } from './icons.js';
 
 // SVG art: Lucky (ginger lop-eared bunny), Tali (chihuahua), scenes, belts.
 
 let uidN = 0;
 const uid = () => 'a' + (++uidN);
 
-const INK = '#3A2216';
-
-function luckyEyes(face) {
-  const eye = (cx) => `<circle cx="${cx}" cy="90" r="10.5" fill="${INK}"/>
-    <circle cx="${cx + 4}" cy="85.5" r="3.8" fill="#fff"/><circle cx="${cx - 3}" cy="94" r="1.7" fill="#fff"/>`;
-  const arc = (cx, up) => `<path d="M${cx - 10} ${up ? 93 : 89} q10 ${up ? -12 : 10} 20 0" stroke="${INK}" stroke-width="4.2" fill="none" stroke-linecap="round"/>`;
-  const brow = (cx, lift = 0) => `<path d="M${cx - 9} ${75 - lift} q9 -6 18 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  const bigEye = (cx) => `<circle cx="${cx}" cy="89" r="12.5" fill="#fff" stroke="${INK}" stroke-width="2.6"/><circle cx="${cx}" cy="90" r="6.5" fill="${INK}"/><circle cx="${cx + 2.5}" cy="87" r="2.2" fill="#fff"/>`;
-  // the inner .fx part of stars, hearts and spirals is what CSS animates (twinkle, beat, spin)
-  const star = (cx) => `<g transform="translate(${cx} 90) scale(.82)"><path class="fx" d="M0 -14 l4.2 8.6 9.6 1.2 -7 6.6 1.8 9.4 -8.6 -4.6 -8.6 4.6 1.8 -9.4 -7 -6.6 9.6 -1.2z" fill="#FFD23F" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/></g>`;
-  const heart = (cx) => `<g transform="translate(${cx} 91)"><g class="fx"><path d="M0 9 C-15 -2 -13 -17 0 -8 C13 -17 15 -2 0 9Z" fill="#FF4F7B" stroke="${INK}" stroke-width="2.2"/><ellipse cx="-5" cy="-6" rx="2.6" ry="1.8" fill="#fff" opacity=".8"/></g></g>`;
-  const spiral = (cx) => `<g transform="translate(${cx} 90)"><path class="fx" d="M0 0 q4 -1 3 3 q-1 6 -7 4 q-7 -3 -4 -10 q4 -8 12 -4 q8 5 3 14" stroke="${INK}" stroke-width="2.8" fill="none" stroke-linecap="round"/></g>`;
-  switch (face) {
-    case 'happy':
-    case 'laugh':
-    case 'grin':
-      return arc(80, true) + arc(120, true);
-    case 'smug': // sly: eyelids half down, looking aside
-      return `<g class="eyes">${eye(83)}${eye(123)}</g>
-        <path d="M68 86 a12 12 0 0 1 24 0z" fill="#F29A48"/><path d="M108 86 a12 12 0 0 1 24 0z" fill="#F29A48"/>
-        <path d="M68 86.5 h24 M108 86.5 h24" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
-    case 'wink':
-    case 'cheeky':
-      return arc(80, true) + `<g class="eyes">${eye(120)}</g>`;
-    case 'shy':
-      return `<path d="M70 92 q10 7 20 0 M110 92 q10 7 20 0" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-    case 'surprised':
-      return bigEye(80) + bigEye(120) + brow(80, 6) + brow(120, 6);
-    case 'stars':
-      return star(80) + star(120);
-    case 'hearts':
-      return heart(80) + heart(120);
-    case 'dizzy':
-      return spiral(80) + spiral(120);
-    case 'sleep':
-      return arc(80, false) + arc(120, false);
-    case 'tired':
-      return `<g>${eye(80)}${eye(120)}</g>
-        <path d="M68 90 a12 12 0 0 1 24 0z" fill="#F29A48"/><path d="M108 90 a12 12 0 0 1 24 0z" fill="#F29A48"/>
-        <path d="M68 90 h24 M108 90 h24" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
-    case 'sad':
-      return `<g class="eyes">${eye(80)}${eye(120)}</g>
-        <path d="M69 77 l17 -5 M131 77 l-17 -5" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`;
-    default:
-      return `<g class="eyes">${eye(80)}${eye(120)}</g>`;
-  }
-}
-
-function luckyMouth(face) {
-  const base = `<path d="M100 108 v4 M100 112 q-5 5 -10 1 M100 112 q5 5 10 1" stroke="#8A4526" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-  const blush = '<ellipse cx="71" cy="108" rx="12" ry="7" fill="#FF5C8A" opacity=".45"/><ellipse cx="129" cy="108" rx="12" ry="7" fill="#FF5C8A" opacity=".45"/>';
-  switch (face) {
-    case 'laugh':
-    case 'eat':
-    case 'stars':
-    case 'wink':
-      return `<path d="M91 113 q9 14 18 0z" fill="#C8456B"/><rect x="96.5" y="112.5" width="7" height="5" rx="1.5" fill="#fff"/>
-        <path d="M100 108 v4" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/>`;
-    case 'surprised':
-      return '<path d="M100 108 v3" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="100" cy="118" rx="5" ry="6.5" fill="#C8456B"/>';
-    case 'grin':
-      return `<path d="M84 110 q16 19 32 0 q-16 7 -32 0z" fill="#C8456B" stroke="#8A4526" stroke-width="2" stroke-linejoin="round"/><path d="M87 112 q13 5 26 0" stroke="#fff" stroke-width="3.2" fill="none"/>
-        <path d="M100 106 v4" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/>`;
-    case 'cheeky':
-      return base + '<path d="M94 113.5 q6 16 12 0z" fill="#FF7FA8" stroke="#C8456B" stroke-width="1.4"/><path d="M100 115 v6" stroke="#C8456B" stroke-width="1.2" opacity=".6"/>';
-    case 'smug':
-      return '<path d="M100 108 v4 M100 112 q-5 3 -10 2 M100 112 q7 2 13 -4" stroke="#8A4526" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-    case 'dizzy':
-      return '<path d="M100 108 v4" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/><path d="M89 117 q3 -4 6 0 t6 0 t6 0 t5 0" stroke="#8A4526" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-    case 'shy':
-    case 'hearts':
-      return base + (face === 'shy' ? blush : '');
-    case 'sad':
-      return `<path d="M100 108 v4" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/><path d="M92 120 q8 -7 16 0" stroke="#8A4526" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    case 'sleep':
-      return `<path d="M100 108 v3" stroke="#8A4526" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="100" cy="115" rx="3" ry="2.5" fill="#C8456B" opacity=".8"/>`;
-    default:
-      return base;
-  }
-}
-
-// The expressions Lucky's face can show (moodFace() and setTemp() in main.js use these names)
-export const LUCKY_FACES = ['ok', 'happy', 'laugh', 'eat', 'sleep', 'tired', 'sad', 'wink', 'cheeky', 'shy', 'surprised', 'stars', 'hearts', 'dizzy', 'grin', 'smug'];
-
-// Only the eyes and the mouth change with the expression. They are separate groups, so a new face swaps just them:
-// the rest of the drawing stays, and so do the animations running on it (Safari restarts those on a redraw).
-export function setLuckyFace(root, face) {
-  const eyes = root.querySelector('.face-eyes'), mouth = root.querySelector('.face-mouth');
-  if (!eyes || !mouth) return false;
-  eyes.setAttribute('class', 'face-eyes f-' + face);
-  eyes.innerHTML = luckyEyes(face);
-  mouth.innerHTML = luckyMouth(face);
-  return true;
-}
-
 // wear is { head, face, neck, body }; outfit (a single item) is kept for old saves.
 // Parts the animations move: .head, .ear-l/.ear-r, .face-eyes, .nose, .body, .tummy, .feet, .paw-l/.paw-r (in front
 // of everything, so they can wave, clap or cover his eyes), .tail (the pom-pom peeking out on the right).
 // extra: something drawn on top of him in his own coordinates (the holiday hat away from the scene)
 export function lucky({ face = 'ok', wear = null, outfit = null, belt = '#FF4F9A', extra = '' } = {}) {
-  const u = uid();
   if (!wear) wear = outfit && WEAR_BY_ID[outfit] ? { [WEAR_BY_ID[outfit].slot]: outfit } : {};
-  const W = wearLayers(wear, belt);
-  const paw = (cls, cx) => `<g class="paw ${cls}"><ellipse cx="${cx}" cy="177" rx="11" ry="9" fill="#FFDDB6"/><path d="M${cx - 4} 184 v-3 M${cx} 185 v-3 M${cx + 4} 184 v-3" stroke="#E9B98C" stroke-width="1.6" stroke-linecap="round"/></g>`;
-  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="lucky-svg">
-<defs>
-  <radialGradient id="${u}f" cx="42%" cy="32%" r="72%"><stop offset="0" stop-color="#FFC47E"/><stop offset=".55" stop-color="#F59A45"/><stop offset="1" stop-color="#DD7629"/></radialGradient>
-  <radialGradient id="${u}e" cx="50%" cy="25%" r="85%"><stop offset="0" stop-color="#F9A452"/><stop offset="1" stop-color="#D26A24"/></radialGradient>
-  <linearGradient id="${u}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC7D8"/><stop offset="1" stop-color="#FF9DBB"/></linearGradient>
-  <radialGradient id="${u}t" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE3C4"/></radialGradient>
-</defs>
-<ellipse cx="100" cy="202" rx="64" ry="7" fill="#000" opacity=".13"/>
-<g class="tail"><circle cx="157" cy="176" r="13" fill="url(#${u}t)"/><circle cx="165" cy="170" r="6" fill="#FFF8EE"/><circle cx="163" cy="183" r="5.5" fill="#FFEFDC"/></g>
-${W.back}
-<g class="body">
-  <ellipse cx="100" cy="152" rx="57" ry="48" fill="url(#${u}f)"/>
-  <ellipse class="tummy" cx="100" cy="161" rx="33" ry="31" fill="#FFEBD3"/>
-  <path d="M90 140 q5 6 10 0 q5 6 10 0" stroke="#F3CFA6" stroke-width="2" fill="none" stroke-linecap="round" pointer-events="none"/>
-  <g class="feet"><ellipse cx="67" cy="194" rx="23" ry="10" fill="#FFEBD3"/><ellipse cx="133" cy="194" rx="23" ry="10" fill="#FFEBD3"/>
-  <path d="M58 194 v-3 M64 196 v-4 M136 196 v-4 M142 194 v-3" stroke="#E9C29A" stroke-width="2" stroke-linecap="round"/></g>
-  ${W.body}
-</g>
-<g class="head">
-  <path d="M86 47 q7 -15 14 -3 q7 -13 14 3" fill="#F59A45" stroke="#DD7629" stroke-width="2" stroke-linejoin="round"/>
-  <ellipse cx="100" cy="90" rx="55" ry="47" fill="url(#${u}f)"/>
-  <ellipse cx="100" cy="62" rx="22" ry="9" fill="#FFD29B" opacity=".45"/>
-  <g class="w-under">${W.under}</g>
-  <g class="ear ear-l"><ellipse cx="47" cy="106" rx="18.5" ry="45" transform="rotate(12 47 106)" fill="url(#${u}e)"/>
-    <ellipse cx="49" cy="112" rx="8" ry="31" transform="rotate(12 49 112)" fill="url(#${u}i)" opacity=".6"/></g>
-  <g class="ear ear-r"><ellipse cx="153" cy="106" rx="18.5" ry="45" transform="rotate(-12 153 106)" fill="url(#${u}e)"/>
-    <ellipse cx="151" cy="112" rx="8" ry="31" transform="rotate(-12 151 112)" fill="url(#${u}i)" opacity=".6"/></g>
-  <g class="face-eyes f-${face}">${luckyEyes(face)}</g>
-  <ellipse cx="72" cy="108" rx="10" ry="6.5" fill="#FF7FA8" opacity=".55"/><ellipse cx="128" cy="108" rx="10" ry="6.5" fill="#FF7FA8" opacity=".55"/>
-  <ellipse cx="91" cy="111" rx="11" ry="9" fill="#FFEBD3"/><ellipse cx="109" cy="111" rx="11" ry="9" fill="#FFEBD3"/>
-  <g class="nose"><circle cx="100" cy="104" r="13" fill="transparent"/><path d="M93.5 101 q6.5 -4.5 13 0 q-2 6.5 -6.5 7.5 q-4.5 -1 -6.5 -7.5z" fill="#FF6F9A"/><ellipse cx="97.5" cy="101.6" rx="2.2" ry="1.2" fill="#fff" opacity=".55"/></g>
-  <g class="face-mouth">${luckyMouth(face)}</g>
-  <path d="M80 110 l-18 -3 M80 114 l-17 3 M120 110 l18 -3 M120 114 l17 3" stroke="#D99A6C" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
-  <g pointer-events="none"><g class="w-face">${W.over}</g>${W.neck}<g class="w-head">${W.head}</g></g>
-</g>
-<g class="paws">${paw('paw-l', 84)}${paw('paw-r', 116)}</g>
-${extra}
-</svg>`;
+  return luckySvg({ face, W: wearLayers(wear, belt), extra });
 }
 
-export function dog({ face = 'ok' } = {}) {
-  const u = uid();
-  const happy = face === 'happy';
-  const eye = (cx) => happy
-    ? `<path d="M${cx - 9} 96 q9 -11 18 0" stroke="#1E1418" stroke-width="4" fill="none" stroke-linecap="round"/>`
-    : `<circle cx="${cx}" cy="94" r="10.5" fill="#4A2C1E"/><circle cx="${cx}" cy="95" r="6.5" fill="#1E1418"/>
-       <circle cx="${cx + 3.5}" cy="90" r="3.6" fill="#fff"/><circle cx="${cx - 3}" cy="98" r="1.6" fill="#fff"/>`;
-  return `<svg viewBox="0 0 200 210" xmlns="http://www.w3.org/2000/svg" class="dog-svg">
-<defs><radialGradient id="${u}w" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDE6F0"/></radialGradient></defs>
-<ellipse cx="100" cy="202" rx="50" ry="7" fill="#000" opacity=".13"/>
-<path class="tail" d="M134 156 q34 -8 28 -42 q-5 -9 -10 0 q3 24 -22 32z" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<rect x="72" y="160" width="13" height="38" rx="6.5" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<rect x="115" y="160" width="13" height="38" rx="6.5" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<ellipse cx="100" cy="158" rx="40" ry="28" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<ellipse cx="118" cy="152" rx="14" ry="10" fill="#2B2B33"/><circle cx="82" cy="166" r="5" fill="#2B2B33"/>
-<rect x="84" y="168" width="13" height="32" rx="6.5" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<rect x="103" y="168" width="13" height="32" rx="6.5" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-<g class="dog-head">
-  <g class="ear"><path d="M66 82 L46 18 Q52 12 60 18 L98 62Z" fill="#2B2B33"/><path d="M68 74 L54 30 L90 62Z" fill="#FFB8CF"/></g>
-  <g class="ear"><path d="M134 82 L154 18 Q148 12 140 18 L102 62Z" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/><path d="M132 74 L146 30 L110 62Z" fill="#FFB8CF"/></g>
-  <ellipse cx="100" cy="96" rx="45" ry="38" fill="url(#${u}w)" stroke="#DCD2E0" stroke-width="2"/>
-  <ellipse cx="120" cy="92" rx="18" ry="16" fill="#2B2B33"/>
-  <circle cx="88" cy="67" r="5" fill="#2B2B33"/>
-  ${eye(82)}${eye(118)}
-  <ellipse cx="72" cy="110" rx="8" ry="5" fill="#FF8FB1" opacity=".5"/><ellipse cx="128" cy="110" rx="8" ry="5" fill="#FF8FB1" opacity=".5"/>
-  <ellipse cx="100" cy="115" rx="17" ry="12" fill="#fff"/>
-  <ellipse cx="100" cy="108" rx="7.5" ry="5.5" fill="#1E1418"/><ellipse cx="98" cy="106.5" rx="2.5" ry="1.5" fill="#fff" opacity=".6"/>
-  <path d="M100 113 v4 M100 117 q-5 4 -9 0 M100 117 q5 4 9 0" stroke="#1E1418" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-  ${happy ? '<path d="M96 119 q4 12 8 0z" fill="#FF6F9A"/>' : ''}
-</g>
-<path d="M66 128 q34 14 68 0 l0 9 q-34 14 -68 0z" fill="#FF4F9A"/>
-<circle cx="100" cy="142" r="6" fill="#FFD23F" stroke="#E6A800" stroke-width="1.5"/>
-</svg>`;
-}
+export const dog = dogSvg;
 
 const flower = (x, y, c, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><g data-tap="flower"><circle r="16" fill="transparent"/>${[0, 72, 144, 216, 288].map((a) => `<circle cy="-5" r="4.2" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="3" fill="#FFE66D"/></g></g>`;
 const cloud = (x, y, s, cls = '') => `<g transform="translate(${x} ${y}) scale(${s})"><g class="cloud ${cls}"><g data-tap="cloud"><circle cx="0" cy="0" r="22" fill="#fff"/><circle cx="24" cy="-10" r="26" fill="#fff"/><circle cx="50" cy="0" r="20" fill="#fff"/><rect x="0" y="0" width="50" height="20" fill="#fff"/></g></g></g>`;
@@ -367,6 +206,8 @@ export function icon() {
 
 // Decorations for Lucky's home (separate pictures placed on the scene)
 export function decor(id) {
+  const rendered = decor3d(id); // the old drawings below are for what isn't rendered
+  if (rendered) return rendered;
   switch (id) {
     case 'bowl':
       return `<svg viewBox="0 0 100 64" xmlns="http://www.w3.org/2000/svg">
@@ -481,15 +322,15 @@ ${[0, 1, 2, 3].map((i) => `<circle cx="38" cy="${20 + i * 14}" r="2.5" fill="#FF
 // where holiday things stand in each world: two big spots (L, R) and two small ones (l, r) on the ground,
 // kept away from the world's own things and from the middle where Lucky stands; sky: the height bats fly at
 const SPOTS = {
-  garden: { L: [44, 548], R: [356, 560], l: [20, 652], r: [382, 648], sky: 300 },
-  dojo: { L: [36, 566], R: [362, 574], l: [18, 662], r: [384, 664], sky: 280 },
-  candy: { L: [40, 566], R: [360, 572], l: [20, 660], r: [382, 652], sky: 300 },
-  beach: { L: [24, 548], R: [376, 538], l: [22, 676], r: [384, 684], sky: 300 },
-  winter: { L: [22, 646], R: [378, 548], l: [140, 684], r: [384, 668], sky: 300 },
-  space: { L: [28, 604], R: [382, 600], l: [22, 672], r: [384, 676], sky: 330 },
-  irish: { L: [22, 540], R: [384, 548], l: [18, 664], r: [386, 668], sky: 300 },
-  castle: { L: [28, 532], R: [380, 606], l: [20, 662], r: [384, 668], sky: 280 },
-  night: { L: [40, 602], R: [360, 606], l: [20, 666], r: [384, 668], sky: 300 },
+  garden: { L: [44, 548], R: [356, 560], l: [20, 652], r: [372, 648], sky: 300 },
+  dojo: { L: [36, 566], R: [358, 574], l: [18, 654], r: [372, 654], sky: 280 },
+  candy: { L: [40, 566], R: [358, 572], l: [20, 652], r: [372, 652], sky: 300 },
+  beach: { L: [28, 552], R: [360, 552], l: [22, 654], r: [372, 654], sky: 300 },
+  winter: { L: [22, 606], R: [362, 556], l: [24, 656], r: [372, 654], sky: 300 },
+  space: { L: [30, 590], R: [360, 592], l: [22, 654], r: [372, 654], sky: 330 },
+  irish: { L: [26, 548], R: [360, 552], l: [20, 654], r: [372, 654], sky: 300 },
+  castle: { L: [30, 540], R: [360, 592], l: [20, 654], r: [372, 654], sky: 280 },
+  night: { L: [40, 596], R: [358, 600], l: [22, 654], r: [372, 654], sky: 300 },
 };
 const at = (x, y, s, inner, cls = '') => `<g transform="translate(${x} ${y}) scale(${s})"${cls ? ` class="${cls}"` : ''}>${inner}</g>`;
 // a thing that answers taps: the tap target is an inner group, so its bounce doesn't undo the outer placement
@@ -504,25 +345,25 @@ export const PUMPKIN_FACES = [
   '<path d="M-13 -4 q4 -8 8 0z M5 -4 q4 -8 8 0z"/><path d="M-12 5 l4 4 4 -4 4 4 4 -4 4 4 -2 3 -16 0z"/>',
 ];
 // a jack-o'-lantern; lit ones glow (always at night and on the day itself; a tap lights one for a moment)
-const pumpkin = (x, y, s = 1, lit = false, face = 0) => at(x, y, s, tapG('evPumpkin', `<ellipse cy="22" rx="27" ry="5" fill="#000" opacity=".12"/>
+const pumpkin = (x, y, s = 1, lit = false, face = 0) => at(x, y, s, tapG('evPumpkin', `${hol('pumpkin') || `<ellipse cy="22" rx="27" ry="5" fill="#000" opacity=".12"/>
   <path d="M-2 -17 q-2 -10 7 -14" stroke="#5B8A3C" stroke-width="5" fill="none" stroke-linecap="round"/>
   <ellipse cx="-12" cy="2" rx="14" ry="19" fill="#E86E14"/><ellipse cx="12" cy="2" rx="14" ry="19" fill="#E86E14"/><ellipse cy="2" rx="13" ry="20" fill="#FF922E"/>
-  <ellipse cx="-6" cy="-9" rx="4" ry="6" fill="#FFC27A" opacity=".55"/>
-  <g class="ev-face" fill="${lit ? '#FFE066' : '#6E2F0A'}">${PUMPKIN_FACES[face % PUMPKIN_FACES.length]}</g>`, 'ev-pumpkin' + (lit ? ' lit' : '')));
+  <ellipse cx="-6" cy="-9" rx="4" ry="6" fill="#FFC27A" opacity=".55"/>`}
+  <g class="ev-face" fill="${lit ? '#FFE066' : '#5A2408'}" stroke="#FFB45A" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke">${PUMPKIN_FACES[face % PUMPKIN_FACES.length]}</g>`, 'ev-pumpkin' + (lit ? ' lit' : '')));
 // a bat flying across the sky (y: height, d: seconds for one crossing, delay: negative = already on its way)
-const bat = (y, d, delay, s = 1) => `<g class="ev-bat" style="--y:${y}px;--d:${d}s;--delay:${delay}s"><g transform="scale(${s})">${tapG('evBat', `<circle r="20" fill="transparent"/>
+const bat = (y, d, delay, s = 1) => `<g class="ev-bat" style="--y:${y}px;--d:${d}s;--delay:${delay}s"><g transform="scale(${s})">${tapG('evBat', hol('bat') || `<circle r="20" fill="transparent"/>
   <path class="ev-wing" d="M0 0 q-10 -12 -24 -8 q6 4 4 10 q-6 -2 -10 2 q10 2 14 8 q4 -6 16 -6z M0 0 q10 -12 24 -8 q-6 4 -4 10 q6 -2 10 2 q-10 2 -14 8 q-4 -6 -16 -6z" fill="#3A2246"/>
   <ellipse cy="2" rx="5" ry="7" fill="#3A2246"/><path d="M-4 -4 l1 -5 2 4z M4 -4 l-1 -5 -2 4z" fill="#3A2246"/><circle cx="-2" r="1.2" fill="#FFE066"/><circle cx="2" r="1.2" fill="#FFE066"/>`)}</g></g>`;
 // a friendly little ghost peeking out (put it before a pumpkin to have it behind)
-const ghost = (x, y, s = 1) => at(x, y, s, tapG('evGhost', `<g class="ev-ghost"><path d="M-16 14 v-14 a16 16 0 0 1 32 0 v14 l-5.3 -5 -5.3 5 -5.4 -5 -5.3 5 -5.4 -5z" fill="#fff" stroke="#E6E0F0" stroke-width="1.5"/>
+const ghost = (x, y, s = 1) => at(x, y, s, tapG('evGhost', `<g class="ev-ghost">${hol('ghost') || `<path d="M-16 14 v-14 a16 16 0 0 1 32 0 v14 l-5.3 -5 -5.3 5 -5.4 -5 -5.3 5 -5.4 -5z" fill="#fff" stroke="#E6E0F0" stroke-width="1.5"/>
   <ellipse cx="-6" cy="-2" rx="2.6" ry="3.6" fill="#3A2246"/><ellipse cx="6" cy="-2" rx="2.6" ry="3.6" fill="#3A2246"/><ellipse cy="6" rx="3" ry="2.4" fill="#3A2246"/>
-  <ellipse cx="-11" cy="3" rx="3" ry="2" fill="#FFB3D6" opacity=".7"/><ellipse cx="11" cy="3" rx="3" ry="2" fill="#FFB3D6" opacity=".7"/></g>`));
+  <ellipse cx="-11" cy="3" rx="3" ry="2" fill="#FFB3D6" opacity=".7"/><ellipse cx="11" cy="3" rx="3" ry="2" fill="#FFB3D6" opacity=".7"/>`}</g>`));
 // a wrapped sweet (Lucky eats it; it comes back a little later)
-const sweet = (x, y, c, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})">${tapG('evSweet', `<circle r="13" fill="transparent"/><path d="M-12 -5 l6 5 -6 5z M12 -5 l-6 5 6 5z" fill="${c}"/><ellipse rx="7" ry="5.5" fill="${c}"/><path d="M-3 -4 q3 4 0 8" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7"/>`, 'ev-sweet')}</g>`;
-const candyCorn = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})">${tapG('evSweet', '<circle r="11" fill="transparent"/><path d="M0 -10 L8 8 Q0 11 -8 8Z" fill="#FFF6E0"/><path d="M-5.4 2 L5.4 2 L8 8 Q0 11 -8 8Z" fill="#FF922E"/><path d="M-2.6 -4 L2.6 -4 L5.4 2 L-5.4 2Z" fill="#FFD23F"/>', 'ev-sweet')}</g>`;
-const witchHat = (x, y, s = 1) => at(x, y, s, `<ellipse rx="22" ry="5" fill="#5B2A86"/><path d="M-12 -1 Q-4 -30 10 -40 Q6 -22 12 -1Z" fill="#6E35A0"/><path d="M-12 -4 Q0 0 12 -4 L12 -1 Q0 3 -12 -1Z" fill="#FF922E"/>`);
+const sweet = (x, y, c, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})">${tapG('evSweet', hol('sweet', { c }) || `<circle r="13" fill="transparent"/><path d="M-12 -5 l6 5 -6 5z M12 -5 l-6 5 6 5z" fill="${c}"/><ellipse rx="7" ry="5.5" fill="${c}"/><path d="M-3 -4 q3 4 0 8" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7"/>`, 'ev-sweet')}</g>`;
+const candyCorn = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})">${tapG('evSweet', hol('corn') || '<circle r="11" fill="transparent"/><path d="M0 -10 L8 8 Q0 11 -8 8Z" fill="#FFF6E0"/><path d="M-5.4 2 L5.4 2 L8 8 Q0 11 -8 8Z" fill="#FF922E"/><path d="M-2.6 -4 L2.6 -4 L5.4 2 L-5.4 2Z" fill="#FFD23F"/>', 'ev-sweet')}</g>`;
+const witchHat = (x, y, s = 1) => at(x, y, s, hol('witchhat') || `<ellipse rx="22" ry="5" fill="#5B2A86"/><path d="M-12 -1 Q-4 -30 10 -40 Q6 -22 12 -1Z" fill="#6E35A0"/><path d="M-12 -4 Q0 0 12 -4 L12 -1 Q0 3 -12 -1Z" fill="#FF922E"/>`);
 // a bubbling cauldron of green potion
-const cauldron = (x, y, s = 1) => at(x, y, s, tapG('evCauldron', `<ellipse cy="26" rx="30" ry="5" fill="#000" opacity=".14"/>
+const cauldron = (x, y, s = 1) => at(x, y, s, tapG('evCauldron', hol('cauldron') || `<ellipse cy="26" rx="30" ry="5" fill="#000" opacity=".14"/>
   <path d="M-18 18 l-7 9 M18 18 l7 9" stroke="#2E2A33" stroke-width="4" stroke-linecap="round"/>
   <path d="M-27 -6 q-2 32 27 32 q29 0 27 -32z" fill="#2E2A33"/><path d="M-18 4 q4 14 16 16" stroke="#4A4652" stroke-width="3" fill="none" stroke-linecap="round"/>
   <ellipse cy="-6" rx="28" ry="7.5" fill="#3A3640"/><ellipse cy="-7" rx="23" ry="5" fill="#6FD34E"/>
@@ -537,7 +378,7 @@ function halloweenScene(world, stage, week) {
     pumpkin(...p.l, 0.6, lit, 3), pumpkin(...p.r, 0.62, lit, 2));
   front.push(sweet(p.L[0] + 22, p.L[1] + 24, '#FF5FA2', -20), candyCorn(p.R[0] - 18, p.R[1] + 32, 15), sweet(p.l[0] + 24, p.l[1] + 10, '#FFD23F', 10));
   // the world's own characters dress up too
-  if (world === 'irish') front.push(witchHat(54, 456, 0.5), witchHat(272, 517, 0.45));
+  if (world === 'irish') front.push(onSheep((x, y, s) => witchHat(x + 1, y, s * 0.9)));
   if (world === 'beach') front.push(witchHat(340, 586, 0.36));
   if (week || stage >= 4) {
     back.push(ghost(p.R[0] - 10, p.R[1] - 46, 0.7), bat(p.sky + 12, 9, -2, 0.9));
@@ -548,47 +389,47 @@ function halloweenScene(world, stage, week) {
 }
 
 // ----- Christmas and New Year -----
-const xmasTree = (x, y, s = 1, star = false, garland = false) => at(x, y, s, tapG('evTree', `<ellipse cy="40" rx="30" ry="5" fill="#000" opacity=".12"/>
+const xmasTree = (x, y, s = 1, star = false, garland = false) => at(x, y, s, tapG('evTree', hol('tree', { star }) || `<ellipse cy="40" rx="30" ry="5" fill="#000" opacity=".12"/>
   <rect x="-5" y="26" width="10" height="14" fill="#8C5A3C"/>
   <path d="M0 -46 L22 -12 L12 -12 L30 14 L18 14 L36 30 L-36 30 L-18 14 L-30 14 L-12 -12 L-22 -12Z" fill="#2E9E4E"/>
   <path d="M0 -46 L12 -28 Q0 -24 -12 -28Z" fill="#3DBA63"/>
   ${garland ? '<path d="M-16 -6 Q2 2 18 -8 M-26 20 Q0 30 28 18" stroke="#FFD23F" stroke-width="2.4" fill="none"/>' : ''}
   <g class="ev-orn"><circle cx="-10" cy="-2" r="3.6" fill="#E2313B"/><circle cx="12" cy="6" r="3.6" fill="#FFD23F"/><circle cx="-16" cy="22" r="3.6" fill="#4D9BFF"/><circle cx="18" cy="24" r="3.6" fill="#E2313B"/><circle cx="2" cy="16" r="3.2" fill="#FF5FA2"/></g>
   <g class="ev-star${star ? '' : ' off'}">${starPath(0, -50, 0.62)}</g>`, 'ev-tree'));
-const present = (x, y, s, c, r) => at(x, y, s, tapG('evPresent', `<ellipse cy="14" rx="18" ry="3.5" fill="#000" opacity=".12"/><rect x="-15" y="-12" width="30" height="26" rx="3" fill="${c}"/>
+const present = (x, y, s, c, r) => at(x, y, s, tapG('evPresent', hol('present', { c }) || `<ellipse cy="14" rx="18" ry="3.5" fill="#000" opacity=".12"/><rect x="-15" y="-12" width="30" height="26" rx="3" fill="${c}"/>
   <rect x="-3" y="-12" width="6" height="26" fill="${r}"/>
   <g class="ev-lid"><rect x="-17" y="-16" width="34" height="8" rx="2" fill="${c}"/><rect x="-3" y="-16" width="6" height="8" fill="${r}"/><path d="M0 -16 q-12 -12 -12 -2 q0 4 12 2 M0 -16 q12 -12 12 -2 q0 4 -12 2" stroke="${r}" stroke-width="3" fill="none"/></g>`, 'ev-present'));
-const cane = (x, y, s = 1) => at(x, y, s, tapG('evCane', `<rect x="-6" y="-16" width="26" height="44" fill="transparent"/><path d="M0 26 V-8 a8 8 0 0 1 16 0" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+const cane = (x, y, s = 1) => at(x, y, s, tapG('evCane', hol('cane') || `<rect x="-6" y="-16" width="26" height="44" fill="transparent"/><path d="M0 26 V-8 a8 8 0 0 1 16 0" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
   <path d="M0 26 V-8 a8 8 0 0 1 16 0" stroke="#E2313B" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="4 5"/>`));
-const santaHat = (x, y, s = 1) => at(x, y, s, `<path d="M-14 0 Q-4 -26 16 -22 Q8 -14 12 -2Z" fill="#E2313B"/><rect x="-16" y="-3" width="30" height="7" rx="3.5" fill="#fff"/><circle cx="17" cy="-22" r="4.5" fill="#fff"/>`);
+const santaHat = (x, y, s = 1) => at(x, y, s, hol('santahat') || `<path d="M-14 0 Q-4 -26 16 -22 Q8 -14 12 -2Z" fill="#E2313B"/><rect x="-16" y="-3" width="30" height="7" rx="3.5" fill="#fff"/><circle cx="17" cy="-22" r="4.5" fill="#fff"/>`);
 // a snowman for the worlds without snow (the winter world has its own)
-const snowman = (x, y, s = 1) => at(x, y, s, tapG('evSnowman', `<ellipse cy="34" rx="22" ry="4" fill="#000" opacity=".1"/><circle cy="16" r="19" fill="#fff" stroke="#DCE8FB" stroke-width="1.5"/><circle cy="-14" r="13" fill="#fff" stroke="#DCE8FB" stroke-width="1.5"/>
+const snowman = (x, y, s = 1) => at(x, y, s, tapG('evSnowman', hol('snowman') || `<ellipse cy="34" rx="22" ry="4" fill="#000" opacity=".1"/><circle cy="16" r="19" fill="#fff" stroke="#DCE8FB" stroke-width="1.5"/><circle cy="-14" r="13" fill="#fff" stroke="#DCE8FB" stroke-width="1.5"/>
   <circle cx="-4.5" cy="-16" r="1.8" fill="#2E2A33"/><circle cx="4.5" cy="-16" r="1.8" fill="#2E2A33"/><path d="M0 -12 l9 2 -9 2z" fill="#FF8A2B"/>
   <path d="M-12 -3 q12 7 24 0 l-2 6 q-10 4 -20 0z" fill="#E2313B"/><circle cy="10" r="2" fill="#2E2A33"/><circle cy="19" r="2" fill="#2E2A33"/>
   <path d="M-18 6 l-14 -10 M18 6 l14 -10" stroke="#8C5A3C" stroke-width="2.4" stroke-linecap="round"/>`, 'ev-snowman'));
 // ornaments on the pines of the winter world (they are drawn in the world itself)
-const pineBaubles = (x, y, s) => at(x, y, s, `<g class="ev-orn"><circle cx="-8" cy="-8" r="3.2" fill="#E2313B"/><circle cx="10" cy="4" r="3.2" fill="#FFD23F"/><circle cx="-16" cy="22" r="3.2" fill="#4D9BFF"/><circle cx="16" cy="26" r="3.2" fill="#FF5FA2"/><circle cx="2" cy="14" r="3" fill="#FFD23F"/></g>`);
+const pineBaubles = (x, y, s) => at(x, y, s, hol('baubles') || `<g class="ev-orn"><circle cx="-8" cy="-8" r="3.2" fill="#E2313B"/><circle cx="10" cy="4" r="3.2" fill="#FFD23F"/><circle cx="-16" cy="22" r="3.2" fill="#4D9BFF"/><circle cx="16" cy="26" r="3.2" fill="#FF5FA2"/><circle cx="2" cy="14" r="3" fill="#FFD23F"/></g>`);
 // a firework burst in the sky: rays that open and fade, again and again (d: its delay); a tap sets one off there
-const burst = (x, y, c, d, s = 1) => at(x, y, s, tapG('evBurst', `<circle r="30" fill="transparent"/><g class="ev-burst" style="--delay:${d}s">${Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return `<path d="M${(Math.cos(a) * 6).toFixed(1)} ${(Math.sin(a) * 6).toFixed(1)} L${(Math.cos(a) * 26).toFixed(1)} ${(Math.sin(a) * 26).toFixed(1)}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`; }).join('')}<circle r="3" fill="#fff"/></g>`));
+const burst = (x, y, c, d, s = 1) => at(x, y, s, tapG('evBurst', `<circle r="30" fill="transparent"/><g class="ev-burst" style="--delay:${d}s">${hol('burst', { c }) || Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return `<path d="M${(Math.cos(a) * 6).toFixed(1)} ${(Math.sin(a) * 6).toFixed(1)} L${(Math.cos(a) * 26).toFixed(1)} ${(Math.sin(a) * 26).toFixed(1)}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`; }).join('')}<circle r="3" fill="#fff"/></g>`));
 // Santa's sleigh crossing the sky now and then (in the last week and on the day)
-const sleigh = (y) => `<g class="ev-sleigh" style="--y:${y}px">${tapG('evSleigh', '<rect x="-4" y="-22" width="110" height="44" fill="transparent"/><text font-size="30" dominant-baseline="central">🦌🦌🛷</text>')}</g>`;
+const sleigh = (y) => `<g class="ev-sleigh" style="--y:${y}px">${tapG('evSleigh', hol('sleigh') || '<rect x="-4" y="-22" width="110" height="44" fill="transparent"/><text font-size="30" dominant-baseline="central">🦌🦌🛷</text>')}</g>`;
 // the New Year clock, a little before midnight (a long press counts down to it)
-const clock = (x, y, s = 1) => at(x, y, s, tapG('evClock', `<ellipse cy="34" rx="18" ry="3.5" fill="#000" opacity=".12"/><rect x="-4" y="14" width="8" height="20" fill="#8C5A3C"/>
+const clock = (x, y, s = 1) => at(x, y, s, tapG('evClock', hol('clock') || `<ellipse cy="34" rx="18" ry="3.5" fill="#000" opacity=".12"/><rect x="-4" y="14" width="8" height="20" fill="#8C5A3C"/>
   <circle r="20" fill="#FFF8E6" stroke="#E2A800" stroke-width="4"/><circle r="2.5" fill="#2E2A33"/>
   ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => { const a = (i / 12) * Math.PI * 2; return `<circle cx="${(Math.sin(a) * 15).toFixed(1)}" cy="${(-Math.cos(a) * 15).toFixed(1)}" r="1.4" fill="#8A5A00"/>`; }).join('')}
   <path class="ev-hand" d="M0 0 L0 -13" stroke="#2E2A33" stroke-width="2.6" stroke-linecap="round"/><path d="M0 0 L-5 -9" stroke="#2E2A33" stroke-width="3" stroke-linecap="round"/>`, 'ev-clock'));
 // party balloons on a string (a tap pops one into confetti; it grows back)
-const partyBalloon = (x, y, s, c) => at(x, y, s, tapG('evBalloon', `<path d="M0 0 q-5 -16 1 -30" stroke="#9A8AA0" stroke-width="1.4" fill="none"/>
+const partyBalloon = (x, y, s, c) => at(x, y, s, tapG('evBalloon', hol('balloon', { c }) || `<path d="M0 0 q-5 -16 1 -30" stroke="#9A8AA0" stroke-width="1.4" fill="none"/>
   <g class="ev-bob"><ellipse cx="1" cy="-44" rx="12" ry="15" fill="${c}"/><path d="M-2 -29 l3 3 3 -3z" fill="${c}"/><ellipse cx="-4" cy="-50" rx="3" ry="5" fill="#fff" opacity=".45"/></g>`, 'ev-balloon'));
 
 function christmasScene(world, stage, week) {
   const p = SPOTS[world] || SPOTS.garden, back = [], front = [];
   if (world !== 'winter') back.push(snow(18));
   front.push(xmasTree(p.L[0] + 6, p.L[1] - 18, 1, stage >= 4 || week, true), present(p.L[0] + 24, p.L[1] + 26, 0.75, '#E2313B', '#FFD23F'));
-  if (world === 'winter') front.push(pineBaubles(40, 412, 1.1), pineBaubles(355, 398, 1.3), pineBaubles(300, 434, 0.8));
+  if (world === 'winter') front.push(pineBaubles(38, 424, 1.55), pineBaubles(357, 424, 1.3), pineBaubles(300, 440, 0.75));
   else front.push(snowman(p.R[0] - 2, p.R[1] - 12, 0.85));
   front.push(present(p.R[0] - 18, p.R[1] + 34, 0.8, '#2E9E4E', '#E2313B'), present(p.R[0] + 16, p.R[1] + 40, 0.6, '#4D9BFF', '#fff'), cane(p.l[0] + 4, p.l[1] - 20, 0.8), cane(p.r[0] - 8, p.r[1] - 22, 0.7));
-  if (world === 'irish') front.push(santaHat(52, 457, 0.55), santaHat(270, 518, 0.5));
+  if (world === 'irish') front.push(onSheep(santaHat));
   if (world === 'beach') front.push(santaHat(338, 588, 0.4));
   front.push(present(p.l[0] + 30, p.l[1] + 8, 0.55, '#FF5FA2', '#fff'));
   if (week || stage >= 4) back.push(sleigh(p.sky - 20));
@@ -603,20 +444,20 @@ function newYearScene(world, stage, week) {
   front.push(partyBalloon(p.l[0] + 12, p.l[1] + 4, 0.8, '#FF5FA2'), partyBalloon(p.r[0] - 14, p.r[1] + 2, 0.75, '#FFD23F'));
   if (world !== 'winter') back.push(snow(12));
   if (week || stage >= 4) back.push(burst(130, p.sky + 10, '#9BE15D', -3.3, 0.7), burst(280, p.sky + 20, '#FF922E', -0.9, 0.75));
-  if (stage >= 4 && world !== 'night') front.push(`<text class="ev-year" x="200" y="${p.sky - 40}" text-anchor="middle" font-size="44" font-weight="900" fill="#FFD23F" stroke="#E2A800" stroke-width="1.5">${new Date().getFullYear()}</text>`);
+  if (stage >= 4 && world !== 'night') front.push(hol('year', { year: new Date().getFullYear(), x: 200, y: p.sky - 56 }) || `<text class="ev-year" x="200" y="${p.sky - 40}" text-anchor="middle" font-size="44" font-weight="900" fill="#FFD23F" stroke="#E2A800" stroke-width="1.5">${new Date().getFullYear()}</text>`);
   return back.join('') + front.join('');
 }
 
 // ----- Valentine's Day -----
 const HEART = 'M0 7 C-13 -3 -11 -16 0 -9 C11 -16 13 -3 0 7Z';
-const heartBalloon = (x, y, s, c) => at(x, y, s, tapG('evHeartBalloon', `<path d="M0 0 q-6 -18 2 -34" stroke="#9A8AA0" stroke-width="1.4" fill="none"/><g class="ev-bob"><path transform="translate(2 -44) scale(1.6)" d="${HEART}" fill="${c}"/>
+const heartBalloon = (x, y, s, c) => at(x, y, s, tapG('evHeartBalloon', hol('heart', { c }) || `<path d="M0 0 q-6 -18 2 -34" stroke="#9A8AA0" stroke-width="1.4" fill="none"/><g class="ev-bob"><path transform="translate(2 -44) scale(1.6)" d="${HEART}" fill="${c}"/>
   <ellipse cx="-4" cy="-52" rx="3" ry="5" fill="#fff" opacity=".45"/></g>`, 'ev-balloon'));
 // hearts drifting up from the grass, one after another
-const risingHeart = (x, y, c, d, s = 1) => `<g class="ev-rise" style="--delay:${d}s">${tapG('evHeart', `<circle cx="${x}" cy="${y}" r="${14 * s}" fill="transparent"/><path transform="translate(${x} ${y}) scale(${s})" d="${HEART}" fill="${c}"/>`)}</g>`;
-const rose = (x, y, s = 1) => at(x, y, s, tapG('evRose', `<rect x="-12" y="-30" width="24" height="44" fill="transparent"/><path d="M0 12 v-22" stroke="#2E9E4E" stroke-width="2.4"/><path d="M0 0 q8 -2 9 -9 q-7 1 -9 6" fill="#3DBA63"/>
+const risingHeart = (x, y, c, d, s = 1) => `<g class="ev-rise" style="--delay:${d}s">${tapG('evHeart', `<circle cx="${x}" cy="${y}" r="${14 * s}" fill="transparent"/>${hol('drift', { c, x, y, s }) || `<path transform="translate(${x} ${y}) scale(${s})" d="${HEART}" fill="${c}"/>`}`)}</g>`;
+const rose = (x, y, s = 1) => at(x, y, s, tapG('evRose', hol('rose') || `<rect x="-12" y="-30" width="24" height="44" fill="transparent"/><path d="M0 12 v-22" stroke="#2E9E4E" stroke-width="2.4"/><path d="M0 0 q8 -2 9 -9 q-7 1 -9 6" fill="#3DBA63"/>
   <circle cy="-14" r="8" fill="#E2313B"/><path d="M-5 -15 q5 -6 10 0 q-5 5 -10 0z M-3 -12 q3 3 6 0" stroke="#A5121D" stroke-width="1.4" fill="none"/>`, 'ev-rose'));
 // a mailbox full of love letters (a tap sends one to Lucky)
-const mailbox = (x, y, s = 1) => at(x, y, s, tapG('evMailbox', `<ellipse cy="38" rx="16" ry="3.5" fill="#000" opacity=".12"/><rect x="-3" y="4" width="6" height="34" fill="#8C5A3C"/>
+const mailbox = (x, y, s = 1) => at(x, y, s, tapG('evMailbox', hol('mailbox') || `<ellipse cy="38" rx="16" ry="3.5" fill="#000" opacity=".12"/><rect x="-3" y="4" width="6" height="34" fill="#8C5A3C"/>
   <path d="M-16 6 v-14 a16 12 0 0 1 32 0 v14z" fill="#FF5FA2"/><path d="M-16 6 h32" stroke="#E23D86" stroke-width="2"/><rect x="12" y="-14" width="3" height="16" fill="#E2313B"/><path d="M15 -14 h8 v6 h-8z" fill="#E2313B"/>
   <path transform="translate(0 -3) scale(.6)" d="${HEART}" fill="#fff"/>`, 'ev-mailbox'));
 function valentineScene(world, stage, week) {
@@ -630,21 +471,21 @@ function valentineScene(world, stage, week) {
 }
 
 // ----- St Patrick's Day -----
-const leprechaunHat = (x, y, s = 1) => at(x, y, s, `<ellipse rx="20" ry="4.5" fill="#1E7A3A"/><path d="M-12 -1 L-10 -26 H10 L12 -1Z" fill="#2E9E4E"/><rect x="-11" y="-9" width="22" height="5" fill="#2E2A33"/><rect x="-4" y="-10" width="8" height="7" fill="none" stroke="#FFD23F" stroke-width="2"/>`);
-const rainbowPot = (x, y, s = 1) => at(x, y, s, `${['#FF6B8B', '#FFA24C', '#FFE066', '#6FD68A', '#6FB8FF', '#A98BFF'].map((c, i) => `<path d="M${-58 + i * 5} 0 A${58 - i * 5} ${58 - i * 5} 0 0 1 ${58 - i * 5} 0" stroke="${c}" stroke-width="5" fill="none" opacity=".8"/>`).join('')}
-  ${tapG('evPot', `<g transform="translate(46 -4)"><circle r="20" fill="transparent"/><path d="M-14 4 q-3 -12 14 -12 q17 0 14 12 q-2 9 -14 9 q-12 0 -14 -9z" fill="#2E2A33"/><rect x="-15" y="-10" width="30" height="5" rx="2.5" fill="#3A3640"/>
-  <circle cx="-6" cy="-12" r="4" fill="#FFD23F"/><circle cx="3" cy="-14" r="4" fill="#FFC21A"/><circle cx="9" cy="-11" r="4" fill="#FFD23F"/></g>`)}`);
-const clover3 = (x, y, r = 5) => `<g transform="translate(${x} ${y})">${tapG('evClover', `<circle r="${r * 2.2}" fill="transparent"/><g fill="#2E9E4E"><circle cy="${-r}" r="${r}"/><circle cx="${-r}" cy="${r * 0.3}" r="${r}"/><circle cx="${r}" cy="${r * 0.3}" r="${r}"/></g><path d="M0 ${r} q1 ${r} 3 ${r * 1.6}" stroke="#2E9E4E" stroke-width="1.6" fill="none"/>`)}</g>`;
+const leprechaunHat = (x, y, s = 1) => at(x, y, s, hol('leprechaun') || `<ellipse rx="20" ry="4.5" fill="#1E7A3A"/><path d="M-12 -1 L-10 -26 H10 L12 -1Z" fill="#2E9E4E"/><rect x="-11" y="-9" width="22" height="5" fill="#2E2A33"/><rect x="-4" y="-10" width="8" height="7" fill="none" stroke="#FFD23F" stroke-width="2"/>`);
+const rainbowPot = (x, y, s = 1) => at(x, y, s, `${hol('rainbow') || ['#FF6B8B', '#FFA24C', '#FFE066', '#6FD68A', '#6FB8FF', '#A98BFF'].map((c, i) => `<path d="M${-58 + i * 5} 0 A${58 - i * 5} ${58 - i * 5} 0 0 1 ${58 - i * 5} 0" stroke="${c}" stroke-width="5" fill="none" opacity=".8"/>`).join('')}
+  ${tapG('evPot', `<g transform="translate(46 -4)"><circle r="20" fill="transparent"/>${hol('pot') || `<path d="M-14 4 q-3 -12 14 -12 q17 0 14 12 q-2 9 -14 9 q-12 0 -14 -9z" fill="#2E2A33"/><rect x="-15" y="-10" width="30" height="5" rx="2.5" fill="#3A3640"/>
+  <circle cx="-6" cy="-12" r="4" fill="#FFD23F"/><circle cx="3" cy="-14" r="4" fill="#FFC21A"/><circle cx="9" cy="-11" r="4" fill="#FFD23F"/>`}</g>`)}`);
+const clover3 = (x, y, r = 5) => `<g transform="translate(${x} ${y})">${tapG('evClover', hol('clover', { r }) || `<circle r="${r * 2.2}" fill="transparent"/><g fill="#2E9E4E"><circle cy="${-r}" r="${r}"/><circle cx="${-r}" cy="${r * 0.3}" r="${r}"/><circle cx="${r}" cy="${r * 0.3}" r="${r}"/></g><path d="M0 ${r} q1 ${r} 3 ${r * 1.6}" stroke="#2E9E4E" stroke-width="1.6" fill="none"/>`)}</g>`;
 // the leprechaun's gold coins, hidden around every world (found with a tap, like Easter eggs)
-const coin = (x, y, i) => at(x, y, 1, `<g data-tap="coin" data-coin="${i}" class="ev-coin"><circle r="13" fill="transparent"/><ellipse cy="9" rx="8" ry="2" fill="#000" opacity=".12"/><circle r="8" fill="#FFD23F" stroke="#E6A800" stroke-width="2"/><path d="M-2.5 -3.5 q5 -2 5 3.5 q0 5 -5 3.5" stroke="#E6A800" stroke-width="1.6" fill="none"/></g>`);
+const coin = (x, y, i) => at(x, y, 1, `<g data-tap="coin" data-coin="${i}" class="ev-coin"><circle r="13" fill="transparent"/>${hol('coin') || `<ellipse cy="9" rx="8" ry="2" fill="#000" opacity=".12"/><circle r="8" fill="#FFD23F" stroke="#E6A800" stroke-width="2"/><path d="M-2.5 -3.5 q5 -2 5 3.5 q0 5 -5 3.5" stroke="#E6A800" stroke-width="1.6" fill="none"/>`}</g>`);
 function patrickScene(world, stage, week) {
   const p = SPOTS[world] || SPOTS.garden, front = [];
   front.push(clover3(p.L[0], p.L[1] + 10, 7), clover3(p.L[0] + 26, p.L[1] + 24, 5), clover3(p.R[0], p.R[1] + 14, 6), clover3(p.r[0] - 10, p.r[1], 5));
   if (world !== 'irish') front.push(rainbowPot(p.R[0] - 40, p.R[1] + 8, 0.75));
-  if (world === 'irish') front.push(leprechaunHat(52, 458, 0.55), leprechaunHat(271, 519, 0.5));
+  if (world === 'irish') front.push(onSheep(leprechaunHat));
   if (world === 'beach') front.push(leprechaunHat(338, 589, 0.42));
   front.push(clover3(p.l[0] + 8, p.l[1] + 6, 5), clover3(120, 676, 4), clover3(290, 682, 4));
-  const hide = [[p.L[0] + 14, p.L[1] + 40], [p.r[0] - 30, p.r[1] + 6], [p.l[0] + 36, p.l[1] + 14], [96, 690], [306, 692]];
+  const hide = [[p.L[0] + 14, p.L[1] + 40], [p.r[0] - 30, p.r[1] + 6], [p.l[0] + 36, p.l[1] + 14], [92, 668], [308, 668]];
   const hunt = hide.slice(0, week || stage >= 4 ? 5 : 3).map(([x, y], i) => coin(x, y, i));
   return [front.join(''), hunt.join('')];
 }
@@ -657,18 +498,18 @@ function egg(x, y, s, look, i) {
     : kind === 'dots' ? `<g fill="${line}"><circle cx="-4" cy="-5" r="1.8"/><circle cx="4" cy="-2" r="1.8"/><circle cx="-3" cy="4" r="1.8"/><circle cx="5" cy="6" r="1.5"/></g>`
       : kind === 'band' ? `<path d="M-10 1 h20" stroke="${line}" stroke-width="3.2"/><path d="M-9 -4 h18" stroke="#fff" stroke-width="1.4"/>`
         : '<path d="M-3 -8 l2 3 3 1 -3 1 -2 3 -1 -3 -3 -1 3 -1z" fill="#fff" opacity=".9"/>';
-  return at(x, y, s, `<g data-tap="egg" data-egg="${i}" class="ev-egg${kind === 'gold' ? ' gold' : ''}"><ellipse cy="13" rx="10" ry="2.5" fill="#000" opacity=".12"/><path d="M0 -14 C9 -14 12 0 11 4 C10 11 5 13 0 13 C-5 13 -10 11 -11 4 C-12 0 -9 -14 0 -14Z" fill="${base}" stroke="#fff" stroke-width="1"/>${deco}</g>`);
+  return at(x, y, s, `<g data-tap="egg" data-egg="${i}" class="ev-egg${kind === 'gold' ? ' gold' : ''}">${hol('egg', { look: EGG_LOOKS.indexOf(look) }) || `<ellipse cy="13" rx="10" ry="2.5" fill="#000" opacity=".12"/><path d="M0 -14 C9 -14 12 0 11 4 C10 11 5 13 0 13 C-5 13 -10 11 -11 4 C-12 0 -9 -14 0 -14Z" fill="${base}" stroke="#fff" stroke-width="1"/>${deco}`}</g>`);
 }
-const chick = (x, y, s = 1) => at(x, y, s, tapG('evChick', `<circle cy="-2" r="14" fill="transparent"/><g class="ev-bob"><ellipse cy="2" rx="10" ry="9" fill="#FFE066"/><circle cy="-8" r="7" fill="#FFE066"/><circle cx="-2.5" cy="-9" r="1.2" fill="#3A2216"/><circle cx="2.5" cy="-9" r="1.2" fill="#3A2216"/>
+const chick = (x, y, s = 1) => at(x, y, s, tapG('evChick', hol('chick') || `<circle cy="-2" r="14" fill="transparent"/><g class="ev-bob"><ellipse cy="2" rx="10" ry="9" fill="#FFE066"/><circle cy="-8" r="7" fill="#FFE066"/><circle cx="-2.5" cy="-9" r="1.2" fill="#3A2216"/><circle cx="2.5" cy="-9" r="1.2" fill="#3A2216"/>
   <path d="M-2 -6 l2 3 2 -3z" fill="#FF922E"/><path d="M-8 1 q-6 -2 -6 4 q4 -1 6 1" fill="#FFD23F"/></g>`));
-const basket = (x, y, s = 1) => at(x, y, s, tapG('evBasket', `<ellipse cy="16" rx="26" ry="4" fill="#000" opacity=".12"/><path d="M-22 -2 a22 22 0 0 1 44 0" stroke="#C98E5A" stroke-width="3.5" fill="none"/>
+const basket = (x, y, s = 1) => at(x, y, s, tapG('evBasket', hol('basket') || `<ellipse cy="16" rx="26" ry="4" fill="#000" opacity=".12"/><path d="M-22 -2 a22 22 0 0 1 44 0" stroke="#C98E5A" stroke-width="3.5" fill="none"/>
   <g class="ev-inbasket"><ellipse cx="-10" cy="-2" rx="6" ry="8" fill="#FFB3D6"/><ellipse cx="2" cy="-4" rx="6" ry="8" fill="#B5E8FF"/><ellipse cx="13" cy="-2" rx="6" ry="8" fill="#FFF2A8"/></g>
   <path d="M-24 -2 h48 l-6 18 h-36z" fill="#E0A86E"/><path d="M-22 4 h44 M-20 10 h40" stroke="#C98E5A" stroke-width="2"/>`));
-const tulip = (x, y, c, s = 1) => at(x, y, s, tapG('evTulip', `<rect x="-10" y="-34" width="20" height="36" fill="transparent"/><path d="M0 0 v-18" stroke="#2E9E4E" stroke-width="2.4"/><path d="M0 -6 q-7 -2 -8 -9 q6 1 8 7" fill="#3DBA63"/><path d="M-6 -26 q6 -8 12 0 q0 8 -6 9 q-6 -1 -6 -9z M-6 -26 l3 4 3 -6 3 6 3 -4" fill="${c}"/>`, 'ev-tulip'));
+const tulip = (x, y, c, s = 1) => at(x, y, s, tapG('evTulip', hol('tulip', { c }) || `<rect x="-10" y="-34" width="20" height="36" fill="transparent"/><path d="M0 0 v-18" stroke="#2E9E4E" stroke-width="2.4"/><path d="M0 -6 q-7 -2 -8 -9 q6 1 8 7" fill="#3DBA63"/><path d="M-6 -26 q6 -8 12 0 q0 8 -6 9 q-6 -1 -6 -9z M-6 -26 l3 4 3 -6 3 6 3 -4" fill="${c}"/>`, 'ev-tulip'));
 function easterScene(world, stage, week) {
   const p = SPOTS[world] || SPOTS.garden, back = [], front = [];
   // where the eggs hide: next to the big spots, in the corners, along the bottom
-  const hide = [[p.L[0] + 22, p.L[1] + 28], [p.R[0] - 12, p.R[1] + 22], [p.l[0] + 6, p.l[1] + 10], [p.r[0] - 6, p.r[1] + 8], [118, 684], [286, 688]];
+  const hide = [[p.L[0] + 22, p.L[1] + 28], [p.R[0] - 12, p.R[1] + 22], [p.l[0] + 6, p.l[1] + 10], [p.r[0] - 6, p.r[1] + 8], [118, 666], [286, 667]];
   const n = stage >= 4 ? 6 : week ? 5 : 4;
   const hunt = hide.slice(0, n).map(([x, y], i) => egg(x, y, 1, EGG_LOOKS[n === 6 && i === 5 ? 5 : i % 5], i));
   front.push(basket(p.L[0] + 2, p.L[1] - 4, 0.9));
@@ -679,7 +520,7 @@ function easterScene(world, stage, week) {
 
 // ----- the birthday: a cake with candles (a tap blows them out, a double tap lights them again), presents, balloons,
 // cupcakes, confetti on the grass and a banner along the top -----
-const cake = (x, y, s = 1) => at(x, y, s, tapG('evCake', `<ellipse cy="30" rx="36" ry="5" fill="#000" opacity=".12"/>
+const cake = (x, y, s = 1) => at(x, y, s, tapG('evCake', hol('cake') || `<ellipse cy="30" rx="36" ry="5" fill="#000" opacity=".12"/>
   <ellipse cy="26" rx="34" ry="6.5" fill="#F4F6FB" stroke="#D5DCE8" stroke-width="1.5"/>
   <rect x="-27" y="2" width="54" height="23" rx="5" fill="#FFF1DC"/>
   <path d="M-27 4 h54 v6 q-4.5 7 -9 0 q-4.5 8 -9 0 q-4.5 7 -9 0 q-4.5 8 -9 0 q-4.5 7 -9 0 q-4.5 8 -9 0z" fill="#FF8FC0"/>
@@ -691,12 +532,12 @@ const cake = (x, y, s = 1) => at(x, y, s, tapG('evCake', `<ellipse cy="30" rx="3
     <path d="M${cx - 2} -24.5 l4 -2 M${cx - 2} -19.5 l4 -2" stroke="#fff" stroke-width="1.2"/>
     <g class="ev-flame"><path d="M${cx} -39 q5 6 0 10 q-5 -4 0 -10z" fill="#FF9F1A"/><path d="M${cx} -35 q2.4 3 0 5.4 q-2.4 -2.4 0 -5.4z" fill="#FFF3B0"/></g>`).join('')}`, 'ev-cake'));
 // a cupcake (Lucky eats it; a new one comes a little later)
-const cupcake = (x, y, s = 1, c = '#FFB3D6') => at(x, y, s, tapG('evSweet', `<circle r="15" fill="transparent"/><path d="M-9 0 L-7 12 H7 L9 0Z" fill="#FFD39A"/>
+const cupcake = (x, y, s = 1, c = '#FFB3D6') => at(x, y, s, tapG('evSweet', hol('cupcake', { c }) || `<circle r="15" fill="transparent"/><path d="M-9 0 L-7 12 H7 L9 0Z" fill="#FFD39A"/>
   <path d="M-5.5 1 v10 M-2 1 v11 M2 1 v11 M5.5 1 v10" stroke="#E9A85E" stroke-width="1.2"/>
   <path d="M-10 1 q-2 -8 5 -9 q2 -6 5 -6 q3 0 5 6 q7 1 5 9z" fill="${c}"/><circle cy="-13" r="3" fill="#E2313B"/>
   <path d="M-5 -4 l2 -1 M2 -6 l2 1 M5 -1 l1.6 1.4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`, 'ev-sweet', ' data-e="🧁" data-l="cupcake"'));
 // a party hat for the world's own characters
-const coneHat = (x, y, s, c) => at(x, y, s, `<path d="M-11 0 L0 -26 L11 0Z" fill="${c}"/><circle cx="-3" cy="-10" r="2" fill="#fff"/><circle cx="3" cy="-17" r="1.6" fill="#fff"/><circle cx="4" cy="-5" r="1.8" fill="#fff"/>
+const coneHat = (x, y, s, c) => at(x, y, s, hol('conehat', { c }) || `<path d="M-11 0 L0 -26 L11 0Z" fill="${c}"/><circle cx="-3" cy="-10" r="2" fill="#fff"/><circle cx="3" cy="-17" r="1.6" fill="#fff"/><circle cx="4" cy="-5" r="1.8" fill="#fff"/>
   <path d="M-11 0 Q0 4 11 0" stroke="#FFD23F" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cy="-27" r="3.6" fill="#FFD23F"/>`);
 // confetti on the grass
 const groundConfetti = () => Array.from({ length: 22 }, (_, i) => {
@@ -708,7 +549,7 @@ function birthdayScene(world, stage) {
   front.push(cake(p.L[0] + 8, p.L[1] - 4, 1), present(p.L[0] + 36, p.L[1] + 30, 0.6, '#36C5F0', '#FFD23F'));
   front.push(partyBalloon(p.R[0] - 18, p.R[1] + 8, 0.95, '#FF5FA2'), partyBalloon(p.R[0] + 2, p.R[1] + 14, 0.85, '#36C5F0'), partyBalloon(p.R[0] + 18, p.R[1] + 6, 0.9, '#FFD23F'));
   front.push(present(p.R[0] - 4, p.R[1] + 40, 0.75, '#B78CFF', '#fff'), cupcake(p.l[0] + 14, p.l[1] - 2, 0.9), cupcake(p.r[0] - 14, p.r[1] - 2, 0.85, '#B5E8FF'));
-  if (world === 'irish') front.push(coneHat(52, 458, 0.55, '#FF5FA2'), coneHat(271, 519, 0.5, '#36C5F0'));
+  if (world === 'irish') front.push(onSheep((x, y, s, i) => coneHat(x, y, s, ['#FF5FA2', '#36C5F0'][i])));
   if (world === 'beach') front.push(coneHat(338, 589, 0.42, '#FFD23F'));
   if (stage >= 4) {
     front.push(partyBalloon(p.l[0] + 34, p.l[1] + 4, 0.7, '#9BE15D'), partyBalloon(p.r[0] - 34, p.r[1] + 2, 0.7, '#B78CFF'), present(p.r[0] - 4, p.r[1] + 14, 0.5, '#FF5FA2', '#fff'));
@@ -719,7 +560,7 @@ function birthdayScene(world, stage) {
 
 // ----- Songkran, the Thai New Year: the water festival. An elephant with a trunk full of water, a silver bowl with
 // flowers for the blessing, water pistols and buckets, frangipani flowers -----
-const elephant = (x, y, s = 1, flip = 1) => at(x, y, s, tapG('evElephant', `<g transform="scale(${flip} 1)"><ellipse cx="2" cy="34" rx="34" ry="5" fill="#000" opacity=".12"/>
+const elephant = (x, y, s = 1, flip = 1) => at(x, y, s, tapG('evElephant', hol('elephant') || `<g transform="scale(${flip} 1)"><ellipse cx="2" cy="34" rx="34" ry="5" fill="#000" opacity=".12"/>
   <rect x="-12" y="14" width="10" height="20" rx="4" fill="#9AA6B5"/><rect x="18" y="14" width="10" height="20" rx="4" fill="#9AA6B5"/>
   <ellipse cx="8" cy="6" rx="27" ry="20" fill="#AEB9C7"/><rect x="-4" y="16" width="10" height="18" rx="4" fill="#AEB9C7"/><rect x="24" y="14" width="10" height="20" rx="4" fill="#AEB9C7"/>
   <path d="M33 0 q8 2 8 9" stroke="#9AA6B5" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -731,22 +572,22 @@ const elephant = (x, y, s = 1, flip = 1) => at(x, y, s, tapG('evElephant', `<g t
   <circle cx="-25" cy="-9" r="1.9" fill="#2E2A33"/><path d="M-29 5 q-4 4 -8 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
   <g class="ev-spray" fill="#5FC3EE">${[[-36, -36, 2.6], [-31, -44, 2], [-40, -46, 2.2], [-27, -38, 1.6], [-44, -40, 1.8]].map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r}"/>`).join('')}</g></g>`, 'ev-elephant'));
 // the silver bowl of scented water with flowers in it (for pouring over the hands of older people for luck)
-const waterBowl = (x, y, s = 1) => at(x, y, s, tapG('evBowl', `<ellipse cy="17" rx="26" ry="4" fill="#000" opacity=".12"/>
+const waterBowl = (x, y, s = 1) => at(x, y, s, tapG('evBowl', hol('bowl') || `<ellipse cy="17" rx="26" ry="4" fill="#000" opacity=".12"/>
   <path d="M-24 -2 q2 18 24 18 q22 0 24 -18z" fill="#C9D3DE" stroke="#A9B4C2" stroke-width="1.5"/><path d="M-17 5 q9 7 21 4" stroke="#fff" stroke-width="2" fill="none" opacity=".75"/>
   <path d="M-6 16 h12 l3 4 h-18z" fill="#A9B4C2"/><ellipse cy="-2" rx="24" ry="5" fill="#7FD0F2"/>
   <g class="ev-petals">${[[-11, -3, '#FF8FC0'], [2, -1, '#FFD23F'], [12, -3, '#fff']].map(([fx, fy, c]) => `<g transform="translate(${fx} ${fy})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cy="-2.4" rx="1.8" ry="2.6" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="1.2" fill="#FF9F1A"/></g>`).join('')}</g>`, 'ev-bowl'));
 // a toy water pistol: a tap squirts it
-const waterGun = (x, y, s = 1, c = '#FF8A1F', flip = 1) => at(x, y, s, tapG('evWaterGun', `<rect x="-22" y="-22" width="46" height="42" fill="transparent"/><g transform="scale(${flip} 1)">
+const waterGun = (x, y, s = 1, c = '#FF8A1F', flip = 1) => at(x, y, s, tapG('evWaterGun', hol('gun', { c, flip }) || `<rect x="-22" y="-22" width="46" height="42" fill="transparent"/><g transform="scale(${flip} 1)">
   <ellipse cy="18" rx="16" ry="3" fill="#000" opacity=".12"/><path d="M-10 2 l-5 14 h8 l4 -11z" fill="${c}"/><path d="M-2 4 q2 6 7 4" stroke="#2E2A33" stroke-width="2" fill="none" stroke-linecap="round"/>
   <rect x="-15" y="-7" width="32" height="11" rx="5.5" fill="${c}"/><rect x="15" y="-5" width="8" height="6" rx="2" fill="#2E2A33"/>
   <circle cx="-2" cy="-13" r="7.5" fill="#6FD0F5" stroke="#fff" stroke-width="1.6"/><path d="M-5 -15 q2 -3 5 -2" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>`, 'ev-gun'));
-const bucket = (x, y, s = 1, c = '#36C5F0') => at(x, y, s, tapG('evBucket', `<ellipse cy="14" rx="16" ry="3" fill="#000" opacity=".12"/><path d="M-12 -10 q12 -16 24 0" stroke="#5A6472" stroke-width="2" fill="none"/>
+const bucket = (x, y, s = 1, c = '#36C5F0') => at(x, y, s, tapG('evBucket', hol('bucket', { c }) || `<ellipse cy="14" rx="16" ry="3" fill="#000" opacity=".12"/><path d="M-12 -10 q12 -16 24 0" stroke="#5A6472" stroke-width="2" fill="none"/>
   <path d="M-13 -8 L-10 13 H10 L13 -8Z" fill="${c}"/><ellipse cy="-8" rx="13" ry="3.4" fill="#7FD0F2" stroke="${c}" stroke-width="1.5"/><path d="M-11 0 h22" stroke="#fff" stroke-width="1.6" opacity=".5"/>`, 'ev-bucket'));
 // frangipani (plumeria): white with a yellow heart, everywhere in Thailand
-const plumeria = (x, y, s = 1) => at(x, y, s, tapG('evTulip', `<rect x="-14" y="-16" width="28" height="22" fill="transparent"/><path d="M-12 4 q4 -9 12 -6 q-6 4 -12 6z M12 4 q-4 -9 -12 -6 q6 4 12 6z" fill="#3DBA63"/>
+const plumeria = (x, y, s = 1) => at(x, y, s, tapG('evTulip', hol('plumeria') || `<rect x="-14" y="-16" width="28" height="22" fill="transparent"/><path d="M-12 4 q4 -9 12 -6 q-6 4 -12 6z M12 4 q-4 -9 -12 -6 q6 4 12 6z" fill="#3DBA63"/>
   ${[[0, -6], [-9, -2], [8, -1]].map(([fx, fy], k) => `<g transform="translate(${fx} ${fy}) scale(${k ? 0.8 : 1})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cy="-4" rx="2.8" ry="4.4" fill="#fff" stroke="#F2E6C8" stroke-width=".6" transform="rotate(${a})"/>`).join('')}<circle r="2.2" fill="#FFD23F"/></g>`).join('')}`, 'ev-tulip'));
 // a sand pagoda on the beach, with paper flags (built for Songkran)
-const chedi = (x, y, s = 1) => at(x, y, s, `<ellipse cy="2" rx="16" ry="3.5" fill="#000" opacity=".1"/><path d="M-15 0 L-10 -10 H10 L15 0Z" fill="#EBCB8B"/><path d="M-9 -10 L-6 -20 H6 L9 -10Z" fill="#F2D7A0"/><path d="M-5 -20 L0 -34 L5 -20Z" fill="#EBCB8B"/>
+const chedi = (x, y, s = 1) => at(x, y, s, hol('pagoda') || `<ellipse cy="2" rx="16" ry="3.5" fill="#000" opacity=".1"/><path d="M-15 0 L-10 -10 H10 L15 0Z" fill="#EBCB8B"/><path d="M-9 -10 L-6 -20 H6 L9 -10Z" fill="#F2D7A0"/><path d="M-5 -20 L0 -34 L5 -20Z" fill="#EBCB8B"/>
   <path d="M0 -34 v-12" stroke="#8C5A3C" stroke-width="1.2"/><path d="M0 -46 l9 2.5 -9 2.5z" fill="#FF5FA2"/><path d="M-13 -2 v-12 M13 -2 v-12" stroke="#8C5A3C" stroke-width="1"/><path d="M-13 -14 l-7 2 7 2z" fill="#36C5F0"/><path d="M13 -14 l7 2 -7 2z" fill="#FFD23F"/>`);
 function songkranScene(world, stage) {
   const p = SPOTS[world] || SPOTS.garden, front = [];
@@ -760,7 +601,7 @@ function songkranScene(world, stage) {
 
 // ----- Ukrainian Independence Day: sunflowers under a blue sky, wheat, the blue and yellow flag, a branch of kalyna
 // (guelder rose), a plate of varenyky, and an embroidered towel along the top -----
-const sunflower = (x, y, s = 1, h = 44) => at(x, y, s, tapG('evSunflower', `<rect x="-17" y="${-h - 19}" width="34" height="${h + 23}" fill="transparent"/>
+const sunflower = (x, y, s = 1, h = 44) => at(x, y, s, tapG('evSunflower', hol('sunflower', { h }) || `<rect x="-17" y="${-h - 19}" width="34" height="${h + 23}" fill="transparent"/>
   <ellipse cy="2" rx="10" ry="2.5" fill="#000" opacity=".1"/><path d="M0 2 V${-h}" stroke="#3E9B3E" stroke-width="3.2"/>
   <path d="M0 ${-h * 0.35} q-12 -2 -15 -11 q10 0 15 8 M0 ${-h * 0.6} q12 -2 15 -10 q-10 0 -15 7" fill="#4CAF50"/>
   <g transform="translate(0 ${-h})"><g class="ev-sfhead">${Array.from({ length: 12 }, (_, i) => `<ellipse cy="-10.5" rx="3.6" ry="6.6" fill="${i % 2 ? '#FFC21A' : '#FFD23F'}" transform="rotate(${i * 30})"/>`).join('')}
@@ -768,30 +609,30 @@ const sunflower = (x, y, s = 1, h = 44) => at(x, y, s, tapG('evSunflower', `<rec
 // a sheaf of wheat tied with a blue and yellow ribbon: ears with whiskers on a fan of stalks
 const wheatEar = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${[0, 1, 2, 3, 4].map((k) => `<ellipse cx="-1.9" cy="${-k * 3.6}" rx="1.9" ry="3" fill="#E8B83A" transform="rotate(-28 -1.9 ${-k * 3.6})"/><ellipse cx="1.9" cy="${-k * 3.6}" rx="1.9" ry="3" fill="#F2C94C" transform="rotate(28 1.9 ${-k * 3.6})"/>`).join('')}
   <path d="M-3 -14 l-4 -7 M3 -14 l4 -7 M-2.6 -8 l-5 -5 M2.6 -8 l5 -5 M0 -16 v-8" stroke="#D9A72B" stroke-width=".8"/></g>`;
-const wheat = (x, y, s = 1) => at(x, y, s, tapG('evWheat', `<rect x="-22" y="-58" width="44" height="62" fill="transparent"/><ellipse cy="2" rx="13" ry="2.5" fill="#000" opacity=".1"/>
+const wheat = (x, y, s = 1) => at(x, y, s, tapG('evWheat', hol('wheat') || `<rect x="-22" y="-58" width="44" height="62" fill="transparent"/><ellipse cy="2" rx="13" ry="2.5" fill="#000" opacity=".1"/>
   <g class="ev-stalks">${[[-18, -42, -24], [-9, -48, -11], [0, -51, 0], [9, -48, 11], [18, -42, 24]].map(([dx, top, r]) => `<path d="M${dx * 0.25} 2 L0 -12 Q${dx * 0.4} -${-top * 0.6} ${dx} ${top}" stroke="#D9A72B" stroke-width="1.6" fill="none"/>${wheatEar(dx, top, r)}`).join('')}</g>
   <path d="M-6 -13 h12" stroke="#0057B7" stroke-width="3.4"/><path d="M-6 -10 h12" stroke="#FFD700" stroke-width="3"/>`, 'ev-wheat'));
 // the flag of Ukraine: blue for the sky, yellow for the fields of wheat
-const uaFlag = (x, y, s = 1) => at(x, y, s, tapG('evFlag', `<rect x="-6" y="-62" width="44" height="66" fill="transparent"/><ellipse cy="2" rx="8" ry="2.5" fill="#000" opacity=".12"/>
+const uaFlag = (x, y, s = 1) => at(x, y, s, tapG('evFlag', hol('flag') || `<rect x="-6" y="-62" width="44" height="66" fill="transparent"/><ellipse cy="2" rx="8" ry="2.5" fill="#000" opacity=".12"/>
   <rect x="-1.5" y="-58" width="3" height="60" rx="1.5" fill="#8C5A3C"/><circle cy="-59" r="3" fill="#FFD23F"/>
   <g class="ev-wave"><path d="M1.5 -56 q8 -4 16 0 t16 0 v11 q-8 -4 -16 0 t-16 0z" fill="#0057B7"/><path d="M1.5 -45 q8 -4 16 0 t16 0 v11 q-8 -4 -16 0 t-16 0z" fill="#FFD700"/></g>`, 'ev-flag'));
 // a branch of kalyna with its red berries
-const kalyna = (x, y, s = 1) => at(x, y, s, tapG('evKalyna', `<circle cy="-4" r="17" fill="transparent"/><path d="M-13 9 q9 -11 24 -15" stroke="#6B4A2B" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+const kalyna = (x, y, s = 1) => at(x, y, s, tapG('evKalyna', hol('kalyna') || `<circle cy="-4" r="17" fill="transparent"/><path d="M-13 9 q9 -11 24 -15" stroke="#6B4A2B" stroke-width="2.2" fill="none" stroke-linecap="round"/>
   <path d="M3 -5 q6 -10 14 -8 q-2 8 -14 8z M-5 2 q-8 -9 -15 -5 q4 9 15 5z" fill="#4CAF50"/>
   <g fill="#E2313B">${[[-2, -8], [2, -11], [5, -7], [1, -4], [-4, -3], [6, -12], [-1, -13]].map(([bx, by]) => `<circle cx="${bx}" cy="${by}" r="2.6"/>`).join('')}</g><g fill="#fff" opacity=".6"><circle cx="1.2" cy="-11.8" r=".8"/><circle cx="-2.8" cy="-8.8" r=".8"/></g>`, 'ev-kalyna'));
 // a plate of varenyky with cherries (Lucky's are with carrot, he says)
-const varenyky = (x, y, s = 1) => at(x, y, s, tapG('evSweet', `<circle r="17" fill="transparent"/><ellipse cy="5" rx="17" ry="5.5" fill="#fff" stroke="#2E77D0" stroke-width="2"/>
+const varenyky = (x, y, s = 1) => at(x, y, s, tapG('evSweet', hol('varenyky') || `<circle r="17" fill="transparent"/><ellipse cy="5" rx="17" ry="5.5" fill="#fff" stroke="#2E77D0" stroke-width="2"/>
   ${[[-7, 2], [3, 0], [9, 5]].map(([dx, dy]) => `<path d="M${dx - 6.5} ${dy + 2} q6.5 -10 13 0z" fill="#FFF3D6" stroke="#E8C88E" stroke-width="1"/>`).join('')}
   <circle cx="-2" cy="-4" r="2" fill="#B0123B"/><circle cx="1.5" cy="-5" r="2" fill="#C2185B"/>`, 'ev-sweet', ' data-e="🥟" data-l="varenyky"'));
 // a flower wreath for the world's own characters
-const smallVinok = (x, y, s) => at(x, y, s, `<path d="M-13 0 Q0 -10 13 0" stroke="#3E9B3E" stroke-width="2.4" fill="none"/>${[[-11, -1, '#E2313B'], [-5, -5, '#2E77D0'], [0, -6, '#FFD23F'], [5, -5, '#2E77D0'], [11, -1, '#E2313B']]
+const smallVinok = (x, y, s) => at(x, y, s, hol('vinok') || `<path d="M-13 0 Q0 -10 13 0" stroke="#3E9B3E" stroke-width="2.4" fill="none"/>${[[-11, -1, '#E2313B'], [-5, -5, '#2E77D0'], [0, -6, '#FFD23F'], [5, -5, '#2E77D0'], [11, -1, '#E2313B']]
   .map(([fx, fy, c]) => `<circle cx="${fx}" cy="${fy}" r="3.2" fill="${c}"/>`).join('')}<path d="M12 1 q3 8 0 14 M14 0 q6 7 5 13" stroke="#0057B7" stroke-width="1.6" fill="none"/><path d="M13 1 q5 8 2 14" stroke="#FFD700" stroke-width="1.6" fill="none"/>`);
 function ukraineScene(world, stage) {
   const p = SPOTS[world] || SPOTS.garden, front = [];
   front.push(sunflower(p.L[0] - 6, p.L[1] + 10, 1, 50), sunflower(p.L[0] + 16, p.L[1] + 18, 0.85, 40), wheat(p.L[0] + 40, p.L[1] + 26, 0.8));
   front.push(uaFlag(p.R[0] - 18, p.R[1] + 20, 0.95), sunflower(p.R[0] + 14, p.R[1] + 24, 0.8, 42));
   front.push(kalyna(p.l[0] + 14, p.l[1] - 2), varenyky(p.r[0] - 18, p.r[1] + 2, 0.9));
-  if (world === 'irish') front.push(smallVinok(52, 455, 0.95), smallVinok(271, 516, 0.85));
+  if (world === 'irish') front.push(onSheep((x, y, s) => smallVinok(x, y - 2, s * 1.7)));
   if (world === 'beach') front.push(smallVinok(338, 587, 0.7));
   if (stage >= 4) front.push(wheat(p.r[0] - 46, p.r[1] + 8, 0.65), sunflower(p.l[0] + 40, p.l[1] + 10, 0.7, 34));
   return front.join('');
@@ -831,15 +672,17 @@ const rushnyk = () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 18"><rect width="24" height="18" fill="#FFFDF7"/><path d="M0 1.5 h24 M0 16.5 h24" stroke="#C62828" stroke-width="1.6"/><path d="M12 3 l6 6 -6 6 -6 -6z" fill="#C62828"/><path d="M12 6 l3 3 -3 3 -3 -3z" fill="#2E2A33"/><path d="M0 9 l3 -3 3 3 -3 3z M24 9 l-3 -3 -3 3 3 3z" fill="#C62828"/></svg>';
   return `<div class="ev-rushnyk" style="background-image:url('data:image/svg+xml,${encodeURIComponent(svg)}');background-size:24px 18px"></div>`;
 };
+// what is hung along the whole top goes on over the sides of a wide world (the sides stand still)
+const along = (svg) => `<div class="ev-along">${svg.repeat(3)}</div>`;
 const TOPS = {
   halloween: () => cobweb + '<div class="ev-spider" data-tap="evSpider"><span>🕷️</span></div>' + bunting(['#FF8A1F', '#3A2246', '#7B3FB8']),
-  christmas: () => lights(['#E2313B', '#FFD23F', '#2E9E4E', '#4D9BFF']),
-  newyear: () => tinsel + lights(['#FFD23F', '#FF5FA2', '#6FD3FF', '#9BE15D']),
+  christmas: () => along(lights(['#E2313B', '#FFD23F', '#2E9E4E', '#4D9BFF'])),
+  newyear: () => along(tinsel) + along(lights(['#FFD23F', '#FF5FA2', '#6FD3FF', '#9BE15D'])),
   birthday: () => banner('HAPPY BIRTHDAY'),
   valentine: () => heartString(),
   patrick: () => bunting(['#2E9E4E', '#FFFFFF', '#FF8A1F']),
   easter: () => bunting(['#FFB3D6', '#B5E8FF', '#FFF2A8', '#C7F2B5']),
-  songkran: () => garland(),
+  songkran: () => along(garland()),
   ukraine: () => rushnyk() + bunting(['#0057B7', '#FFD700']),
 };
 const SCENES = { halloween: halloweenScene, christmas: christmasScene, newyear: newYearScene, birthday: birthdayScene, valentine: valentineScene, patrick: patrickScene,
@@ -863,7 +706,7 @@ export function eventTop(id, stage) {
 
 // ---------- props: things Lucky holds or wears for a moment (drawn in Lucky's coordinates, 200×210) ----------
 
-const em = (x, y, size, ch) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" dominant-baseline="central">${ch}</text>`;
+const em = (x, y, size, ch) => { const p = pictureOf(ch), r = size * 0.58; return p ? `<image href="${p}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/>` : `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" dominant-baseline="central">${ch}</text>`; };
 const drop = (x, y) => `<path transform="translate(${x} ${y})" d="M0 -7 q6 8 0 11 q-6 -3 0 -11z"/>`;
 const shamrock = (x, y, r = 5) => `<g transform="translate(${x} ${y})" fill="#2E9E4E"><circle cy="${-r}" r="${r}"/><circle cx="${-r}" cy="${r * 0.3}" r="${r}"/><circle cx="${r}" cy="${r * 0.3}" r="${r}"/></g>`;
 const starPath = (x, y, k = 1, fill = '#FFD23F') => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 -16 l4.7 10 11 1.2 -8.2 7.5 2.3 10.8 -9.8 -5.6 -9.8 5.6 2.3 -10.8 -8.2 -7.5 11 -1.2z" fill="${fill}" stroke="#E6A800" stroke-width="2"/>`;
@@ -947,7 +790,7 @@ export const PROPS = {
     : `<g transform="translate(${x} ${y})">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<ellipse cy="-4.4" rx="1.8" ry="3.6" fill="#2E77D0" transform="rotate(${a})"/>`).join('')}<circle r="1.8" fill="#1B4F9C"/></g>`).join('')}
     <g transform="translate(100 41)">${Array.from({ length: 12 }, (_, i) => `<ellipse cy="-8" rx="3" ry="5.4" fill="${i % 2 ? '#FFC21A' : '#FFD23F'}" transform="rotate(${i * 30})"/>`).join('')}<circle r="5.6" fill="#6B3E1E"/></g>
     <path d="M64 58 q-6 -6 -2 -12 q4 5 2 12z M136 58 q6 -6 2 -12 q-4 5 -2 12z" fill="#4CAF50"/>` },
-  ball: { slot: 'hand', art: () => `<g transform="translate(100 18)"><circle r="20" fill="#FF5FA2"/><path d="M0 0 L0 -20 A20 20 0 0 1 20 0Z M0 0 L0 20 A20 20 0 0 1 -20 0Z" fill="#fff"/><path d="M0 0 L20 0 A20 20 0 0 1 0 20Z" fill="#FFD23F"/><circle r="3.5" fill="#fff" stroke="#FF5FA2" stroke-width="1.5"/></g>` },
+  ball: { slot: 'hand', art: () => '<image href="img/decor/ball.webp" x="79" y="-4" width="42" height="44"/>' },
   clover: { slot: 'mouth', art: () => em(100, 124, 24, '☘️') },
   hay: { slot: 'mouth', art: () => em(100, 124, 28, '🌾') },
   butterfly: { slot: 'nose', art: () => em(100, 98, 30, '🦋') },
@@ -965,12 +808,16 @@ export const PROPS = {
 const ZONE_ART = { svgOpen, cloud, flower, stars, snow, tapG, at, em };
 for (const z of ZONES) {
   WORLDS[z.id] = (u) => z.art(u, ZONE_ART);
-  SPOTS[z.id] = z.spots;
+  // on the ground and in sight on every phone: not under the bar, not under Lucky's feet
+  const { L, R, l, r, sky } = z.spots, low = ([x, y], side) => [y > 656 && x > 90 && x < 310 ? side : Math.max(20, Math.min(372, x)), Math.min(y, 654)];
+  SPOTS[z.id] = { L: [Math.max(26, L[0]), Math.min(L[1], 606)], R: [Math.min(362, R[0]), Math.min(R[1], 606)], l: low(l, 22), r: low(r, 372), sky };
   for (const [id, p] of Object.entries(z.props?.(ZONE_ART) || {})) {
     if (PROPS[id]) throw new Error(`zone ${z.id}: the prop ${id} is taken`);
     PROPS[id] = p;
   }
 }
+// what is rendered takes the place of its drawing (js/wear3d.js)
+for (const [id, p] of Object.entries(PROPS)) { const drawn = p.art; p.art = (arg) => prop3d(id, arg) || drawn(arg); }
 
 // A fluffy friend, made of Lucky's brushed-out fluff (three looks)
 export function fluffy(i = 0) {

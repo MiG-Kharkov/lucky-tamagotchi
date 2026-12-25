@@ -1,6 +1,10 @@
 // The garden's second place: the pond. A mother duck and her ducklings, a wooden bridge (Poohsticks!), water lilies
 // to hop across (a butterfly), a weeping willow to hide behind, a little rowing boat on the bank.
 
+import { SPRITES } from '../sprites.js';
+
+// a rendered piece of the world as a prop: its foot at (x, foot), w wide
+const piece = (set, n, x, foot, w, tag = '') => { const p = SPRITES[set]?.[n], h = p ? (w * p[3]) / p[2] : 0; return p ? `<image href="img/${set}/${n}.webp" x="${x - w / 2}" y="${foot - h}" width="${w}" height="${h}" ${tag}/>` : ''; };
 const quack = (sfx) => { sfx.honk(); setTimeout(() => sfx.honk(), 180); };
 
 export default {
@@ -72,26 +76,29 @@ ${h.flower(150, 684, '#FF7AB8', 0.85)}${h.flower(258, 690, '#FFD23F', 0.85)}
 </svg>`,
 
   css: `
+.scene.lit [data-tap^="pond"] { transform-origin: 50% 100%; }
+[data-tap="pondWillow"].tapped, [data-tap="pondBridge"].tapped, [data-tap="pondLily"].tapped, [data-tap="pondBoat"].tapped { animation: gpNudge .45s ease-out; }
+@keyframes gpNudge { 40% { transform: scale(1.02, 1.035); } }
 .gp-ripples.amb { animation: gpRipple 4s ease-in-out infinite; }
 @keyframes gpRipple { 50% { transform: translateX(10px); opacity: .25; } }
 .gp-ducks.amb { animation: gpDucks 6s ease-in-out infinite; }
 @keyframes gpDucks { 50% { transform: translateX(-10px); } }
 [data-tap="pondDucks"].gpswim .gp-ducks { animation: gpSwim 2.6s ease-in-out; }
 @keyframes gpSwim { 50% { transform: translateX(-60px); } }
-[data-tap="pondDucks"].gpdive .gp-ducks { transform-box: fill-box; transform-origin: 50% 100%; animation: gpDive 1.6s ease-in-out; }
-@keyframes gpDive { 30%, 70% { transform: rotate(-60deg) translateY(6px); } }
+[data-tap="pondDucks"].gpdive .gp-duck { transform-box: fill-box; transform-origin: 50% 100%; animation: gpDive 1.6s ease-in-out; }
+@keyframes gpDive { 30%, 70% { transform: rotate(-72deg) translateY(5px); } }
 [data-tap="pondBoat"].gprock { transform-box: fill-box; transform-origin: 50% 100%; animation: gpRock .5s ease-in-out 4 alternate; }
 @keyframes gpRock { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
 [data-tap="pondLily"].gpbloom .gp-lily { transform-box: fill-box; transform-origin: 50% 100%; animation: gpBloom 1.6s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes gpBloom { 40% { transform: scale(1.8); } }
 [data-tap="pondWillow"].gpsway .gp-branches { transform-box: fill-box; transform-origin: 50% 0; animation: gpSway 1.4s ease-in-out 2 alternate; }
-@keyframes gpSway { from { transform: skewX(-6deg); } to { transform: skewX(6deg); } }
+@keyframes gpSway { from { transform: skewX(-3deg); } to { transform: skewX(3deg); } }
 [data-tap="pondBridge"].gpthud { animation: gpThud .3s ease-in-out 3; }
 @keyframes gpThud { 50% { transform: translateY(2px); } }
 `,
 
   props: (h) => ({
-    gardenPondDuckling: { slot: 'head', art: () => `<g transform="translate(100 34) scale(.9)"><ellipse rx="14" ry="9" fill="#FFE066"/><circle cx="10" cy="-9" r="7" fill="#FFE066"/><path d="M16 -9 l7 2 -7 3z" fill="#FF9F43"/><circle cx="12" cy="-11" r="1.8" fill="#3A2216"/></g>` },
+    gardenPondDuckling: { slot: 'head', art: () => piece('gardenPond-day', 'chick0', 100, 48, 46) || `<g transform="translate(100 34) scale(.9)"><ellipse rx="14" ry="9" fill="#FFE066"/><circle cx="10" cy="-9" r="7" fill="#FFE066"/><path d="M16 -9 l7 2 -7 3z" fill="#FF9F43"/><circle cx="12" cy="-11" r="1.8" fill="#3A2216"/></g>` },
     gardenPondBoat: { slot: 'feet', art: () => `<path d="M24 176 Q100 232 176 176 L168 168 H32Z" fill="#E2513B"/><path d="M32 168 H168" stroke="#fff" stroke-width="5"/><path d="M40 170 L4 150 M160 170 L196 150" stroke="#A86B3C" stroke-width="6" stroke-linecap="round"/>` },
     gardenPondLilyCrown: { slot: 'head', art: () => [[70, 50], [100, 40], [130, 50]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M0 0 l-8 -10 l4 -2 l4 6 l4 -6 l4 2z M0 0 l-12 -4 l2 -4 l10 4z M0 0 l12 -4 l-2 -4 l-10 4z" fill="#FFB3D6"/><circle cy="-3" r="3" fill="#FFE066"/></g>`).join('') + '<path d="M62 54 Q100 36 138 54" stroke="#4CB050" stroke-width="4" fill="none"/>' },
   }),

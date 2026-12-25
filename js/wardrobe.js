@@ -2,6 +2,8 @@
 // head centre (100,90), eyes (80,90) and (120,90), nose (100,104), chin ~137, body centre (100,152).
 // Layers: back (behind the body), body (over the body), under (below the eyes), over (over the face), neck, head (on top).
 
+import { wear3d } from './wear3d.js';
+
 export const SLOTS = ['head', 'face', 'neck', 'body'];
 
 function shade(hex, k) {
@@ -223,7 +225,7 @@ export function wearLayers(wear = {}, belt = '#FF4F9A') {
   for (const slot of SLOTS) {
     const w = WEAR_BY_ID[wear[slot]];
     if (!w) continue;
-    const a = w.art(belt);
+    const a = wear3d(w.id, belt) || w.art(belt);
     for (const k in a) out[k] += a[k];
   }
   return out;

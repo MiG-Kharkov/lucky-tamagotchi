@@ -9,6 +9,8 @@
 // seconds, the finger shows the next move (in the chain, blocks to count). The questions show what to look for as a
 // picture too. English first, the Russian small under it.
 
+import { SPRITES } from './sprites.js';
+
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -605,6 +607,8 @@ function runSquares(ctx) {
 
 // ---------- Who's who? (find the one bunny with all the features asked for) ----------
 function bunnySvg(b) {
+  const id = `${b.fur}-${b.ears}-${b.mark}`, pic = (n) => `<image href="img/who/${n}.webp" width="300" height="360"/>`;
+  if (SPRITES.who?.[id]) return `<svg viewBox="0 0 300 360">${pic(id)}${b.thing !== 'none' && SPRITES.who['thing-' + b.thing] ? pic('thing-' + b.thing) : ''}</svg>`;
   const fur = FURS.find((f) => f[0] === b.fur)[1], dark = b.fur === 'white' ? '#E6DCEB' : 'rgba(0,0,0,.18)';
   const ears = b.ears === 'up'
     ? `<ellipse cx="22" cy="14" rx="6" ry="14" fill="${fur}" stroke="${dark}"/><ellipse cx="38" cy="14" rx="6" ry="14" fill="${fur}" stroke="${dark}"/><ellipse cx="22" cy="15" rx="3" ry="10" fill="#FFB3C7"/><ellipse cx="38" cy="15" rx="3" ry="10" fill="#FFB3C7"/>`
@@ -746,18 +750,20 @@ function runWho(ctx) {
 
 // targets: three stars at the target, two from 55% of it (game.js starsOf); how: a "How to play" demo
 export const BRAIN_GAMES = [
-  { id: 'bmem', emoji: '🧠', brain: true, how: true, energy: 2, great: 24, target: { easy: 1400, normal: 1800, hard: 2200 }, run: runRemember },
+  { id: 'bmem', emoji: '📸', brain: true, how: true, energy: 2, great: 24, target: { easy: 1400, normal: 1800, hard: 2200 }, run: runRemember },
   { id: 'bchain', emoji: '🔢', brain: true, how: true, energy: 2, great: 24, target: { easy: 1050, normal: 1050, hard: 1050 }, run: runChain },
   { id: 'bsquares', emoji: '🟪', brain: true, how: true, energy: 2, great: 24, target: { easy: 500, normal: 650, hard: 800 }, run: runSquares },
   { id: 'bwho', emoji: '🔎', brain: true, how: true, energy: 2, great: 24, target: { easy: 1000, normal: 1050, hard: 1100 }, run: runWho },
 ];
 
 export const BRAIN_CSS = `
-.bg-wrap { position: absolute; inset: 64px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bg-wrap { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 66px) 10px calc(env(safe-area-inset-bottom, 0px) + 92px); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* in the middle of the free place over Lucky's corner; when there is no free place, from the top */
+.bg-wrap > :first-child { margin-top: auto; } .bg-wrap > :last-child { margin-bottom: auto; }
 /* a board as wide as it can be while its rows fit above Lucky's corner (about 250 px of the screen go to the rest) */
 .bg-grid.rem { width: min(100%, 360px, calc((100dvh - 250px) * var(--cols) / var(--rows))); }
-.bg-grid.sq { width: min(100%, 330px, calc((100dvh - 280px) * var(--cols) / var(--rows))); }
-.bg-grid.who { width: min(100%, 330px, calc((100dvh - 320px) * var(--cols) / var(--rows) / var(--ar, 1))); }
+.bg-grid.sq { width: min(100%, 360px, calc((100dvh - 280px) * var(--cols) / var(--rows))); }
+.bg-grid.who { width: min(100%, 360px, calc((100dvh - 366px) * var(--cols) / var(--rows) / var(--ar, 1))); }
 .bg-q { margin: 0; text-align: center; font-weight: 800; font-size: 16px; color: var(--ink); background: #fffd; border-radius: 14px; padding: 8px 12px; box-shadow: var(--shadow); }
 .bg-q b { color: var(--pink-d); }
 .bg-sub { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 2px; }
@@ -804,9 +810,9 @@ export const BRAIN_CSS = `
 .ch-blk.gone { opacity: .4; }
 .ch-blk.gone::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 3px; border-radius: 2px; background: #E2313B; transform: rotate(-24deg); }
 /* the keys never leave the screen: when space runs out, the blocks above them shrink and scroll */
-.ch-keys { display: grid; grid-template-columns: repeat(3, 72px); gap: 8px; margin-top: 4px; flex: none; }
+.ch-keys { display: grid; grid-template-columns: repeat(3, min(84px, 25vw)); gap: 10px; margin-top: 4px; flex: none; }
 .ch-aid { min-height: 0; overflow: auto; flex: 0 1 auto; }
-.ch-key { height: 56px; border-radius: 16px; background: #fff; box-shadow: var(--shadow); font-size: 26px; font-weight: 800; color: var(--ink); }
+.ch-key { height: min(62px, 8.4dvh); border-radius: 16px; background: #fff; box-shadow: var(--shadow); font-size: 26px; font-weight: 800; color: var(--ink); }
 .ch-key:active { transform: scale(.94); background: #FFE3F0; }
 .ch-key.blank { visibility: hidden; }
 .bg-grid.sq { gap: 4px; }
@@ -839,7 +845,7 @@ export const BRAIN_CSS = `
 .who-bunny.wrong { opacity: .35; transform: scale(.92); }
 .who-bunny.right { opacity: 1; transform: none; box-shadow: 0 0 0 4px #3DBA63, var(--shadow); animation: whoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes whoHop { 50% { transform: translateY(-12%); } }
-.bg-lucky { position: absolute; left: 6px; bottom: 6px; width: 78px; z-index: 9; pointer-events: none; }
+.bg-lucky { position: absolute; left: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); width: 92px; z-index: 9; pointer-events: none; }
 .bgl-pic svg { width: 100%; height: auto; display: block; }
 .bgl-pic.hop { animation: whoHop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .bgl-say { position: absolute; left: 70px; bottom: 44px; width: max-content; max-width: 230px; background: #fff; border-radius: 14px; padding: 7px 10px; font-weight: 800; font-size: 14px; color: var(--ink); box-shadow: var(--shadow); }

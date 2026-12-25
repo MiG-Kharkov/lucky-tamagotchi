@@ -2,6 +2,8 @@
 // a liana for a Tarzan swing, a parrot that repeats English words (and sometimes gets them hilariously wrong),
 // a monkey with a banana and a hibiscus bush. Guests: a toucan and butterflies.
 
+import { SPRITES } from '../sprites.js';
+
 // a pointed leaf from (x, y), pointing down before it is turned by r degrees
 const leaf = (x, y, l, w, r, c, v = '#ffffff40') => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0 C${w} ${l * 0.25} ${w} ${l * 0.7} 0 ${l} C${-w} ${l * 0.7} ${-w} ${l * 0.25} 0 0Z" fill="${c}"/><path d="M0 2 V${l - 3}" stroke="${v}" stroke-width="1.5"/></g>`;
 // a big leaf with side veins
@@ -38,6 +40,12 @@ const PARROT_HEAD = `<circle cx="366" cy="410" r="13" fill="#E8413A"/><ellipse c
   <path d="M354 403 q-13 0 -13 13 q5 -5 13 -3z" fill="#F4EBDD"/><path d="M352 414 q-3 6 3 7 q2 -3 3 -6z" fill="#3A3640"/>`;
 const parrotSvg = () => `<svg viewBox="340 394 54 112" style="width:1em;height:auto;display:block;overflow:visible">${PARROT_BODY}${PARROT_HEAD}</svg>`;
 
+// the rendered macaw on his shoulder: its feet are a little below its middle
+const macaw = () => {
+  const at = SPRITES['jungle-day'], b = at?.pbody, d = at?.phead; if (!b || !d) return '';
+  const top = Math.min(b[1], d[1]), k = 96 / (b[1] + b[3] - top), im = (n, p) => `<image href="img/jungle-day/${n}.webp" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}"/>`;
+  return `<g transform="translate(160 74) scale(${k}) translate(${-(b[0] + b[2] / 2)} ${-top})">${im('pbody', b)}${im('phead', d)}</g>`;
+};
 // what the parrot says back: the words Lucky teaches it (in the order of jungleParrotTeach), and its mistakes
 // (in the order of jungleParrotTrick and jungleParrotOops)
 const TEACH = ['Hello! Hello!', 'Banana! Ba-na-na!', 'Thank you! Squawk!', 'Friend! Friend!'];
@@ -167,7 +175,7 @@ ${h.flower(150, 686, '#FF5FA2', 0.85)}${h.flower(256, 690, '#FFD23F', 0.85)}${h.
 .zj-ripple.amb { transform-box: fill-box; transform-origin: center; animation: zjRipple 2.4s ease-out infinite; }
 @keyframes zjRipple { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
 .zj-bow { opacity: .28; transition: opacity .7s; }
-.zj-vine { transform-box: view-box; transform-origin: 335px 480px; }
+.zj-vine { transform-box: fill-box; transform-origin: 50% 2%; }
 .zj-vine.amb { animation: zjVine 5s ease-in-out infinite; }
 @keyframes zjVine { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3.5deg); } }
 .zj-phead { transform-box: fill-box; transform-origin: 70% 90%; }
@@ -181,7 +189,8 @@ ${h.flower(150, 686, '#FF5FA2', 0.85)}${h.flower(256, 690, '#FFD23F', 0.85)}${h.
 [data-tap="hibiscus"] .zj-hib { transform-box: fill-box; transform-origin: center; }
 .zj-gone { visibility: hidden; }
 
-g[data-tap="waterfall"].tapped { animation: zjPress .45s ease-in-out; }
+g[data-tap="monkey"], g[data-tap="hibiscus"], g[data-tap="parrot"] { transform-origin: 50% 100%; }
+g[data-tap="waterfall"].tapped, g[data-tap="monkey"].tapped, g[data-tap="hibiscus"].tapped, g[data-tap="parrot"].tapped { animation: zjPress .45s ease-in-out; }
 @keyframes zjPress { 40% { transform: scale(1.04); } }
 .zj-wf.zj-gush .zj-water { transform-box: fill-box; transform-origin: 50% 0; animation: zjGush .45s ease-in-out 6 alternate; }
 @keyframes zjGush { to { transform: scaleX(1.22); } }
@@ -228,7 +237,7 @@ g[data-tap="liana"].tapped { animation: none; }
       ${[[158, 110, 50], [155, 30, -50], [163, -50, 50], [158, -130, -50], [161, -210, 50]].map(([x, y, r]) => leaf(x, y, 18, 7, r, '#5DBB5A')).join('')}` },
     jungleBanana: { slot: 'hand', art: () => h.em(158, 156, 34, '🍌') },
     jungleFrogHead: { slot: 'head', art: () => h.em(100, 30, 42, '🐸') },
-    jungleParrotShoulder: { slot: 'shoulder', art: () => `<g transform="translate(${160 - 372 * 0.8} ${132 - 467 * 0.8}) scale(.8)">${PARROT_BODY}${PARROT_HEAD}</g>` },
+    jungleParrotShoulder: { slot: 'shoulder', art: () => macaw() || `<g transform="translate(${160 - 372 * 0.8} ${132 - 467 * 0.8}) scale(.8)">${PARROT_BODY}${PARROT_HEAD}</g>` },
     jungleToucanHead: { slot: 'head', art: () => `<g transform="translate(62 -14) scale(1.2)">${TOUCAN}</g>` },
     jungleHibiscusEar: { slot: 'ear', art: () => hibiscus(152, 58, 0.72, '#FF4F6E', '#B3123F') },
     jungleLei: { slot: 'neck', art: () => [[62, 128, '#FF4F6E'], [74, 138, '#FFD23F'], [87, 144, '#FF7AA8'], [100, 146, '#fff'], [113, 144, '#FF8A3D'], [126, 138, '#FF4F6E'], [138, 128, '#FFD23F']]

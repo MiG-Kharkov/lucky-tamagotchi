@@ -1,5 +1,6 @@
 // Village (level 53): Grandma's summer village in Ukraine. A white hut with a thatched roof and a stork's nest on it,
 // a wattle fence with clay pots and a rooster, a sweep well, a cherry tree, sunflowers and the wheat field far away.
+import { SPRITES } from '../sprites.js';
 
 // a sunflower head: two rings of petals around a brown middle full of seeds
 const sfHead = (x, y, r) => {
@@ -25,7 +26,12 @@ const FLYER = `<path d="M-20 4 L-58 9 M-20 6 L-56 13" stroke="#E5533D" stroke-wi
   <path d="M16 0 Q28 -6 36 -6" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
   <circle cx="38" cy="-6" r="5.5" fill="#fff"/><path d="M42 -8.5 L63 -3.5 L42 -3Z" fill="#E5533D"/><circle cx="39.5" cy="-7.5" r="1.3" fill="#222"/>
   <g class="zv-wing"><path d="M-16 1 Q-14 -30 2 -42 Q14 -34 10 0Z" fill="#fff"/><path d="M-14 -16 Q-10 -36 2 -42 Q6 -30 -2 -14Z" fill="#2B2A30"/></g>`;
-const flyerSvg = (flip) => `<svg viewBox="-62 -46 128 64" width="2.4em" height="1.2em" style="display:block;overflow:visible${flip ? ';transform:scaleX(-1)' : ''}">${FLYER}</svg>`;
+// (the rendered stork of the scene, where there is one: it flies to the left by itself)
+const flyerSvg = (flip) => {
+  const p = SPRITES['village-day'], im = (n) => `<image href="img/village-day/${n}.webp" x="${p[n][0]}" y="${p[n][1]}" width="${p[n][2]}" height="${p[n][3]}"/>`;
+  if (p?.flyer && p.swing) return `<svg viewBox="${p.flyer[0] + p.flyer[2] / 2 - 64} ${p.flyer[1] + p.flyer[3] / 2 - 40} 128 64" width="2.4em" height="1.2em" style="display:block;overflow:visible${flip ? '' : ';transform:scaleX(-1)'}">${im('flyer')}<g class="zv-wing">${im('swing')}</g></svg>`;
+  return `<svg viewBox="-62 -46 128 64" width="2.4em" height="1.2em" style="display:block;overflow:visible${flip ? ';transform:scaleX(-1)' : ''}">${FLYER}</svg>`;
+};
 // a stork flying from one point of the scene to another, as a flying effect
 const storkFx = (k, from, to, ms, stay = 0) => {
   const s = k.fly('', from, to, ms, { size: 44, stay });

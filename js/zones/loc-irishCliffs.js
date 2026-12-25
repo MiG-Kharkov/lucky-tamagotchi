@@ -233,6 +233,8 @@ ${h.flower(66, 686, '#FF8FC0', 0.8)}${h.flower(330, 694, '#FFB3D6', 0.75)}
   },
 
   css: `
+[data-tap="cliffCottage"].tapped, [data-tap="cliffPuffins"].tapped, [data-tap="cliffStones"].tapped, [data-tap="cliffHarp"].tapped, [data-tap="cliffRain"].tapped { transform-origin: 50% 100%; animation: licNudge .45s ease-in-out; }
+@keyframes licNudge { 40% { transform: scale(1.05); } }
 .lic-gulls.amb { animation: licGulls 16s ease-in-out infinite; }
 @keyframes licGulls { 50% { transform: translate(-26px, 8px); } }
 .lic-gull.amb { transform-box: fill-box; transform-origin: center; animation: licGull 1.1s ease-in-out infinite alternate; }

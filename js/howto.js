@@ -5,16 +5,16 @@
 
 const bad = (e) => `<span class="gd-bad">${e}<i>✕</i></span>`;
 
-export function cardDemo(kind, t = {}) {
+export function cardDemo(kind, t = {}, me = '🐰') {
   const good = t.good?.[0]?.e, nope = t.bad?.[0]?.e;
   let html = '';
   switch (kind) {
     case 'catch':
       // the basket follows the finger under a good thing; the bad one falls past
-      html = `<span class="gd-a gd-item">${good || '🥕'}</span>${bad(nope || '🍕')}<span class="gd-a gd-basket">${t.basket || '🐰'}</span><span class="gd-a gd-yes">+5</span><span class="gd-hand">👆</span>`;
+      html = `<span class="gd-a gd-item">${good || '🥕'}</span>${bad(nope || '🍕')}<span class="gd-a gd-basket">${t.basket || me}</span><span class="gd-a gd-yes">+5</span><span class="gd-hand">👆</span>`;
       break;
     case 'shoot':
-      html = `<span class="gd-a gd-target">${t.targets?.[0]?.e || '👻'}</span><span class="gd-a gd-boom">✨</span>${t.friend ? bad(t.friend.e) : ''}<span class="gd-a gd-shot">${t.shot || '⭐'}</span><span class="gd-a gd-me">🐰</span><span class="gd-hand">👆</span>`;
+      html = `<span class="gd-a gd-target">${t.targets?.[0]?.e || '👻'}</span><span class="gd-a gd-boom">✨</span>${t.friend ? bad(t.friend.e) : ''}<span class="gd-a gd-shot">${t.shot || '⭐'}</span><span class="gd-a gd-me">${me}</span><span class="gd-hand">👆</span>`;
       break;
     case 'whack':
       html = `<span class="gd-a gd-peek">${t.good?.[0]?.e || '👻'}</span><span class="gd-a gd-peek2">${bad(nope || '🐈')}</span>${[0, 1, 2].map((i) => `<span class="gd-spot s${i}">${t.spot || '🕳️'}</span>`).join('')}<span class="gd-a gd-boom">✨</span><span class="gd-hand">👆</span>`;
@@ -27,14 +27,20 @@ export function cardDemo(kind, t = {}) {
     }
     case 'copy': {
       const pads = t.pads || [{ e: '🌸', c: '#FF7AB8' }, { e: '🦋', c: '#9B7BFF' }, { e: '⭐', c: '#FFD23F' }, { e: '🍀', c: '#4CD37B' }];
-      html = `<span class="gd-ear">🐰🎵</span>${pads.slice(0, 4).map((p, i) => `<span class="gd-pad p${i}" style="--c:${p.c}">${p.e}</span>`).join('')}<span class="gd-hand">👆</span>`;
+      html = `<span class="gd-ear">${me}🎵</span>${pads.slice(0, 4).map((p, i) => `<span class="gd-pad p${i}" style="--c:${p.c}">${p.e}</span>`).join('')}<span class="gd-hand">👆</span>`;
       break;
     }
     case 'run':
-      html = `<span class="gd-ground"></span><span class="gd-a gd-coin">${t.items?.[0]?.e || '🥕'}</span><span class="gd-a gd-rock">${t.obstacles?.[0]?.e || '🪨'}</span><span class="gd-a gd-runner">🐰</span><span class="gd-hand">👆</span>`;
+      html = `<span class="gd-ground"></span><span class="gd-a gd-coin">${t.items?.[0]?.e || '🥕'}</span><span class="gd-a gd-rock">${t.obstacles?.[0]?.e || '🪨'}</span><span class="gd-a gd-runner">${me}</span><span class="gd-hand">👆</span>`;
       break;
     case 'fire':
       html = `<span class="gd-a gd-rocket">🎇</span><span class="gd-a gd-burst">✨</span><span class="gd-a gd-burst b2">⭐</span><span class="gd-hand">👆</span>`;
+      break;
+    case 'hop':
+      html = `<span class="gd-a gd-star">⭐</span><span class="gd-cl c0"></span><span class="gd-cl c1"></span><span class="gd-cl c2"></span><span class="gd-a gd-hopper">${me}</span><span class="gd-hand">👆</span>`;
+      break;
+    case 'dig':
+      html = `<span class="gd-earth"></span><span class="gd-a gd-tun"></span><span class="gd-hole"></span><span class="gd-a gd-car">🥕</span><span class="gd-digme">${me}</span><span class="gd-hand">👆</span>`;
       break;
     case 'talk':
       html = `<span class="gd-q">Hi! 👋</span><span class="gd-opt o1">Hello!</span><span class="gd-opt o2">Thank you!</span><span class="gd-a gd-yes">✓</span><span class="gd-hand">👆</span>`;
@@ -64,6 +70,27 @@ export const HOWTO_CSS = `
 @keyframes gdSlide { 0%, 12% { left: 18%; } 42%, 88% { left: 60%; } 100% { left: 18%; } }
 @keyframes gdSlideHand { 0%, 12% { left: 20%; } 42%, 88% { left: 62%; } 100% { left: 20%; } }
 @keyframes gdPop { 0%, 56% { opacity: 0; transform: translateY(0); } 62% { opacity: 1; } 85% { opacity: 1; transform: translateY(-14px); } 92%, 100% { opacity: 0; } }
+/* hop: the finger slides, he bounces from cloud to cloud */
+.gd-lucky { display: inline-block; width: 1.5em; } .gd-lucky svg { display: block; width: 100%; height: auto; overflow: visible; }
+.d-hop { background: linear-gradient(#5DB2F2, #CBE9FC); }
+.d-hop .gd-cl { width: 62px; height: 16px; border-radius: 12px; background: #fff; box-shadow: 0 4px 0 #C9E2F5; }
+.d-hop .c0 { left: 22px; bottom: 14px; } .d-hop .c1 { left: 92px; bottom: 42px; } .d-hop .c2 { left: 160px; bottom: 68px; }
+.d-hop .gd-hopper { left: 34px; bottom: 26px; font-size: 27px; animation-name: gdHop; }
+.d-hop .gd-star { left: 178px; top: 2px; font-size: 24px; animation-name: gdGot; }
+.d-hop .gd-hand { left: 40px; bottom: -14px; animation-name: gdHopHand; }
+@keyframes gdHop { 0% { left: 34px; bottom: 26px; } 10% { left: 34px; bottom: 50px; } 20%, 24% { left: 34px; bottom: 26px; } 36% { left: 74px; bottom: 82px; } 46%, 50% { left: 102px; bottom: 54px; } 62% { left: 142px; bottom: 100px; } 72%, 76% { left: 170px; bottom: 78px; } 86% { left: 170px; bottom: 96px; } 96%, 100% { left: 170px; bottom: 78px; } }
+@keyframes gdHopHand { 0%, 22% { left: 40px; } 42%, 50% { left: 108px; } 68%, 100% { left: 176px; } }
+@keyframes gdGot { 0%, 82% { opacity: 1; scale: 1; } 88% { opacity: 1; scale: 1.5; } 94%, 100% { opacity: 0; scale: .4; } }
+/* dig: the finger makes a way, the carrot rolls down it */
+.d-dig { background: linear-gradient(#BFE3FA 0 20px, #79C255 20px 27px, #8A5A36 27px, #5A3520); }
+.d-dig .gd-tun { left: 113px; top: 34px; width: 22px; height: 0; border-radius: 12px; background: #2A1710; animation-name: gdTun; }
+.d-dig .gd-hole { left: 100px; bottom: -14px; width: 50px; height: 34px; border-radius: 26px 26px 0 0; background: #2A1710; }
+.d-dig .gd-car { left: 111px; top: 30px; font-size: 21px; animation-name: gdRoll; }
+.d-dig .gd-digme { left: 156px; bottom: -4px; font-size: 27px; }
+.d-dig .gd-hand { left: 118px; top: 40px; animation-name: gdDigHand; }
+@keyframes gdTun { 0%, 8% { height: 24px; } 45%, 100% { height: 66px; } }
+@keyframes gdDigHand { 0%, 8% { top: 42px; opacity: 1; } 45% { top: 84px; opacity: 1; } 56%, 100% { top: 84px; opacity: 0; } }
+@keyframes gdRoll { 0%, 12% { top: 34px; rotate: 0deg; } 50% { top: 62px; rotate: 160deg; } 66% { top: 88px; rotate: 320deg; opacity: 1; } 72%, 96% { top: 88px; opacity: 0; } 100% { top: 34px; opacity: 0; } }
 /* shoot */
 .d-shoot .gd-target { left: 58%; top: 10px; animation-name: gdHit; }
 .d-shoot .gd-boom { left: 58%; top: 8px; opacity: 0; animation-name: gdBoom; }

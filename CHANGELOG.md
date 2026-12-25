@@ -3,6 +3,63 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.0.0] – 2026-12-25
+
+Practically a new game: a real-looking world with room in it, a Lucky who thinks for himself, and games made anew.
+Everything she has earned is where it was, and nothing gives more hearts than before.
+
+### Added
+- **Worlds you can look into.** Every world and place is now a rendered 3D picture twice as wide as the screen: drag it
+  and look round. It has its own light in the day, at dusk and at night, snow in winter, air of its own (petals, snow,
+  fireflies, bubbles), and things near by move past the ones far off.
+- **Lucky and Tali are soft now**: real fur, ears that swing after the head, eyes that follow her finger, a nose that is
+  never still, breathing. Every expression, outfit and trick works on the new Lucky.
+- **Lucky has a mind of his own** (`js/mind.js`). He chooses what he wants by what he needs, the hour, the weather and
+  what is around him, and shows it with his body first: he brings his bowl, scratches where it itches, comes up to the
+  glass, catches snowflakes, waits by the nest when it's late. Answer him with a tap. Tap the ground and he comes
+  there; throw him the ball as often as you like.
+- **He remembers.** What he is fed, when she comes, what they did yesterday, and he talks about it.
+  **What I know about Lucky** is a book she fills by watching: his own tastes (different in every game: his favourite
+  food, where he loves a stroke and where not), and **Speaking Bunny**, 11 signals of a real rabbit's body.
+- **Looking after him is a scene of its own.** A wooden tub: mud that comes off under the sponge, foam that grows where
+  she rubs, a hat of bubbles, and then he shakes himself dry all over the screen, or gets a towel. A woven nest with the
+  bedding, the pillow and the toy she chooses. The brush in her hand, and the fluff it takes off.
+- **Little stories of the day**: once or twice a day something happens to Lucky and she helps with a gesture of its own:
+  wet paws and a towel, burrs to pull out slowly, a toy lost somewhere in the wide world, a butterfly on his nose
+  (don't move!), a salad with something bunnies mustn't eat, treasure under his paws, a storm to sit out together, a
+  cardboard castle, a treat to sniff out. Ten of them, each kept in the book.
+- **Tali lives here when he visits**: he comes running from far off and grows as he runs, sniffs about, digs, naps by
+  Lucky, runs rings round him, comes along when Lucky is called and catches the ball on his side.
+- **Three big games** with speed and height: **The Big Run** (through the worlds she has opened: jump, glide on his
+  ears, slide, burrows from world to world, Tali running along), **Up to the Moon** (from cloud to cloud, past the sunset and
+  the stars) and **Carrot Tunnels** (dig the way for the carrots: 60 boards).
+- **Photos.** Photo time takes three pictures, she keeps the best one, and the book has **Our photos**.
+
+### Changed
+- **Room.** The world fills the screen. What he needs is four small rings; everything not needed every minute is behind
+  one menu button; a bubble never covers a face.
+- **The eight games with Tali are new**, played in the world itself with the bars out of the way: flick the ball as far
+  as you can, look for Tali round the whole wide world, five kicks past a goalie who dives, tug of war over a puddle
+  (somebody gets wet), a dance floor, treasure where Tali's tail wags, a race with jumps, and the photos.
+- **Games are played in Lucky's world**, with Lucky as he is now, in his outfit. Carrot Rain has a hopping, leaning
+  Lucky and a golden rain. The holiday games run on rendered ground.
+- **Ninja missions happen in the dojo**, with a big Lucky as the teacher in front of her.
+- The thinking games stand in the middle of the screen, and Who's who? has real furry bunnies.
+- Icons, food, toys, decorations, holiday things and all of Lucky's clothes are rendered in the same style: knitted
+  scarves, stitched caps, wings the light shines through.
+- What the game itself puts into a world no longer hides that world's own things. What she has placed stays where it is.
+- The riddle frog is a real little frog now and sits by Lucky while she asks.
+- The moon answers a tap, like everything else in the sky.
+- Notices wait for the end of a game.
+
+### Fixed
+- **Offline**: a new version is downloaded whole, checked file by file against a list with hashes, and only then takes
+  over, so an update cut off half-way can't leave a mixed game: it goes on from where it stopped, and the game starts by
+  itself when the network is back. All the pictures are there without a network.
+- **Her game is safer**: the last two days, the state before 2.0 and a second copy in the phone's other storage are kept,
+  and the newest good one is used if the save can't be read.
+- The speech bubble stretched over half the screen in the games with Tali.
+
 ## [1.21.1] – 2026-11-21
 
 After a full review of everything added since 1.11: fixes, and more time to think in the brain games.

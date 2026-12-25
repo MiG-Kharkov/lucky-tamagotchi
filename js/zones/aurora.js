@@ -2,6 +2,7 @@
 // runs by and sets them alight, they become Lucky's scarf and dance with him. A polar bear hugs, sneezes snow, rolls a
 // snowball and naps; an ice hole for fishing (a fish, a boot, a mitten, a crab), with a seal or a lost penguin; a
 // reindeer to ride, with a glowing nose and jingling bells; and an arctic hare, Lucky's snow-white cousin.
+import { SPRITES } from '../sprites.js';
 
 // the colours the lights take in turn: the ribbons' top, middle and bright lower edge, the far ribbon, Lucky's glow
 const PAL = [
@@ -77,6 +78,12 @@ const rideDeer = `<g transform="translate(100 190) scale(1.55)">${deerBody}
   <path d="M-22 -2 Q0 -8 22 -2 L20 12 Q0 8 -20 12Z" fill="#E2313B"/><path d="M-21 10 Q0 6 21 10" stroke="#FFD23F" stroke-width="2" fill="none"/>
   <path d="M24 2 Q34 -30 52 -52 L66 -42 Q50 -14 40 14Z" fill="#A86E47"/><path d="M50 -36 Q60 -16 46 10 Q42 4 38 6 Q50 -12 50 -36Z" fill="#EFE3CF"/>
   ${deerBells}<g transform="translate(16 -10)">${deerHead(true)}</g></g>`;
+
+// the rendered reindeer, where there is one: the same as in the picture, bigger, under Lucky
+const ridden = () => {
+  const p = SPRITES['aurora-day'], im = (n) => `<image href="img/aurora-day/${n}.webp" x="${p[n][0]}" y="${p[n][1]}" width="${p[n][2]}" height="${p[n][3]}"/>`;
+  return p?.deerhead ? `<g transform="translate(122 126) scale(1.55) translate(${-p.deer[0]} ${-p.deer[1]}) translate(-52 0)">${im('deer')}${[0, 1, 2].map((i) => im('bell' + i)).join('')}<g class="za-dhead">${im('deerhead')}</g></g>` : '';
+};
 
 export default {
   id: 'aurora',
@@ -205,6 +212,10 @@ ${palCss}
 .za-s0, .za-s1, .za-s2, .za-b0, .za-b1 { transition: stop-color 1s; }
 .za-rim { transition: stroke 1s; }
 .za-rib { transform-box: fill-box; transform-origin: 50% 100%; }
+/* the rendered lights: every colour has its own picture, the one of the moment shows */
+.za-p { opacity: 0; transition: opacity 1s; }
+.za-p0, svg.za-c1 .za-p1, svg.za-c2 .za-p2, svg.za-c3 .za-p3 { opacity: 1; }
+svg.za-c1 .za-p0, svg.za-c2 .za-p0, svg.za-c3 .za-p0 { opacity: 0; }
 .za-r1.amb { animation: zaRib 9s ease-in-out infinite; }
 .za-r2.amb { animation: zaRib 12s ease-in-out -4s infinite reverse; }
 .za-r3.amb { animation: zaRib 7.5s ease-in-out -2s infinite; }
@@ -288,7 +299,7 @@ ${palCss}
       <path d="M120 190 l-2 8 M125 191 l0 8 M130 192 l2 8" stroke="${p.s[0]}" stroke-width="2.4" stroke-linecap="round"/>
       <circle cx="84" cy="138" r="2" fill="#fff"/><circle cx="106" cy="142" r="1.6" fill="#fff"/><circle cx="127" cy="170" r="1.6" fill="#fff"/></g>`; } },
     // the reindeer under him (behind his picture): dir 1 faces right, -1 left
-    auroraDeer: { slot: 'feet', back: true, art: (dir = 1) => `<g transform="${dir < 0 ? 'translate(200 0) scale(-1 1)' : ''}">${rideDeer}</g>` },
+    auroraDeer: { slot: 'feet', back: true, art: (dir = 1) => `<g transform="${dir < 0 ? 'translate(200 0) scale(-1 1)' : ''}">${ridden() || rideDeer}</g>` },
     auroraAntlers: { slot: 'head', art: () => `<g stroke="#D9B27C" stroke-width="6" stroke-linecap="round" fill="none"><path d="M78 46 Q66 20 48 6 M68 28 Q54 28 46 36 M60 18 Q62 4 56 -4"/>
       <path d="M122 46 Q134 20 152 6 M132 28 Q146 28 154 36 M140 18 Q138 4 144 -4"/></g>
       <g stroke="#F2D8AE" stroke-width="2" stroke-linecap="round" fill="none"><path d="M76 40 Q68 22 54 10 M124 40 Q132 22 146 10"/></g>

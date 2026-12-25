@@ -31,8 +31,20 @@ Offline mode needs https, so this is only for quick checks.
 | Path | What's inside |
 |---|---|
 | `index.html` | The page, Content-Security-Policy, layout skeleton |
-| `css/style.css` | All styles and animations |
+| `css/style.css`, `css/stage.css`, `css/games.css` | Styles and animations: the base; the world, the bars and the sheets over it; the games |
+| `js/boot.js` | Runs before the modules: if a first start was cut off (no network), it starts the page again by itself |
 | `js/main.js` | Game logic and UI: speech rules, care actions, taps on Lucky, questions, visitors, decorate mode, dojo, collection, parents' area, main loop |
+| `js/life.js` | The living movement: springs for Lucky's head, ears, eyes and breath and for Tali; the camera; the air (petals, snow, fireflies) |
+| `js/mind.js`, `js/mindlines.js` | What Lucky wants and remembers, the book about him; all these lines |
+| `js/stories.js` | The day's little stories |
+| `js/tali.js` | Tali's own life while he visits |
+| `js/tgames.js`, `js/together.js` | The eight games with Tali and their stage; his lines, how he arrives and leaves |
+| `js/stage.js`, `js/worlds3d.js`, `js/worlds/` | A world's rendered picture: which light it has now, its layers and the things that answer a tap |
+| `js/sprites.js` | Where every rendered piece lies. Written by `tools/render/sprites.mjs` (which `pack.mjs` and `grade.mjs` run), don't edit |
+| `js/care3d.js`, `js/decor3d.js`, `js/holiday3d.js`, `js/wear3d.js` | The pictures of the bath and the nest, her decorations, the holidays' things, his clothes; without one the old drawing is used |
+| `js/icons.js` | Rendered icons in the place of emoji, wherever the page shows one |
+| `js/run.js`, `js/lane.js`, `js/hop.js`, `js/dig.js`, `js/digboard.js` | The three big games (`lane.js`: the side view the run and the race share; `digboard.js`: the boards and the physics) |
+| `js/gamekit.js` | Lucky as one picture for a canvas, icons for canvases |
 | `js/antics.js` | Gestures (tap / double / long / stroke / swipe) and the scene antics: what every thing does and how Lucky joins in, props, the scene tools (`kit`) |
 | `js/tricks.js` | Lucky's tricks: the ways he answers each touch on each part of him, and the rare big tricks |
 | `js/ninja.js` | The ninja mission screen: counting, holds, sneak and freeze dance, hunts, look and make |
@@ -45,7 +57,7 @@ Offline mode needs https, so this is only for quick checks.
 | `js/state.js` | Saved state, stat decay, daily limits, levels, mood tiers, parent password storage, Turbo snapshot |
 | `js/i18n.js` | All texts as `[ru, en]` pairs: UI strings, Lucky's lines, jokes, missions, phrases, talk-game dialogues |
 | `js/dialogs.js` | Lucky's questions with answer choices, stories, riddle frog |
-| `js/wardrobe.js` | 28 outfit items (SVG layers per slot) |
+| `js/wardrobe.js` | 48 outfit items: slots, levels, and the drawn layers behind the rendered ones |
 | `js/content.js` | Worlds, decorations, sticker albums, badges |
 | `js/art.js` | SVG art: Lucky (with his 16 expressions), Tali, 8 worlds + night, decorations, belts, icon, Lucky's props |
 | `js/game.js` | Mini-games and their shared shell (difficulty, stars, records for the holiday games; the memory and copy-me games serve both) |
@@ -55,7 +67,8 @@ Offline mode needs https, so this is only for quick checks.
 | `js/version.js` | Game version (semver) and build |
 | `sw.js` | Service worker (offline cache) |
 | `audio/` | Pre-recorded voice clips + `manifest.json` |
-| `tools/` | Voice generation scripts |
+| `img/` | Rendered pictures, one folder for each world and light, with `places.json` |
+| `tools/` | Voices (`gen-voices.mjs`), pictures (`render/`), checks (`e2e/`), the list of files for offline play (`files.mjs`) |
 | `.github/workflows/pages.yml` | Deploy to GitHub Pages |
 
 ## Publishing
@@ -180,7 +193,7 @@ are the quieter looks of earlier versions, still reachable in Turbo previews). `
 ## Voices
 
 Lines are pre-recorded with Google Cloud Text-to-Speech, Chirp 3 HD voices: Lucky is **Fenrir**,
-Tali is **Orus**, the frog is **Charon**. 3,005 MP3 files, ~32 MB. If a line has no clip
+Tali is **Orus**, the frog is **Charon**. 4,953 MP3 files, ~61 MB. If a line has no clip
 (a new line, or a changed name), the game automatically uses the device's built-in voice.
 
 - **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/jokes.js`, `js/english.js` or `js/missions.js`, run `node tools/gen-voices.mjs`.
@@ -214,13 +227,53 @@ Tali is **Orus**, the frog is **Charon**. 3,005 MP3 files, ~32 MB. If a line has
 - **Time limit:** Screen Time → App Limits → Add Limit → **Websites** → the game's address.
 - Don't switch Safari off completely: Home Screen web apps run on Safari and would stop opening too.
 
+## Pictures
+
+Worlds, characters and things are made by Python scripts for Blender (4.5 LTS), in `tools/render`: one script for each
+world (`worlds/<id>.py`) on the shared kit (`kit.py`: materials, light, grass, trees, the camera), `bunny.py` and
+`tali.py` for the friends, `icons.py`, `decor.py`, `holidays.py`, `care.py` (the tub, the nest), `wear_*.py` (clothes and
+things in his paws), `who.py` and `games*.py`. More in [tools/render/README.md](../tools/render/README.md).
+
+```bash
+export BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+tools/render/run.sh worlds/garden.py /tmp/garden-day day 2 64     # render the layers (one Blender at a time)
+node tools/render/pack.mjs garden-day /tmp/garden-day             # take them into img/ and js/sprites.js
+node tools/render/grade.mjs garden                                # its evening and night, made from the day
+```
+
+- The camera and the units are the old picture's (400×700, the world 800 wide), so spots, decorations and saves fit.
+- A world is a few layers (`far`, `ground`, `near`) and its things, each cut to its own box; `js/worlds/<id>.js` puts them
+  together and keeps the names the scenes use.
+- What Lucky wears is found by its name in `img/wear` (`js/wear3d.js`): `<id>-<layer>.webp`, `prop-<id>.webp`.
+- Without a picture for the hour the nearest one is used; a world with no picture at all falls back to its drawing.
+
+## Offline
+
+The worker (`sw.js`) keeps a whole version at a time. `tools/files.mjs` (run by the deploy) lists every file with a
+hash; the next version takes over from the old one only when each file is there and right, and files that haven't
+changed are not downloaded again.
+
 ## Testing
 
-There is no test framework in the repo. During development the game was checked with Playwright scripts
-(iPhone emulation, muted audio) covering care actions, questions, the frog, Turbo, the parent password,
-limits, voice clip coverage, every gesture on every scene thing and every mission kind (with Playwright's fake clock),
-every way Lucky answers a touch and every rare trick, and overlaps: whether a visible bubble ever covers his head,
-whether a trick starts when something is on the screen, and whether a sheet or a window ends it.
+The checks are in `tools/e2e` (Playwright with the installed Chrome; `BROWSER=webkit` for Safari's engine):
+
+```bash
+cd tools/e2e && npm i
+node smoke.mjs        # start, care, talk, place, play, every sheet, small and big phones
+node mind.mjs         # his wishes, calling him, the ball, the book
+node stories.mjs      # all ten stories, each solved with its gesture
+node tali.mjs         # his visit from the first step to the last
+node together.mjs     # the eight games with Tali, each played to the end
+node games.mjs        # the big games, a bot plays; leaving, being tired
+node digboards.mjs    # every board of Carrot Tunnels can be solved
+node saves.mjs        # games saved by earlier versions lose nothing
+node offline.mjs      # no network, a cut-off download, an update
+node upgrade.mjs      # the step from 1.21.1 to this version with a real save
+node edges.mjs        # the seams: light and season changing while she plays, a check-up, naps, washing, two copies open
+```
+
+Each takes the names of its blocks as arguments; `PICS=1` saves pictures, `DEVICE=se` or `i15app` changes the phone,
+`PAR=2` runs fewer pages at a time (on a busy computer pages load slowly and the checks that wait fail).
 When changing speech or audio code, check on a real iPhone: first-tap audio unlock, silent switch,
 switching to another app and back (the sound must come back on the next tap), returning after a call, and offline mode.
 In Turbo mode the waits inside missions are 2 seconds, which is handy for checking them by hand.

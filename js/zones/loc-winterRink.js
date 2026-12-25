@@ -173,9 +173,9 @@ ${fir(150, 438, 0.8, [[-12, -30], [10, -16], [-22, 0], [16, 4], [0, -52]])}${fir
 @keyframes lwrFlash { 50% { opacity: 1; transform: translateY(-2px); } }
 [data-tap="rinkHill"].lwrslide .lwr-sled { animation: lwrSlide 2s ease-in; }
 .lwr-sled { transform-box: fill-box; transform-origin: 50% 50%; }
-@keyframes lwrSlide { 0% { transform: none; } 15% { transform: translate(24px, 15px) rotate(8deg); } 28% { transform: translate(49px, 46px) rotate(26deg); }
-  40% { transform: translate(65px, 73px) rotate(34deg); } 50% { transform: translate(90px, 124px) rotate(30deg); opacity: 1; }
-  52%, 88% { transform: translate(90px, 124px); opacity: 0; } 90% { transform: none; opacity: 0; } 100% { opacity: 1; } }
+@keyframes lwrSlide { 0% { transform: none; } 15% { transform: translate(14px, 14px) rotate(10deg); } 28% { transform: translate(34px, 46px) rotate(22deg); }
+  40% { transform: translate(66px, 100px) rotate(26deg); } 50% { transform: translate(118px, 168px) rotate(14deg); opacity: 1; }
+  52%, 88% { transform: translate(118px, 168px); opacity: 0; } 90% { transform: none; opacity: 0; } 100% { opacity: 1; } }
 [data-tap="rinkHill"].lwrgone .lwr-sled { visibility: hidden; }
 [data-tap="rinkCocoa"].lwrpuff .lwr-steam { transform-box: fill-box; transform-origin: 50% 100%; animation: lwrPuff 1.4s ease-out; }
 @keyframes lwrPuff { 0% { transform: none; opacity: 1; } 100% { transform: translateY(-24px) scale(1.7); opacity: 0; } }

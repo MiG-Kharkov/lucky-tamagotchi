@@ -3,6 +3,7 @@
 // glowing space carrots grow, and a wide crater right in front of Lucky for low-gravity jumps.
 // Lucky's speech bubble covers the sky while he talks, so everything that answers taps also has a part down on the
 // ground, beside him (the Earth has its telescope).
+import { SPRITES } from '../sprites.js';
 
 // a crater in the dust (only a picture): a light rim, a dark bowl, its far wall in shade and its near wall lit;
 // see-through, so it suits every band of dust
@@ -37,6 +38,12 @@ ${[[344, 516], [352, 516], [348, 510]].map(([x, y]) => `<g class="lsm-eye"><circ
 const carrot = (x, y, cls) => `<g class="lsm-carrot ${cls}"><path d="M${x - 5} ${y - 3} h10 l-5 13z" fill="#FF9F43"/><path d="M${x - 3} ${y} h4" stroke="#E07B1E" stroke-width="1.2"/>
 <path d="M${x} ${y - 3} q-6 -8 -3 -13 q2 6 3 9 q0 -9 5 -12 q1 7 -3 12 q5 -6 9 -4 q-4 5 -9 8" fill="#8CF59A"/></g>`;
 
+// the rendered rover, where there is one: the same as in the picture, in front of Lucky
+// (without its dish, and with its head a little aside: his eyes are to be seen)
+const ride = () => {
+  const p = SPRITES['spaceMoon-day'], im = (n) => `<image href="img/spaceMoon-day/${n}.webp" x="${p[n][0]}" y="${p[n][1]}" width="${p[n][2]}" height="${p[n][3]}"/>`;
+  return p?.wheel2 ? `<g transform="translate(-207 -342) scale(.82)"><g transform="translate(-20 16)">${im('roverhead')}${im('rovereyes')}</g>${im('rover')}${[0, 1, 2].map((i) => `<g class="lsm-pwheel">${im('wheel' + i)}</g>`).join('')}</g>` : '';
+};
 export default {
   id: 'spaceMoon',
   world: 'space',
@@ -195,8 +202,15 @@ ${rock(304, 690, 0.7)}${crater(354, 694, 12)}
 [data-tap="moonEarth"].lsmturn .lsm-land { animation: lsmTurn 2.2s ease-in-out; }
 @keyframes lsmTurn { from { transform: translateX(0); } to { transform: translateX(72px); } }
 [data-tap="moonEarth"].lsmturn .lsm-clouds { animation: lsmDrift 2.2s ease-in-out; }
+/* the rendered Earth: twelve pictures of its turn, each fading in over the one before */
+.lsm-fr { opacity: 0; }
+.lsm-fr:first-child { opacity: 1; }
+[data-tap="moonEarth"].lsmturn .lsm-fr:not(:first-child) { animation: lsmFrame 2.2s linear calc((var(--i) - 1) * 2.2s / 12); }
+[data-tap="moonEarth"].lsmturn .lsm-fr.lsm-last { animation-name: lsmFrameEnd; }
+@keyframes lsmFrame { 0% { opacity: 0; } 8.4%, 16.8% { opacity: 1; } 16.9%, 100% { opacity: 0; } }
+@keyframes lsmFrameEnd { 0% { opacity: 0; } 8.4% { opacity: 1; } 16.8%, 100% { opacity: 0; } }
 [data-tap="moonEarth"].lsmturn .lsm-ie { transform-box: fill-box; transform-origin: center; animation: lsmIe .4s ease-in-out 2.2s 4 alternate; }
-@keyframes lsmIe { to { transform: scale(1.8); fill: #EFFF8E; } }
+@keyframes lsmIe { from { opacity: 1; } to { transform: scale(1.8); fill: #EFFF8E; opacity: 1; } }
 [data-tap="moonEarth"].lsmlook .lsm-tube { transform-origin: 0 0; animation: lsmTube 1.6s ease-in-out; }
 @keyframes lsmTube { 30%, 70% { transform: rotate(-9deg); } }
 [data-tap="moonFlag"].lsmlift .lsm-ascent { animation: lsmLift 3.4s ease-in-out; }
@@ -258,7 +272,7 @@ ${rock(304, 690, 0.7)}${crater(354, 694, 12)}
 
   props: () => ({
     // Lucky at the wheel of the rover: the tub in front of him, the camera head at the front, the dish at the back
-    spaceMoonRover: { slot: 'feet', art: () => `<path d="M34 194 L67 170 L100 194 L133 170 L166 194" stroke="#8C87A6" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    spaceMoonRover: { slot: 'feet', art: () => ride() || `<path d="M34 194 L67 170 L100 194 L133 170 L166 194" stroke="#8C87A6" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M22 150 V112" stroke="#C9C5DB" stroke-width="5" stroke-linecap="round"/><rect x="2" y="92" width="40" height="24" rx="9" fill="#F2F0F8"/>
       <circle cx="14" cy="104" r="6.5" fill="#2E3350"/><circle cx="30" cy="104" r="6.5" fill="#2E3350"/><circle cx="16" cy="101.5" r="2.2" fill="#fff"/><circle cx="32" cy="101.5" r="2.2" fill="#fff"/>
       <path d="M182 150 V118" stroke="#C9C5DB" stroke-width="4"/><path d="M166 118 Q182 134 200 110" fill="#ECEAF5" stroke="#C9C5DB" stroke-width="2"/>

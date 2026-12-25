@@ -90,10 +90,63 @@ function merge(base, s) {
   return base;
 }
 
+// The save is a child's months of play, so it is never the only copy: the last two days' saves are kept beside it (and
+// the one from before 2.0), and a copy in the phone's other storage (IndexedDB). A save that can't be read is put
+// aside, not overwritten, and the newest good copy takes its place.
+const DAYS = ['lucky-day-1', 'lucky-day-2'], BEFORE2 = 'lucky-before-2';
+const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const good = (raw) => { try { const o = JSON.parse(raw); return o && typeof o === 'object' && o.pet && o.level >= 1 ? o : null; } catch { return null; } };
+function newest() {
+  const raw = read(KEY);
+  if (raw && good(raw)) return raw;
+  if (raw) try { localStorage.setItem('lucky-broken', raw); } catch { /* no room */ }
+  const copy = [SNAP, ...DAYS, BEFORE2].map(read).find((r) => r && good(r)) || null; // (SNAP: her game while Turbo is on)
+  older = raw ? good(copy) || {} : null;
+  return copy;
+}
+// the last day played and how long, as a text that sorts
+const playedTill = (o) => { const d = Object.keys(o.playedMs || {}).sort().pop() || ''; return d + String(Math.round(o.playedMs?.[d] || 0)).padStart(12, '0'); };
+let older = null; // the save couldn't be read and this copy took its place: the other storage may have a later one
+function keepCopies(raw) {
+  try {
+    if (good(raw).turbo) raw = read(SNAP); // never the copy of a game in Turbo
+    if (!raw || !good(raw)) return;
+    if (!read(BEFORE2)) localStorage.setItem(BEFORE2, raw);
+    const today = dayKey(), at = 'lucky-day-at';
+    if (read(at) === today) return;
+    const last = read(DAYS[0]);
+    if (last) localStorage.setItem(DAYS[1], last);
+    localStorage.setItem(DAYS[0], raw);
+    localStorage.setItem(at, today);
+  } catch { /* no room for copies: the save itself matters more */ }
+}
+// the copy in the other storage
+const idb = (mode, fn) => new Promise((ok) => {
+  try {
+    const q = indexedDB.open('lucky', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('save');
+    q.onerror = () => ok(null);
+    q.onsuccess = () => { const t = q.result.transaction('save', mode), r = fn(t.objectStore('save')); t.oncomplete = () => { ok(r?.result ?? null); q.result.close(); }; t.onerror = () => ok(null); };
+  } catch { ok(null); }
+});
+let mirroredAt = 0;
+const mirror = (raw) => { if (Date.now() - mirroredAt < 60e3) return; mirroredAt = Date.now(); idb('readwrite', (o) => o.put(raw, 'main')); };
+// Nothing in the usual storage (cleared, or lost by the system): the other one may still have her game. True: it was
+// put back, load again.
+export async function rescue() {
+  if ((read(KEY) && !older) || read('lucky-wiped')) return false;
+  const raw = await idb('readonly', (o) => o.get('main'));
+  if (!raw || !good(raw) || (older && playedTill(good(raw)) <= playedTill(older))) return false;
+  try { localStorage.setItem(KEY, raw); } catch { return false; }
+  wiped = true; // the empty game that has just started must not be saved over it
+  return true;
+}
+
 export function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = newest();
     if (raw) {
+      keepCopies(raw);
       const saved = JSON.parse(raw);
       saved.v ??= 1;
       const S = merge(fresh(), saved);
@@ -120,12 +173,15 @@ export function load() {
 
 export function save(S) {
   if (wiped) return;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ }
+  const raw = JSON.stringify(S);
+  try { localStorage.setItem(KEY, raw); localStorage.removeItem('lucky-wiped'); } catch { /* private mode */ }
+  if (!S.turbo) mirror(raw);
 }
 
 export function wipe() {
   wiped = true;
-  try { localStorage.removeItem(KEY); localStorage.removeItem(SNAP); } catch { /* ignore */ }
+  try { [KEY, SNAP, ...DAYS, BEFORE2, 'lucky-day-at', 'lucky-broken'].forEach((k) => localStorage.removeItem(k)); localStorage.setItem('lucky-wiped', '1'); } catch { /* ignore */ }
+  idb('readwrite', (o) => o.delete('main'));
 }
 
 // The parent's own password, set in the parents' area: its hash only, on this device only (kept by Start over).

@@ -176,7 +176,7 @@ ${h.cloud(160, 258, 0.52)}${h.cloud(26, 302, 0.48, 'slow')}
 .lbp-gullbob.amb { transform-box: fill-box; transform-origin: 50% 100%; animation: lbpGullBob 4.5s ease-in-out infinite; }
 @keyframes lbpGullBob { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-12deg); } 88% { transform: rotate(5deg); } }
 .lbp-beam, .lbp-glow { pointer-events: none; opacity: 0; }
-.lbp-beam { transform-box: view-box; transform-origin: 336px 245px; }
+.lbp-beam { transform-box: view-box; transform-origin: 324px 236px; }
 .lbp-beam.lbpsweep { animation: lbpSweep 2.6s ease-in-out; }
 @keyframes lbpSweep { 0% { opacity: 0; transform: scaleX(1); } 12% { opacity: .95; } 50% { opacity: .95; transform: scaleX(-1); } 88% { opacity: .95; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
 .lbp-glow.lbpblink { animation: lbpBlink .45s ease-in-out 6 alternate; }
@@ -297,7 +297,7 @@ ${h.cloud(160, 258, 0.52)}${h.cloud(26, 302, 0.48, 'slow')}
         sfx.whoosh();
         at(a, 400, () => { prop('beachPierSpyglass', 4000); pose('ok', 1600, 'stretchUp', 1600); });
         at(a, 1900, () => {
-          const whale = Math.random() < 0.5, [x, y] = svgPt(c, 186, 372);
+          const whale = Math.random() < 0.5, [x, y] = svgPt(c, 186, 404);
           popUp(whale ? '🐳' : '🚢', x, y, 3400, 34, 'pop-stay');
           if (whale) { sfx.splash(); api.fxAt(x, y - 22, ['💦'], 4, 'spark'); } else sfx.honk();
           pose('surprised', 1300, 'startle', 1000);
@@ -420,7 +420,7 @@ ${h.cloud(160, 258, 0.52)}${h.cloud(26, 302, 0.48, 'slow')}
       tap: who(oneOf('beachPierDeck', jump, steal)),
       double: who((c) => {
         const a = begin('lbpSkim');
-        const pts = [[222, 440], [246, 420], [266, 405], [282, 393], [294, 385]].map(([x, y]) => svgPt(c, x, y));
+        const pts = [[222, 454], [246, 437], [264, 425], [278, 417], [288, 411]].map(([x, y]) => svgPt(c, x, y));
         pose('happy', 3000, 'throw', 600);
         sfx.whoosh();
         let from = paw();
@@ -492,7 +492,7 @@ ${h.cloud(160, 258, 0.52)}${h.cloud(26, 302, 0.48, 'slow')}
         at(a, 2700, () => { unprop('hand'); end(); });
       }),
       long: who((c) => {
-        const a = begin('lbpReply'), sea = svgPt(c, 250, 420);
+        const a = begin('lbpReply'), sea = svgPt(c, 250, 436);
         prop('beachPierNote', 2400);
         pose('happy', 2200, 'tilt', 1400);
         api.fxAt(...paw(), ['✏️', '💌'], 3, 'spark');

@@ -9,6 +9,10 @@ import { MISSIONS, PALETTES } from '../js/missions.js';
 import { JOKES } from '../js/jokes.js';
 import { IDIOMS, TWISTERS } from '../js/english.js';
 import { BRAIN_LINES } from '../js/brain.js';
+import { ZONES, HOP_LINES } from '../js/hop.js';
+import { DIG_LINES } from '../js/dig.js';
+import { RUN_LINES } from '../js/run.js';
+import { MIND, SIGNS, TALI, STORIES, NOT_FOR_BUNNIES, NO_SHAKE } from '../js/mindlines.js';
 
 const OUT = new URL('../audio/', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
@@ -51,6 +55,15 @@ for (const k of ['washHint', 'noGames', 'tooTired', 'quizQ']) addPair('lucky', [
 // The games: Lucky reads a game's rules from its card (🔊), and talks in the brain games (their demos, hints, cheers)
 for (const k of Object.keys(STR.en)) if (/^g_.+_hint$/.test(k)) addPair('lucky', [STR.ru[k], STR.en[k]]);
 walk('lucky', BRAIN_LINES);
+for (const z of ZONES) if (z.say) addPair('lucky', z.say);
+walk('lucky', [Object.values(HOP_LINES), Object.values(DIG_LINES), Object.values(RUN_LINES)]);
+walk('lucky', MIND);
+walk('dog', { a: TALI.found, b: TALI.mine });
+walk('lucky', TALI.luckyCheers);
+for (const s of Object.values(STORIES)) for (const [k, v] of Object.entries(s)) if (k !== 'e' && k !== 'name') walk('lucky', v);
+for (const [, , why] of NOT_FOR_BUNNIES) addPair('lucky', why);
+walk('lucky', NO_SHAKE);
+for (const s of SIGNS) { addPair('lucky', s.yes); walk('lucky', s.say); }
 // Lucky's questions: only Lucky's lines are voiced; answer choices are text
 walk('lucky', REPLY);
 walk('lucky', MOOD_REPLY);

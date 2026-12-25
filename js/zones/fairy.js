@@ -13,20 +13,20 @@ const RIDDLES = [
 ];
 
 // the swarm of fireflies over the bluebells, and where each one flies to make a heart
-const FLIES = [[302, 388], [320, 372], [338, 398], [356, 376], [376, 390], [390, 416], [378, 444], [354, 456], [330, 446], [306, 430], [322, 416], [358, 422]];
+export const FLIES = [[302, 388], [320, 372], [338, 398], [356, 376], [376, 390], [390, 416], [378, 444], [354, 456], [330, 446], [306, 430], [322, 416], [358, 422]];
 const HEART_AT = [[346, 390], [330, 376], [312, 382], [305, 399], [314, 418], [329, 434], [346, 448], [363, 434], [378, 418], [387, 399], [380, 382], [362, 376]];
 // each firefly flies to the heart point at the same angle round the middle, so they don't cross
 const angle = ([x, y]) => Math.atan2(y - 412, x - 346);
 const byAngle = (list) => list.map((p, i) => [angle(p), i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-const HEART = [];
+export const HEART = [];
 const ORDER = byAngle(HEART_AT);
 byAngle(FLIES).forEach((f, j) => { HEART[f] = HEART_AT[ORDER[j]]; });
 // the glowing mushrooms change colour when Lucky bounces on them
-const CAPS = ['#FF7FC4', '#6FE3FF', '#B58CFF', '#FFD84D', '#7CF0A6'];
+export const CAPS = ['#FF7FC4', '#6FE3FF', '#B58CFF', '#FFD84D', '#7CF0A6'];
 // the light around a mushroom: its colour, paler
-const pale = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.45 + 255 * 0.55).toString(16).padStart(2, '0')).join('');
+export const pale = (c) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.45 + 255 * 0.55).toString(16).padStart(2, '0')).join('');
 
-const firefly = (u, x, y, i, r = 13) => `<g class="zf2-ffd amb" style="--d:${(-i * 0.73).toFixed(2)}s"><g class="zf2-ffb amb" style="--d:${(-i * 0.41).toFixed(2)}s">
+export const firefly = (u, x, y, i, r = 13) => `<g class="zf2-ffd amb" style="--d:${(-i * 0.73).toFixed(2)}s"><g class="zf2-ffb amb" style="--d:${(-i * 0.41).toFixed(2)}s">
   <circle cx="${x}" cy="${y}" r="${r}" fill="url(#${u}f)"/><circle cx="${x}" cy="${y}" r="${(r * 0.42).toFixed(1)}" fill="#F4FF8A" opacity=".6"/><circle cx="${x}" cy="${y}" r="${(r * 0.25).toFixed(1)}" fill="#FFFFE8"/></g></g>`;
 // a glowing mushroom: halo, stem, cap with spots (n: its number, for the colour change and the song)
 const shroom = (u, n, x, y, r, c) => {
@@ -190,6 +190,7 @@ ${Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * Math.PI * 2; retur
 .zf2-gone { visibility: hidden; }
 .zf2-m { transform-box: fill-box; transform-origin: 50% 100%; }
 .zf2-tint { transition: fill .6s; }
+.zf2-cap { transition: opacity .6s; }
 .zf2-stop { transition: stop-color .6s; }
 .zf2-halo { transform-box: fill-box; transform-origin: center; }
 .zf2-halo.amb { animation: zf2Pulse 3.4s ease-in-out infinite; }
@@ -265,6 +266,7 @@ ${Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * Math.PI * 2; retur
     const paint = (c, n, col) => {
       c.el.querySelectorAll(`.zf2-m${n} .zf2-tint`).forEach((p) => p.setAttribute('fill', col));
       c.el.querySelectorAll(`.zf2-m${n} .zf2-stop`).forEach((p) => p.setAttribute('stop-color', pale(col)));
+      c.el.querySelectorAll(`.zf2-m${n} .zf2-cap`).forEach((p) => { p.style.opacity = p.dataset.c === col ? 1 : 0; }); // the rendered caps (js/worlds/fairy.js)
     };
     const recolour = (c, all = false) => {
       (all ? [0, 1, 2] : [0]).forEach((n, i) => paint(c, n, CAPS[(hue + i + 1) % CAPS.length]));

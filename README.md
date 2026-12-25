@@ -28,16 +28,22 @@
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/01-home.png" width="190" alt="Lucky at home"></td>
-    <td><img src="docs/screenshots/02-question.png" width="190" alt="Lucky asks a question"></td>
-    <td><img src="docs/screenshots/05-beach.png" width="190" alt="Funny outfits at the seaside"></td>
-    <td><img src="docs/screenshots/06-frog.png" width="190" alt="The riddle frog"></td>
+    <td><img src="docs/screenshots/01-home.jpg" width="190" alt="Lucky at home, and Tali has come"></td>
+    <td><img src="docs/screenshots/02-question.jpg" width="190" alt="Lucky asks a question in the fairy forest"></td>
+    <td><img src="docs/screenshots/09-bath.jpg" width="190" alt="A bath with foam"></td>
+    <td><img src="docs/screenshots/11-run.jpg" width="190" alt="The Big Run"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/03-wardrobe.png" width="190" alt="Wardrobe"></td>
-    <td><img src="docs/screenshots/04-albums.png" width="190" alt="Sticker albums"></td>
-    <td><img src="docs/screenshots/07-reward.png" width="190" alt="Level-up present"></td>
-    <td><img src="docs/screenshots/08-space.png" width="190" alt="Outer space world"></td>
+    <td><img src="docs/screenshots/05-beach.jpg" width="190" alt="Funny outfits at the seaside"></td>
+    <td><img src="docs/screenshots/10-nest.jpg" width="190" alt="A nest for the night in the Ukrainian village"></td>
+    <td><img src="docs/screenshots/12-castle.jpg" width="190" alt="The ninja castle at night"></td>
+    <td><img src="docs/screenshots/08-space.jpg" width="190" alt="Outer space"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/06-frog.jpg" width="190" alt="The riddle frog"></td>
+    <td><img src="docs/screenshots/03-wardrobe.jpg" width="190" alt="Wardrobe"></td>
+    <td><img src="docs/screenshots/04-albums.jpg" width="190" alt="Sticker albums"></td>
+    <td><img src="docs/screenshots/07-reward.jpg" width="190" alt="A level-up present"></td>
   </tr>
 </table>
 
@@ -55,6 +61,8 @@ Tap, double-tap, hold, stroke or swipe him (and everything around him) and he an
 he sneezes, purrs, gives you a high five, does a backflip, thumps his feet, gets soaked by a rain cloud and shakes
 himself dry, runs away from the crab, hides behind a tree and waits for you to find him.
 And now and then he pulls off a big trick: Super Bunny's flight, a Cheshire grin, ninja clones, a bunny out of a hat.
+And he has a mind of his own: he decides what he wants, shows it with his body (he brings his bowl, scratches, comes up
+to the glass, listens), comes when he is called and remembers what you did yesterday.
 Nothing bad ever happens to him: no illness, no dying, no guilt.
 
 > [!NOTE]
@@ -66,13 +74,16 @@ Nothing bad ever happens to him: no illness, no dying, no guilt.
 | | |
 |---|---|
 | 🐰 **Care** | One Lucky button: feed (with real bunny facts), wash (mud spots, a rubber duck, a shake that splashes the screen), brush (fluff balls that become fluffy friends), make him a nest to nap and dream in, teach him tricks with a clicker (and watch his show), a weekly check-up with a health card; one wish a day, sometimes a riddle in English |
+| 🐾 **A mind of his own** | Lucky chooses his wishes by what he needs, the hour, the weather and what is around him, and shows them before he says them. Tap the ground and he comes, throw the ball and he brings it back. *What I know about Lucky* fills up by watching him: his own tastes (different in every game) and 11 signals of a real rabbit's body |
+| 📖 **Stories of the day** | Once or twice a day something happens to him and you help with a gesture of its own: dry his paws, pull out a burr, find a lost toy in the wide world, keep still while a butterfly sits on his nose, sit out a storm together. Ten stories, kept in the book |
 | 😊 **Real moods** | Four moods from the pet's needs. Grumpy when hungry, over the moon when everything is perfect |
 | 💬 **Conversations** | Lucky asks questions and you pick the answer: favourite things, *would you rather*, guessing games, mini-adventures |
 | 🧠 **Brain training** | Four puzzles for any time, not counted in the rounds: Remember!, Number chain, Squares, Who's who? The first time, Lucky plays a round himself and a finger shows each step (again any time with 👀 How to play); when she is stuck, the finger shows the next move, and the sums bring out blocks to count |
-| 🎮 **Mini-games** | Carrot Rain (don't catch the pizza!) · Ninja Memory · Copy Lucky (melodies) · Chat with Lucky (how people really talk in Ireland) · and the holiday games. Easy / normal / hard, stars and records to beat. Every game's card shows how it's played as a little moving picture, and 🔊 reads the rules out loud |
+| 🎮 **Games** | Three big ones: **The Big Run** (through the worlds you have opened: jump, glide on his ears, burrow from world to world), **Up to the Moon** (from cloud to cloud to the stars) and **Carrot Tunnels** (dig the way for the carrots, 60 boards) · Carrot Rain (don't catch the pizza!) · Ninja Memory · Copy Lucky (melodies) · Chat with Lucky (how people really talk in Ireland) · and the holiday games. Easy / normal / hard, stars and records to beat. Every game's card shows how it's played as a little moving picture, and 🔊 reads the rules out loud |
+| 🐶 **Games with Tali** | Eight, in the world itself: flick the ball as far as you can, look for him round the whole wide world, shoot past a goalie who dives, tug of war over a puddle, a dance floor, treasure where his tail wags, a race with jumps, and photos to keep |
 | 🥷 **Ninja dojo** | A real-world mission a day, with Lucky as the sensei: he counts your bunny hops out loud, calls *Sneak!* and *Freeze!*, plays freeze-dance music, sends you on treasure hunts at home and wears the mask you drew. Six ninja skills and a scroll of stamps |
-| 👗 **Wardrobe** | 45 funny items in 4 slots: Viking helmet, frog hat, moustache, tutu, dragon wings, a dino hood, an embroidered shirt… mix and match |
-| 🌍 **16 worlds** | Garden, sakura dojo, candy land, seaside, winter, outer space, Irish hills, ninja castle, and after level 30: a carrot farm, a coral reef, the jungle, a dino valley, sky islands, the northern lights, a fairy forest and a Ukrainian village. The first eight have a second place to walk to with the ‹ › arrows: the pond, the dojo hall, the sweet factory, the pier, the ice rink, the moon, the cliffs, the stone garden |
+| 👗 **Wardrobe** | 48 funny items in 4 slots: Viking helmet, frog hat, moustache, tutu, dragon wings, a dino hood, an embroidered shirt… mix and match |
+| 🌍 **16 worlds** | Rendered 3D pictures twice as wide as the screen: drag to look round, with their own light in the day, at dusk and at night, and snow in winter. Garden, sakura dojo, candy land, seaside, winter, outer space, Irish hills, ninja castle, and after level 30: a carrot farm, a coral reef, the jungle, a dino valley, sky islands, the northern lights, a fairy forest and a Ukrainian village. The first eight have a second place to walk to with the ‹ › arrows: the pond, the dojo hall, the sweet factory, the pier, the ice rink, the moon, the cliffs, the stone garden |
 | 🦋 **Visitors** | Different for each world and place: butterflies (with five different endings), a ladybird whose spots Lucky counts, a singing bird, a bee, a jumping fish, snowflakes, shooting stars, a UFO that beams Lucky up, a balloon that carries him off, and now and then a unicorn or a baby dragon |
 | 🌈 **Living scene** | Every sun, cloud, tree, crab and snowman answers a tap, a double tap and a long press, often in more than one way, and Lucky joins in with sunglasses, umbrellas, space helmets and more: a coconut that just misses him, a puddle to jump in, a crab he copies walking sideways, a planet that makes him dizzy, a sledge ride |
 | 🎃 **Holidays** | The family's year: Halloween, Christmas (with St Nicholas Day), New Year, the child's birthday, Valentine's Day, St Patrick's Day, Easter, Songkran (the Thai New Year) and Ukrainian Independence Day. Ahead of each one (about a month for the big ones: Christmas from 20 November, Halloween all October) the whole game dresses up, on every screen (the worlds, the bars and buttons, windows, games, Lucky's hat). Every holiday thing answers a tap: pumpkins light up, a cauldron's potion turns Lucky purple, presents open, birthday candles blow out, an elephant soaks Lucky, fireworks go off. A holiday calendar opens a window a day with a present on the holiday itself (missed windows wait, and the present is kept for a week), and there are eggs and leprechaun's coins to find. On her birthday Lucky and Tali give her a card with everything they have done together, and greetings come in Ukrainian too |
@@ -209,8 +220,8 @@ static files, and all progress stays in the phone's local storage.
 
 ## 🛠️ Under the hood
 
-- Plain ES modules, SVG art, Web Audio sound effects, pre-recorded MP3 voices (3,005 clips in English, Russian and a few in Ukrainian; ~32 MB, downloaded once for offline play)
-- A service worker for offline play (code network-first, voice clips cached once)
+- Plain ES modules, no build step; worlds, characters and things are rendered in Blender by the scripts in [`tools/render`](tools/render) into layered WebP pictures, moved by a small spring engine; Web Audio sound effects, pre-recorded MP3 voices (4,953 clips in English, Russian and a few in Ukrainian; ~61 MB, downloaded once for offline play)
+- A service worker for offline play: a version is downloaded whole, checked against a list of hashes, and only then takes over; voice clips are cached once
 - Deployed to GitHub Pages by [GitHub Actions](.github/workflows/pages.yml). The cache version is set from the commit automatically
 - Developer notes: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) · game design: [`docs/DESIGN.md`](docs/DESIGN.md) · what's new: [`CHANGELOG.md`](CHANGELOG.md)
 

@@ -23,6 +23,7 @@ export function openMission(host, m, ctx) {
   const sk = SKILLS[m.skill];
 
   host.innerHTML = `<div class="ninja-mission m-${m.kind}">
+    <div class="m-world">${ctx.world || ''}</div>
     <div class="m-head"><button class="g-exit" aria-label="close">✕</button><span class="m-skill">${sk.emoji} ${L(sk.name)}</span></div>
     <div class="m-top">
       <div class="m-lucky"><div class="l-art"></div><svg class="l-props" viewBox="0 0 200 210" aria-hidden="true"></svg></div>

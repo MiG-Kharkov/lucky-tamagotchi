@@ -37,6 +37,30 @@ Ukrainian comes with the family's holidays: on her birthday and on Ukrainian Ind
 greeting in Ukrainian, in a Ukrainian voice (what it means is shown in brackets). At Songkran he tells her a few Thai
 words in his usual voice.
 
+## The picture and the room in it
+
+- **The world fills the screen**, twice as wide as it; dragging it turns the camera and it comes back to Lucky by
+  itself. Everything on top of it is small: the level, four rings for what he needs, one menu, the bar at the bottom.
+- **One thing at a time, each in its own place**: words stand over the head of the one who speaks, never on a face;
+  Tali has his own place beside Lucky and goes about in the depth of the picture, not in front of him.
+- **Everything is of one world**: Lucky, Tali, the worlds, decorations, holiday things, food and icons are rendered with
+  the same light. Lucky moves by springs, not by a timeline, so he never repeats himself exactly.
+
+## Lucky's mind
+
+He is not a list of lines, he wants things (`js/mind.js`). Every few quiet seconds he picks a wish from what he needs, the hour
+and the season, what is around him and what he hasn't done for a while. **His body says it first** (his bowl, an itch,
+the glass, a snowflake), then his words; the thing he shows can be answered with one tap.
+
+- **She can call him and play when she likes**: a tap on the ground, the ball. These aren't counted.
+- **Memory only grows**: what she feeds him, when she comes, what they did yesterday. His tastes come from the day his
+  game began, so every Lucky is different, and she finds them out by trying.
+- **What I know about Lucky** is the reward for watching him: 8 pages about him, 11 signals of a rabbit's body (true of a
+  real one too), 10 stories, and their photos.
+- **Stories of the day** (`js/stories.js`): at most two a day, each solved with a gesture of its own (rub, pull slowly,
+  look round, keep still, stroke). Nothing can go wrong; if she doesn't join in, it ends quietly and comes another day.
+- No new bars, no extra hearts beyond the day's limits, nothing gets worse when she is away.
+
 ## Mood
 
 Four tiers derived from the stats (food, joy, clean, energy):
@@ -170,7 +194,7 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
 | Action | Mechanics |
 |---|---|
 | 🐰 Lucky | His care, in the bottom bar (◀ goes back): **Feed** (5 foods, facts in turn, at most 3 treats a day), **Wash** (rub with a finger; after a muddy world mud spots to scrub off, sometimes a rubber duck, and now and then he shakes himself dry and splashes the screen), **Brush** (stroke him: tufts fly into a fluff ball; every fifth ball becomes a fluffy friend who sits by him; his fur shines for the rest of the day), **Nest** (the one care that gives energy: three quick choices, bedding, a pillow and a toy, then he naps in it and dreams; the dream floats above him and goes into the collection's **Dreams** tab, 24 to collect, new ones first; three naps a day, and not when he isn't tired), **Tricks** (clicker training: Lucky tries all sorts of things and she taps the big 🔔 Click right when he does the trick they are learning; five good clicks over a few days, two trainings a day, and he knows it: spin, star jump, high five, bow, stand up, roll. Learned tricks he shows by himself now and then, and all of them in **Lucky's show** 🎪), Once a week a doctor's bag 💼 turns up for a **check-up** (never an illness): the scales, his teeth (a tap on his nose), his ears, his heart (a tap on his chest), each with a real fact, and a health card at the end. Each day one **wish** (✨ on its button): a food described in an English riddle, a brushing, a bath or a nest; granted, a bonus. No new bars, nothing lost for a wish missed |
-| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. Games come in rounds: 3 in a row, then new ones 2 hours after the round's first game (the Play sheet says when; both numbers are in the parents' area). Back before starting doesn't use a game. Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), open any time and not part of the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. A game with Tali shows what to do at the top, with a finger on the one thing to tap |
+| 🎈 Play | Carrot Rain (a caught pizza takes a point away: bunnies can't eat it), Ninja Memory, Copy Lucky, Chat with Lucky (English Q&A). All but Chat with Lucky have three difficulties, stars and records, like the holiday games: Carrot Rain lasts 30, 45 or 60 seconds and falls faster, Memory has 6, 8 or 10 pairs, Copy Lucky's tunes grow to 10, 16 or 24 notes. A game starts on Normal; with three stars the next difficulty is suggested. While a holiday is on, its three games take the first three's place (below); Chat with Lucky stays. Games come in rounds: 3 in a row, then new ones 2 hours after the round's first game (the Play sheet says when; both numbers are in the parents' area). Back before starting doesn't use a game. Each game gives up to 8 hearts (40 a day). You can't lose. Below them, **🧠 Brain training** (`js/brain.js`), open any time and not part of the rounds: **Remember!** (shapes on a field to remember, then find the ones asked for: "all the pink stars", "the bouncing shapes"), **Number chain** (each answer starts the next sum; +/− to 20, to 50, then with ×), **Squares** (tap two opposite corners of a rectangle whose four corners are the same colour: it pops, new tiles fall; a hint glows when she is stuck), **Who's who?** (find the one bunny that fits the clues: ears, fur, spots, a bow, a hat, glasses; a wrong one: Lucky says which clue is different). Three difficulties, no points taken away, Lucky plays along in a corner. Up to 20 hearts a day from them Every game's card shows how it's played as a little moving picture (one for each kind of game, with its own pictures), and 🔊 reads the rules. The brain games show a full round played by Lucky the first time (👀 How to play), and help when she is stuck. |
 | 🥷 Dojo | A daily real-world ninja mission (pick one of two), caring for a real bunny, ninja breathing |
 | 🎀 Collection | Outfits, places, home decorations, sticker albums, badges |
 | ✏️ Decorate | Drag items and stickers anywhere, resize, flip, delete. Each world has its own layout; lower items stand in front of Lucky. The tray has categories (⭐ super, 🏡 home, 🌍 this world, 🗺️ other worlds, 📒 sticker albums) and a grid; a decoration already on the scene is marked ✓ and selected when tapped again |
@@ -179,6 +203,28 @@ then mood-based lines and general topics, and 3% rare lines. Reactions to action
 
 Every third day or so Lucky asks how the child feels (every day was too much); if sad or cross, he offers ninja
 breathing. His questions lean to "would you rather", quizzes and little stories; "tap my nose" is gone.
+
+**The three big games** (scene cards at the top of the Play sheet; targets for three stars on Easy, Normal and Hard):
+
+| Game | How it plays |
+|---|---|
+| **The Big Run** (`js/run.js`; 1600 / 2800 / 3800) | Lucky runs through the worlds she has opened. A tap jumps, a second one in the air spreads his ears and he glides while the finger is down, a swipe down slides. Hay and logs can be run on, mushrooms throw him to the stars, a bone calls Tali, who picks up what is left behind, a burrow leads into the next world. A bump costs a little, only the clock ends the run |
+| **Up to the Moon** (`js/hop.js`; 1800 / 2700 / 3400) | He bounces up by himself, she steers with a finger: clouds, leaves, biscuits that break, stars, a mushroom and balloons that throw him high; the day turns into a sunset and the stars, and the Moon is at the top. When he falls, Tali catches him on a cloud |
+| **Carrot Tunnels** (`js/dig.js`, `js/digboard.js`; 340 / 340 / 330) | She digs in the ground with a finger and the carrots roll down the tunnels to Lucky. 60 boards, ten for each step, checked by a solver, each also mirrored; four a game, and she goes on from where she stopped |
+
+**Games with Tali** (`js/tgames.js`): eight, one a visit, new ones first, played in the world itself. The bars step
+aside, what to do stands at the top all the time, a hand shows the gesture until she makes it.
+
+| Game | How it plays |
+|---|---|
+| Fetch | Flick the ball up: the quicker, the further (the metres are shown). Tali brings back the ball, or a sock |
+| Hide and seek | She closes her eyes while he hides, then turns the camera round the whole world. He can't sit still: his ears pop up. Other bushes have other guests |
+| Football | Five kicks; the ball goes where the finger points, the goalie walks along the line and dives after it |
+| Tug of war | Tap fast, best while Tali takes a breath. Whoever loses lands in the puddle |
+| Dance-off | Tali dances in coloured light, she repeats it on the pads; a mistake: once more the same |
+| Treasure hunt | Tali sniffs at three heaps, his tail goes wild at the right one: watching pays |
+| Race | From the side, over logs and rocks; carrots give speed, Tali keeps close |
+| Photo time | Three pictures of funny faces, she keeps the best one in the book |
 
 **Holiday games** (`js/arcade.js`, `js/holigames.js`): three for each holiday. Two or three minutes long, they speed up
 smoothly and in waves every 30 seconds, and count points: a combo of good catches or hits raises a multiplier (×2 from
@@ -200,7 +246,7 @@ celebrated. Hearts come from the points against the target, as before.
 ## Ninja missions
 
 The doing happens in the real room; the phone is only the sensei. Each day offers two missions for different skills,
-one of them counts. Lucky reads the mission out loud and guides it:
+one of them counts. It happens in the dojo, with a big Lucky in front of her as the teacher. He reads the mission out loud and guides it:
 
 | Kind | Game element |
 |---|---|
@@ -224,7 +270,7 @@ and a step towards the next belt (3 stamps per belt).
   collection (new worlds and albums make it bigger, and the next 100% gets its window too), and the collection shows
   🏆 100%; the presents after it are bonus hearts.
 - Belts: white → … → black → **Pink Master Belt** (3 missions per belt, ~3 weeks). Lucky's headband matches the current belt.
-- **Wardrobe:** 45 items in 4 slots (head, face, neck, costume), combinable. From levels, presents with rarity
+- **Wardrobe:** 48 items in 4 slots (head, face, neck, costume), combinable. From levels, presents with rarity
   (common / rare / gold) and complete albums.
 - **16 worlds** by level, each with its own tappable details and Decorate items. The worlds after level 30 (farm 32,
   coral reef 35, jungle 38, dino valley 41, sky islands 44, northern lights 47, fairy forest 50, village 53) live in

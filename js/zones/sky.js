@@ -1,6 +1,7 @@
 // Sky islands (level 44): Lucky's island floats above a sea of clouds. A little island with a waterfall pours into
 // the clouds, a rainbow runs from it down to Lucky's island and works as a slide, a hot-air balloon is tied to a post,
 // and two cloud sheep (fluffy clouds with legs) float about on the grass.
+import { SPRITES } from '../sprites.js';
 
 // the seven colours of the rainbow, and a note for each (do, re, mi, fa, sol, la, ti)
 const BOW = ['#FF5E62', '#FF9F43', '#FFDD57', '#5FD38A', '#5CC8FF', '#4F7BFF', '#A57CFF'];
@@ -17,7 +18,10 @@ const sheepArt = () => `<path d="M-14 12 v13 M-5 14 v13 M6 14 v13 M15 12 v13" st
 <circle cx="-27" cy="-11" r="6" fill="#fff"/><circle cx="-32" cy="-1" r="2.1" fill="#2E3350"/><circle cx="-25" cy="-1" r="2.1" fill="#2E3350"/>
 <circle cx="-32.6" cy="-1.8" r=".8" fill="#fff"/><circle cx="-25.6" cy="-1.8" r=".8" fill="#fff"/><ellipse cx="-28.5" cy="6" rx="2.4" ry="1.4" fill="#5E6A8C"/>
 <circle cx="-35" cy="4" r="2" fill="#FF9DBB" opacity=".75"/><circle cx="-22" cy="4" r="2" fill="#FF9DBB" opacity=".75"/>`;
-const sheepSvg = (w) => `<svg viewBox="-40 -26 76 54" width="${w}" height="${Math.round((w * 54) / 76)}" style="display:block">${sheepArt()}</svg>`;
+// the rendered sheep of the picture, for the jump and the hat, in the same box as the drawn one
+const wool = SPRITES['sky-day']?.sheep1, woolH = wool ? (76 * wool[3]) / wool[2] : 0;
+const woolly = () => (wool ? `<image href="img/sky-day/sheep1.webp" x="-40" y="${(28 - woolH).toFixed(1)}" width="76" height="${woolH.toFixed(1)}"/>` : sheepArt());
+const sheepSvg = (w) => `<svg viewBox="-40 -26 76 54" width="${w}" height="${Math.round((w * 54) / 76)}" style="display:block;overflow:visible">${woolly()}</svg>`;
 
 // a little island far away, in the haze
 const far = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" opacity=".8"><path d="M-30 0 Q0 -7 30 0 Q22 12 8 20 Q2 32 -4 20 Q-22 12 -30 0Z" fill="#C7D5E8"/>
@@ -212,7 +216,7 @@ ${h.flower(98, 688, '#FFD23F', 0.8)}${h.flower(306, 690, '#FF7AB8', 0.8)}
     skyRod: { slot: 'hand', art: () => `<path d="M150 178 L206 56" stroke="#8C5A3C" stroke-width="5" stroke-linecap="round"/><circle cx="162" cy="152" r="6" fill="#5A6480"/>
       <path d="M206 56 Q212 110 208 150" stroke="#fff" stroke-width="1.6" fill="none"/><circle cx="208" cy="150" r="6" fill="#FF5E62"/><path d="M202 150 h12" stroke="#fff" stroke-width="2.4"/>` },
     // the small cloud sheep sits on his head
-    skyCloudHat: { slot: 'head', art: () => `<g transform="translate(102 26) scale(.95)">${sheepArt()}</g>` },
+    skyCloudHat: { slot: 'head', art: () => `<g transform="translate(102 26) scale(.95)">${woolly()}</g>` },
     // a little cloud under his paws: the cloud taxi
     skyCloudSeat: { slot: 'feet', art: () => `<g fill="#fff"><circle cx="58" cy="200" r="20"/><circle cx="86" cy="190" r="26"/><circle cx="118" cy="192" r="24"/><circle cx="146" cy="202" r="19"/><rect x="44" y="198" width="114" height="20" rx="10"/></g>
       <path d="M52 212 q48 10 100 0" stroke="#E1ECF9" stroke-width="4" fill="none" stroke-linecap="round"/>` },

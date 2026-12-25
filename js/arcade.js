@@ -5,6 +5,9 @@
 //
 // A kind is kind(ctx, theme, level) → { stop() → points, cleanup() }; at the end it calls ctx.finish(points).
 
+import { bake, image, sprite as draw } from './gamekit.js';
+import { SPRITES } from './sprites.js';
+
 export const LEVEL_IDS = ['easy', 'normal', 'hard'];
 // time: seconds; speed: from → to over the game; dense: how much comes; bad: how many hazards; boss: its strength
 export const LEVELS = {
@@ -13,13 +16,13 @@ export const LEVELS = {
   hard: { time: 180, speed: [1.05, 2.15], dense: 1.25, bad: 1.35, boss: 1.35 },
 };
 
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pickW = (list) => { let r = Math.random() * list.reduce((s, x) => s + (x.w ?? 1), 0); return list.find((x) => (r -= x.w ?? 1) < 0) || list[0]; };
-const one = (x) => (Array.isArray(x) ? x[Math.floor(Math.random() * x.length)] : x);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const pickW = (list) => { let r = Math.random() * list.reduce((s, x) => s + (x.w ?? 1), 0); return list.find((x) => (r -= x.w ?? 1) < 0) || list[0]; };
+export const one = (x) => (Array.isArray(x) ? x[Math.floor(Math.random() * x.length)] : x);
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 // a rounded rectangle path (ctx.roundRect is missing in Safari before 16)
-function rrect(g, x, y, w, h, r) {
+export function rrect(g, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
   g.beginPath();
   g.moveTo(x + r, y);
@@ -29,14 +32,13 @@ function rrect(g, x, y, w, h, r) {
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
-const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui';
 
 // ---------- the core ----------
-function core(ctx, game) {
+export function core(ctx, game) {
   const { stage } = ctx;
   stage.innerHTML = '<canvas class="arcade"></canvas>';
   const canvas = stage.querySelector('canvas'), g = canvas.getContext('2d');
-  const A = { W: 0, H: 0, dpr: 1, t: 0, g, parts: [], texts: [], shake: 0, k: 1 };
+  const A = { W: 0, H: 0, dpr: 1, t: 0, g, parts: [], texts: [], shake: 0, k: 1, turbo: 1 };
   const sprites = new Map();
   const resize = () => {
     A.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -53,14 +55,7 @@ function core(ctx, game) {
     const k = e + '|' + Math.round(size);
     let c = sprites.get(k);
     if (!c) {
-      const px = Math.ceil(size * 1.3 * A.dpr);
-      c = document.createElement('canvas');
-      c.width = c.height = px;
-      const x = c.getContext('2d');
-      x.font = `${Math.round(size * A.dpr)}px ${EMOJI_FONT}`;
-      x.textAlign = 'center';
-      x.textBaseline = 'middle';
-      x.fillText(e, px / 2, px / 2 + size * A.dpr * 0.06);
+      c = draw(e, size, A.dpr);
       sprites.set(k, c);
     }
     return c;
@@ -91,7 +86,12 @@ function core(ctx, game) {
       A.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, e: one(list), size: size * rnd(0.7, 1.2), life, max: life, gravity, rot: rnd(-3, 3) });
     }
   };
-  A.float = (x, y, text, color = '#fff', size = 22) => A.texts.push({ x, y, text, color, size, life: 0.9 });
+  // points picked up one after another in one place become one growing number, not a heap of them
+  A.float = (x, y, text, color = '#fff', size = 22) => {
+    const last = A.texts.at(-1), n = /^\+(\d+)$/.exec(text), was = n && last && last.life > 0.55 && /^\+(\d+)$/.exec(last.text);
+    if (was && Math.hypot(last.x - x, last.y - y) < 90) { A.texts.pop(); text = `+${Number(was[1]) + Number(n[1])}`; size = Math.min(34, Math.max(size, last.size) + 1); y = Math.min(y, last.y); }
+    A.texts.push({ x, y, text, color, size, life: 0.9 });
+  };
   const drawParts = (dt) => {
     for (const p of A.parts) {
       p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.gravity * dt; p.rot *= 0.98;
@@ -148,6 +148,8 @@ function core(ctx, game) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     if (!paused) {
+      for (let i = 1; i < A.turbo && running; i++) { A.t += dt; game.frame(dt); } // the checks play faster
+      if (!running) return;
       A.t += dt;
       g.save();
       if (A.shake > 0) { A.shake -= dt; g.translate(rnd(-4, 4), rnd(-3, 3)); }
@@ -179,6 +181,8 @@ function backdrop(A, th) {
   const far = Array.from({ length: th.far?.n || 0 }, (_, i) => ({ x: Math.random(), y: Math.random() * 0.7, s: rnd(0.6, 1.2), v: rnd(0.01, 0.03), e: one(th.far.e), ph: i }));
   const stars = Array.from({ length: th.stars || 0 }, () => ({ x: Math.random(), y: Math.random() * 0.6, r: rnd(0.8, 2.2), ph: rnd(0, 6) }));
   let hillX = 0;
+  // the ground of a rendered world, when the theme names one (land: 'garden-night')
+  const at = th.land && SPRITES[th.land], land = at && ['far', 'ground'].filter((n) => at[n]).map((n) => [image(`img/${th.land}/${n}.webp`), at[n]]);
   return (dt, run = 0) => {
     const { g, W, H } = A;
     const grd = g.createLinearGradient(0, 0, 0, H);
@@ -207,31 +211,31 @@ function backdrop(A, th) {
       if (f.x > 1.1) f.x = -0.1;
       A.emoji(f.e, f.x * W, f.y * H + Math.sin(A.t + f.ph) * 6, 26 * f.s, { alpha: th.far.alpha ?? 0.35 });
     }
-    if (th.ground) { g.fillStyle = th.ground; g.beginPath(); g.moveTo(0, H - 46); g.quadraticCurveTo(W / 2, H - 80, W, H - 46); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill(); }
+    if (land) { const k = Math.max(W / 400, H / 700); for (const [im, p] of land) if (im.complete && im.naturalWidth) g.drawImage(im, W / 2 + (p[0] - 200) * k, H - (700 - p[1]) * k, p[2] * k, p[3] * k); } else if (th.ground) { g.fillStyle = th.ground; g.beginPath(); g.moveTo(0, H - 46); g.quadraticCurveTo(W / 2, H - 80, W, H - 46); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill(); }
   };
 }
 
 // tests (?debug) can look inside a running game to play it like a child would
-const peek = (get) => { if (typeof window !== 'undefined' && window.game) window.game.arcade = get; };
-const svgImage = (svg) => { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); return img; };
-const mmss = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+export const peek = (get) => { if (typeof window !== 'undefined' && window.game) window.game.arcade = get; };
+const svgImage = (svg) => bake(svg);
+export const mmss = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const DROPPER_Y = 112; // the catcher's dropper sails under the score pill and the time bar
 const POWER_ICON = { rapid: '⚡', triple: '✳️', magnet: '🧲', shield: '🛡️', slow: '🐢', double: '✖️2', big: '⬆️', fly: '🎈', star: '🌟' };
 
 // HUD in the game's info pill: points, the combo multiplier, time left and the powers that are on
-function hud(ctx, points, mult, left, powers) {
+export function hud(ctx, points, mult, left, powers) {
   const on = Object.entries(powers).filter(([, v]) => v > 0).map(([k]) => POWER_ICON[k] || '').join(' ');
   const html = `⭐ ${points}${mult > 1 ? ` <b class="g-mult">×${mult}</b>` : ''} &nbsp;⏱ ${mmss(left)}${on ? ' &nbsp;' + on : ''}`;
   if (html !== ctx.hudNow) { ctx.hudNow = html; ctx.info(html); }
 }
 // every 30 seconds a new wave: it says so, and the speed goes up (the speed itself grows smoothly too)
-function waves(A, ctx, onWave) {
+export function waves(A, ctx, onWave) {
   let next = 30, n = 1;
   return () => { if (A.t >= next) { next += 30; n++; A.float(A.W / 2, A.H * 0.3, ctx.tr('gWave', { n }), '#9BF6FF', 34); playSfx(ctx, 'whoosh'); onWave?.(n); } };
 }
 // combo → multiplier: ×2 from 6 in a row, ×3 from 14, ×4 from 25
-const multOf = (combo) => (combo >= 25 ? 4 : combo >= 14 ? 3 : combo >= 6 ? 2 : 1);
-const playSfx = (ctx, name, ...a) => { const f = ctx.sfx[name]; if (f) f(...a); };
+export const multOf = (combo) => (combo >= 25 ? 4 : combo >= 14 ? 3 : combo >= 6 ? 2 : 1);
+export const playSfx = (ctx, name, ...a) => { const f = ctx.sfx[name]; if (f) f(...a); };
 
 // ---------- the shooter: Lucky follows your finger and fires up at what comes down ----------
 export function shooter(ctx, th, lvName) {
@@ -640,7 +644,7 @@ export function fireworks(ctx, th, lvName) {
       if (r.trail.length > 10) r.trail.shift();
       r.trail.forEach(([x, y], i) => { g.globalAlpha = i / 12; g.fillStyle = r.gold ? '#FFE066' : '#FFE9A8'; g.beginPath(); g.arc(x, y + 12, 3.4 * A.k, 0, Math.PI * 2); g.fill(); });
       g.globalAlpha = 1;
-      A.emoji(r.gold ? '🌟' : '🎇', r.x, r.y, (r.gold ? 42 : 34) * A.k);
+      A.emoji(r.gold ? '🌟' : '🚀', r.x, r.y, (r.gold ? 42 : 36) * A.k, r.gold ? {} : { rot: -0.785 }); // (the drawn rocket points up to the right)
       // falling back without a tap: it fizzles
       if (r.vy > 0 && r.vy > r.v0 * 0.35) { r.dead = true; combo = 0; A.burst(r.x, r.y, ['💨'], 3, { speed: 40, size: 16 }); }
     }

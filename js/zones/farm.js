@@ -1,6 +1,10 @@
 // Carrot farm (level 32): a carrot bed where Lucky pulls carrots (sometimes a giant one), a scarecrow with a crow,
 // a haystack to dive into and hide in, a hen that lays eggs, and a barn with a cow, a pig and a horse inside.
 
+import { SPRITES } from '../sprites.js';
+
+// a rendered piece of the world as a prop: its foot at (x, foot), w wide
+const piece = (set, n, x, foot, w, tag = '') => { const p = SPRITES[set]?.[n], h = p ? (w * p[3]) / p[2] : 0; return p ? `<image href="img/${set}/${n}.webp" x="${x - w / 2}" y="${foot - h}" width="${w}" height="${h}" ${tag}/>` : ''; };
 const cluck = (sfx) => { sfx.note(660); setTimeout(() => sfx.note(520), 120); setTimeout(() => sfx.note(600), 240); };
 
 export default {
@@ -80,6 +84,8 @@ ${h.flower(150, 684, '#FFD23F', 0.85)}${h.flower(258, 690, '#FF7AB8', 0.85)}${h.
 </svg>`,
 
   css: `
+[data-tap="barn"].tapped, [data-tap="scarecrow"].tapped, [data-tap="hay"].tapped, [data-tap="carrots"].tapped { transform-origin: 50% 100%; animation: zfNudge .45s ease-in-out; }
+@keyframes zfNudge { 40% { transform: scale(1.04); } }
 [data-tap="hen"].henlay { transform-origin: 50% 100%; animation: zfHenLay .9s ease-in-out; }
 @keyframes zfHenLay { 30% { transform: scale(1.12, .84); } 60% { transform: scale(.94, 1.12) translateY(-4px); } }
 [data-tap="hen"].henflap { animation: zfHenFlap 1.2s ease-in-out; }
@@ -105,8 +111,8 @@ ${h.flower(150, 684, '#FFD23F', 0.85)}${h.flower(258, 690, '#FF7AB8', 0.85)}${h.
     strawHat: { slot: 'head', art: () => `<ellipse cx="100" cy="44" rx="46" ry="9" fill="#E7B94F"/><path d="M74 44 Q76 12 100 12 Q124 12 126 44Z" fill="#F2C95C"/>
       <rect x="75" y="32" width="50" height="7" fill="#D9493A"/><path d="M60 46 q40 8 80 0" stroke="#D3A23B" stroke-width="2" fill="none"/>` },
     hayHead: { slot: 'head', art: () => `<g stroke="#E7B94F" stroke-width="3" stroke-linecap="round" fill="none"><path d="M78 40 l-8 -14 M86 36 l-2 -16 M96 34 l2 -18 M106 34 l6 -16 M116 38 l10 -12 M90 40 l-14 -6 M110 40 l14 -6"/></g>` },
-    crowHead: { slot: 'head', art: () => `<g transform="translate(104 30)"><ellipse rx="13" ry="10" fill="#2A2730"/><circle cx="10" cy="-9" r="7.5" fill="#2A2730"/><path d="M16 -9 l9 3 -9 3z" fill="#FFB347"/><circle cx="11" cy="-11" r="1.8" fill="#fff"/><path d="M-12 2 l-10 5 10 1z" fill="#2A2730"/><path d="M-4 9 v6 M4 9 v6" stroke="#FFB347" stroke-width="2.4"/></g>` },
-    henHead: { slot: 'head', art: () => h.em(100, 26, 46, '🐔') },
+    crowHead: { slot: 'head', art: () => piece('farm-day', 'crow', 102, 46, 46) || `<g transform="translate(104 30)"><ellipse rx="13" ry="10" fill="#2A2730"/><circle cx="10" cy="-9" r="7.5" fill="#2A2730"/><path d="M16 -9 l9 3 -9 3z" fill="#FFB347"/><circle cx="11" cy="-11" r="1.8" fill="#fff"/><path d="M-12 2 l-10 5 10 1z" fill="#2A2730"/><path d="M-4 9 v6 M4 9 v6" stroke="#FFB347" stroke-width="2.4"/></g>` },
+    henHead: { slot: 'head', art: () => piece('farm-day', 'hen', 100, 60, 74) || h.em(100, 26, 46, '🐔') },
     giantCarrot: { slot: 'hand', art: () => `<g transform="rotate(-24 150 120)"><path d="M136 70 Q150 64 164 70 L152 200 Q150 206 148 200Z" fill="#FF8A2B" stroke="#E06B12" stroke-width="2.5"/>
       <path d="M140 96 h10 M144 124 h12 M146 152 h8" stroke="#E06B12" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M150 68 q-16 -20 -8 -36 q6 14 8 22 q0 -22 14 -30 q2 20 -12 38 q12 -14 22 -12 q-8 10 -22 20" fill="#4CB84C"/></g>` },

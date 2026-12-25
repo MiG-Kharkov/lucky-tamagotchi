@@ -2,6 +2,7 @@
 // a cupcake house with a gingerbread man inside, gummy bears that wobble and dance, an ice-cream machine and a conveyor
 // belt of sweets. Lucky is a bunny: sweets are for looking at and laughing at (and the factory's carrot sweet is just
 // a carrot).
+import { SPRITES } from '../sprites.js';
 
 // a gummy bear standing on (0, 0), about 42 tall
 const bear = (c, d) => `<g opacity=".93"><circle cx="-7" cy="-37" r="4.6" fill="${c}"/><circle cx="7" cy="-37" r="4.6" fill="${c}"/>
@@ -11,6 +12,8 @@ const bear = (c, d) => `<g opacity=".93"><circle cx="-7" cy="-37" r="4.6" fill="
   <circle cx="-3.6" cy="-31" r="1.5" fill="${d}"/><circle cx="3.6" cy="-31" r="1.5" fill="${d}"/><ellipse cy="-27.5" rx="1.7" ry="1.2" fill="${d}"/>
   <path d="M-6 -35 q3 -4 7 -3.5 M-8 -18 q-1.5 5 .5 9" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round" opacity=".65"/>`;
 const BEARS = { b1: ['#5FD068', '#2F8A3A'], b2: ['#FF5A76', '#B8233A'], b3: ['#FFB52E', '#B87A0C'] };
+// the rendered bear of the picture, for his head and paw, in the same box as the drawn one
+const gummy = (b) => { const p = SPRITES['candyFactory-day']?.[b]; return p ? `<image href="img/candyFactory-day/${b}.webp" x="${((-46 * p[2]) / p[3] / 2).toFixed(1)}" y="-44" width="${((46 * p[2]) / p[3]).toFixed(1)}" height="46"/>` : bear(...BEARS[b]); };
 const SPRINKLE = ['#FF5FA2', '#FFD23F', '#6FD3FF', '#7BD88F', '#B78CFF', '#FF9F43'];
 const sprinkle = (x, y, r, i) => `<rect x="${x - 4}" y="${y - 1.3}" width="8" height="2.6" rx="1.3" fill="${SPRINKLE[i % SPRINKLE.length]}" transform="rotate(${r} ${x} ${y})"/>`;
 
@@ -212,6 +215,8 @@ ${[[338, 520, '#9B7BFF'], [376, 530, '#7BD88F'], [356, 512, '#FF5FA2']].map(([x,
 [data-tap="factoryIceCream"].lcffill .lcf-pour { animation: lcfPour 3s linear; }
 @keyframes lcfPour { 10%, 52% { opacity: 1; } 58%, 100% { opacity: 0; } }
 [data-tap="factoryIceCream"].lcf-orange .lcf-swirl path:not(:last-child), [data-tap="factoryIceCream"].lcf-orange .lcf-pour { fill: #FFA347; }
+.lcf-orangeice, [data-tap="factoryIceCream"].lcf-orange .lcf-pinkice { display: none; } /* the rendered swirl (js/worlds/candyFactory.js) */
+[data-tap="factoryIceCream"].lcf-orange .lcf-orangeice { display: inline; }
 [data-tap="factoryIceCream"].lcf-nocone .lcf-cone, [data-tap="factoryIceCream"].lcf-nocone .lcf-swirl { visibility: hidden; }
 [data-tap="factoryIceCream"].lcfshake .lcf-body { transform-box: fill-box; transform-origin: 50% 100%; animation: lcfShake .16s linear 6; }
 @keyframes lcfShake { 25% { transform: rotate(-1.6deg); } 75% { transform: rotate(1.6deg); } }
@@ -237,14 +242,14 @@ ${[[338, 520, '#9B7BFF'], [376, 530, '#7BD88F'], [356, 512, '#FF5FA2']].map(([x,
       <path d="M-13.6 2 Q0 7 13.6 2 C13 10 7 15 0 20 C-7 15 -13 10 -13.6 2Z" fill="#6B3E22"/><path d="M-8 7 q4 3 9 2" stroke="#9C6646" stroke-width="2" fill="none" stroke-linecap="round"/>
       <path d="M-9 -12 l4 -6 3 3 2 -7 2 7 3 -3 4 6z" fill="#4CB84C"/></g>` },
     candyFactoryFreckle: { slot: 'nose', art: () => '<ellipse cx="104" cy="101" rx="7" ry="6" fill="#6B3E22"/><circle cx="101.5" cy="98.8" r="2" fill="#fff" opacity=".45"/><path d="M107 105 q2 6 -.5 8 q-2.5 -2 .5 -8z" fill="#6B3E22"/>' },
-    candyFactoryBoat: { slot: 'feet', art: () => `<path d="M24 176 Q100 232 176 176 L168 168 H32Z" fill="#5E3620"/><path d="M32 168 H168" stroke="#9C6646" stroke-width="6" stroke-linecap="round"/>
-      <path d="M62 176 v26 M100 176 v32 M138 176 v26" stroke="#4A2A18" stroke-width="3"/><path d="M170 170 V126" stroke="#F2C27B" stroke-width="4"/><path d="M170 126 l22 8 -22 8z" fill="#FF5FA2"/>` },
+    candyFactoryBoat: { slot: 'feet', art: () => `<path d="M24 176 Q100 232 176 176 L168 168 H32Z" fill="#EE6A9E"/><path d="M32 168 H168" stroke="#FFF0DE" stroke-width="6" stroke-linecap="round"/>
+      <path d="M62 176 v26 M100 176 v32 M138 176 v26" stroke="#D24A82" stroke-width="3"/><path d="M170 170 V126" stroke="#F2C27B" stroke-width="4"/><path d="M170 126 l22 8 -22 8z" fill="#FF5FA2"/>` },
     candyFactorySprinkles: { slot: 'head', art: () => [[78, 50, 30], [96, 43, -20], [112, 51, 60], [125, 45, 10], [88, 60, -50], [106, 62, 20], [70, 64, 70], [132, 61, -30], [56, 80, 40], [146, 82, -60], [48, 100, 15], [152, 104, -35]]
       .map(([x, y, r], i) => `<rect x="${x - 6}" y="${y - 2}" width="12" height="4" rx="2" fill="${SPRINKLE[i % SPRINKLE.length]}" transform="rotate(${r} ${x} ${y})"/>`).join('') },
     candyFactoryCherry: { slot: 'head', art: () => `<path d="M76 50 q2 -16 24 -16 q22 0 24 16 q-24 7 -48 0z" fill="#FFF4FA"/><path d="M86 40 q6 -5 14 -5" stroke="#FFD6EA" stroke-width="3" fill="none" stroke-linecap="round"/>
       <path d="M101 22 q3 -14 14 -18" stroke="#4E9A3E" stroke-width="3.4" fill="none" stroke-linecap="round"/><circle cx="101" cy="28" r="11" fill="#E8313B"/><circle cx="97" cy="24" r="3.2" fill="#fff" opacity=".75"/>` },
-    candyFactoryGummy: { slot: 'head', art: () => `<g transform="translate(104 48) scale(1.15)">${bear(...BEARS.b1)}</g>` },
-    candyFactoryGummyPaw: { slot: 'hand', art: () => `<g transform="translate(166 172) rotate(-20) scale(.85)">${bear(...BEARS.b2)}</g>` },
+    candyFactoryGummy: { slot: 'head', art: () => `<g transform="translate(104 48) scale(1.15)">${gummy('b1')}</g>` },
+    candyFactoryGummyPaw: { slot: 'hand', art: () => `<g transform="translate(166 172) rotate(-20) scale(.85)">${gummy('b2')}</g>` },
     candyFactoryScoop: { slot: 'head', art: () => `<path d="M68 54 Q66 18 100 16 Q134 18 132 54 q-6 6 -10 1 q-5 9 -11 1 q-5 8 -11 0 q-6 8 -11 0 q-5 7 -11 -1 q-5 5 -10 -1z" fill="#FF9EC7"/>
       <path d="M74 56 q1 12 4 15 q3 -4 0 -15z M124 56 q1 10 3 13 q3 -4 -1 -13z" fill="#FF9EC7"/><path d="M82 32 q8 -10 18 -10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>
       ${[[90, 38, 30], [108, 30, -40], [116, 44, 60], [96, 48, -10]].map(([x, y, r], i) => `<rect x="${x - 4}" y="${y - 1.4}" width="8" height="2.8" rx="1.4" fill="${SPRINKLE[(i + 1) % SPRINKLE.length]}" transform="rotate(${r} ${x} ${y})"/>`).join('')}` },
