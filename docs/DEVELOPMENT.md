@@ -50,7 +50,6 @@ Offline mode needs https, so this is only for quick checks.
 | `js/slide.js`, `js/slideboard.js`, `js/thieves.js`, `js/cookies.js`, `js/cookierules.js`, `js/who.js` | The tricky ones: Ice Slide (and its boards with the solver), Carrot Thieves, Cookie Code (and its rules), Bunny Detective |
 | `js/tricky.js` | What the tricky ones share: Lucky in the corner with his 💡, the finger that shows how, the hint after a long pause, the demo |
 | `js/season.js` | How the arcade games look now: a skin for each holiday and each time of the year, the specks in the air, the holiday's surprise |
-| `js/oldgames.js` | The names of the games that are no more, for "Old records" |
 | `js/gamekit.js` | Pictures that are ready before they are shown (`ready`, `bake`), Lucky as one picture for a canvas, icons for canvases, the pause |
 | `js/antics.js` | Gestures (tap / double / long / stroke / swipe) and the scene antics: what every thing does and how Lucky joins in, props, the scene tools (`kit`) |
 | `js/tricks.js` | Lucky's tricks: the ways he answers each touch on each part of him, and the rare big tricks |
@@ -215,7 +214,7 @@ before the end card is closed.
 ## Voices
 
 Lines are pre-recorded with Google Cloud Text-to-Speech, Chirp 3 HD voices: Lucky is **Fenrir**,
-Tali is **Orus**, the frog is **Charon**. 5,271 MP3 files, ~64 MB. If a line has no clip
+Tali is **Orus**, the frog is **Charon**. 5,273 MP3 files, ~64 MB. If a line has no clip
 (a new line, or a changed name), the game automatically uses the device's built-in voice.
 
 - **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/comicstrips.js`, `js/mindlines.js`, `js/jokes.js`, `js/english.js`, `js/missions.js` or a game's `…_LINES`, run `node tools/gen-voices.mjs`.
@@ -285,13 +284,14 @@ The checks are in `tools/e2e` (Playwright with the installed Chrome; `BROWSER=we
 cd tools/e2e && npm i
 node smoke.mjs        # start, care, talk, place, play, every sheet, small and big phones
 node touch.mjs        # high fives, the handshake, the same place touched again and again, the hairdryer
+node bath.mjs         # the bath: its three tools in every order, ◀ and other care in the middle of it, two fingers, a child who only looks
 node comics.mjs       # the comics: every ending, her own words, her own comic, every picture there and every word in its bubble
 node mind.mjs         # his wishes, calling him, the ball, the book
 node stories.mjs      # all ten stories, each solved with its gesture
 node pace.mjs         # the first minutes after opening: how much happens, nothing opens by itself
 node tali.mjs         # his visit from the first step to the last
 node together.mjs     # the eight games with Tali, each played to the end
-node games.mjs        # the shell of the games, a bot plays the oldest: the card, the end, leaving, being tired, stars, old records
+node games.mjs        # the shell of the games, a bot plays the oldest: the card, the end, leaving, being tired, stars, a save with games that are gone
 node chop.mjs         # … and one file for each of the others: bubbles, tower, slide, thieves, cookies, who, race, dance
 node lag.mjs          # a slow phone: every picture of a game is there when it begins
 node digboards.mjs    # every board of Carrot Tunnels can be solved

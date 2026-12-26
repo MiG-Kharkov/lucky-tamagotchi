@@ -67,7 +67,7 @@ const BLOCKS = {
     const r = await page.evaluate(() => { const b = document.querySelector('#lucky').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
     await page.mouse.move(r[0] + r[2] / 2, r[1] + r[3] / 2); await page.mouse.down(); for (let i = 0; i < 260 && (await page.evaluate(() => document.querySelectorAll('.cr-mud').length)); i++) { await page.mouse.move(r[0] + r[2] * (0.5 + 0.28 * Math.sin(i * 0.31)), r[1] + r[3] * (0.25 + 0.55 * ((i % 40) / 40))); await sleep(48); } await page.mouse.up();
     ok(!(await page.evaluate(() => document.querySelectorAll('.cr-mud').length)), 'every spot comes off');
-    await until(async () => (await now(page)).mode === 'main', 26); ok(await until(async () => Math.abs((await width()) - w0) < w0 * 0.05, 9), `and the camera steps back (${Math.round(w0)} → ${Math.round(await width())})`); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
+    await page.evaluate(() => document.querySelector('.act[data-id="back"]').click()); await until(async () => (await now(page)).mode === 'main', 5); ok(await until(async () => Math.abs((await width()) - w0) < w0 * 0.05, 9), `and the camera steps back (${Math.round(w0)} → ${Math.round(await width())})`); ok(!errors.length, 'no errors ' + errors.slice(0, 2)); await ctx.close();
   },
   // the save can't be read, the day's copy is old, the other storage has yesterday evening's game
   async copy() {

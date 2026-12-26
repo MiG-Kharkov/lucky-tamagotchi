@@ -63,7 +63,6 @@ input, select { font: inherit; }
 .float.spark { font-size: 24px; }
 .fly { position: absolute; left: 0; top: 0; font-size: 44px; margin: -22px 0 0 -22px; z-index: 7; }
 .scene.washing { cursor: grab; }
-.scene.washing .lucky { filter: drop-shadow(0 0 16px #8FD8FF); }
 
 .confetti {
   position: fixed; top: -12px; width: 9px; height: 14px; border-radius: 3px; z-index: 60; pointer-events: none;
@@ -1652,8 +1651,7 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 
 /* ---------- caring for Lucky (the 🐰 Lucky button) ---------- */
 .scene.brushing, .scene.brushing .lucky, .scene.scratching .lucky { touch-action: none; }
-.scene.brushing .lucky { filter: drop-shadow(0 0 14px #FFE0A8); }
-.scene.scratching .lucky { filter: drop-shadow(0 0 14px #FFB3D6); cursor: pointer; }
+.scene.scratching .lucky { cursor: pointer; }
 .fluff-tuft { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; z-index: 6; pointer-events: none;
   background: radial-gradient(circle at 40% 40%, #fff, #FFE3C4 60%, #FFE3C400 72%); }
 .fluff-ball { position: absolute; left: 8%; bottom: 9%; width: 64px; height: 64px; z-index: 6; pointer-events: none; --n: 0; filter: drop-shadow(0 4px 5px #0003);
@@ -1699,7 +1697,11 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 .vs-num { display: inline-block; min-width: 48px; padding: 2px 6px; border-radius: 6px; background: #2A2F45; color: #7CFFB2; font: 800 16px/1.2 ui-monospace, monospace; }
 .vs-num::after { content: " kg"; font-size: 11px; }
 @keyframes tgPulse2 { 50% { transform: translateX(-50%) scale(1.06); } }
-.scene.checking .lucky { cursor: pointer; filter: drop-shadow(0 0 12px #A8E6FF); }
+.scene.checking .lucky { cursor: pointer; }
+/* he is being looked after: a soft light behind him. (Not a drop-shadow on him: with the camera near, Safari draws a filtered
+   picture in coarse pixels and slowly) */
+.scene:is(.washing, .brushing, .scratching, .checking) .lucky::before { content: ""; position: absolute; z-index: -1; inset: -9% -11% -4%; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, var(--care-light, #BFEAFF) 62%, #fff0); opacity: .7; animation: careLight .6s ease-out; }
+.scene.brushing .lucky { --care-light: #FFE7BE; } .scene.scratching .lucky { --care-light: #FFCDE3; } @keyframes careLight { from { opacity: 0; } }
 .act.checkup-act .a-name { color: #2A6F9A; }
 /* what stands round him while he is looked after (js/care3d.js): behind him, and over him */
 .l-care { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
@@ -1714,8 +1716,11 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 @keyframes crDrop { from { transform: translateY(-60px) scale(.6); opacity: 0; } }
 .cr-puff { animation: crPuff .45s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 50%; }
 @keyframes crPuff { from { transform: scale(.1); opacity: 0; } }
+/* the hairdryer in her hand: the tub steps aside, what is on him stays */
+.cr-in { transition: opacity .35s, transform .35s ease-in; } .lucky.no-tub .cr-in { opacity: 0; transform: translateY(26px) scale(.86); }
 .l-care.rinse .cr-puff { transition: transform .9s ease-in, opacity .9s; transform: translateY(70px) scale(.6, 1.2); opacity: 0; }
 .cr-one.gone { transition: transform .8s ease-in, opacity .8s; transform: translateY(80px); opacity: 0; }
+.cr-one.gone.blown-l { transition-timing-function: ease-out; transform: translate(-120px, -34px) rotate(-50deg); } .cr-one.gone.blown-r { transition-timing-function: ease-out; transform: translate(120px, -34px) rotate(50deg); }
 .cr-towel { animation: crTowel 3s ease-in-out both; }
 @keyframes crTowel { 0% { transform: translateY(-70px) rotate(-8deg); opacity: 0; } 14% { transform: none; opacity: 1; } 30%, 46%, 62% { transform: rotate(-3deg); } 38%, 54%, 70% { transform: rotate(3deg); } 88% { transform: none; opacity: 1; } 100% { transform: translateY(-50px) rotate(10deg); opacity: 0; } }
 .lucky.in-tub .l-art, .lucky.in-tub .l-props { animation: tubBob 3.4s ease-in-out infinite; }

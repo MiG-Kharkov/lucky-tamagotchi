@@ -135,13 +135,13 @@ const RUN = {
     await p.reload(); await p.waitForFunction(() => window.game); await sleep(900); R.ok(await p.evaluate(() => { const G = window.game.S().games; return G.stars['hop:easy'] === 3 && G.best['hop:easy'] === 1800; }), 'stars: the same after the next start');
     R.ok(!errors.length, `stars: no errors ${errors.slice(0, 2).join(' | ')}`);
   },
-  // the games that are here no more: what she won in them stands in "Old records", nothing else of them is left
+  // the games that are here no more, and the records from before a game changed: nothing of them is shown or kept
   async old() {
-    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: `S.settings.holidays=false; S.games.best={ 'catch:easy': 900, 'xm_sleigh:hard': 1840, 'bmem:normal': 700, 'run:easy': 50 };` }); await idle(p);
+    const { page: p, errors } = await phone(); await setup(p, { level: 36, js: `S.settings.holidays=false; S.v=5; S.games={ level: { catch: 'hard' }, best: { 'catch:easy': 900, 'xm_sleigh:hard': 1840, 'bmem:normal': 700, 'run:easy': 50, tg_fetch: 2 }, stars: { 'catch:easy': 3, 'run:easy': 1 }, was: { 'bwho:easy': 900 }, rev: { bwho: 1, bmem: 1 } };` }); await idle(p);
+    const G = await p.evaluate(() => window.game.S().games); R.ok(JSON.stringify([G.best, G.stars, G.level, G.rev]) === JSON.stringify([{ 'run:easy': 50, tg_fetch: 2 }, { 'run:easy': 1 }, {}, { bwho: 1 }]) && !G.was, `old: only what is still played is kept ${JSON.stringify(G)}`);
     await tap(p, '.act[data-id="play"]'); await sleep(600);
-    const r = await p.evaluate(() => { const d = document.querySelector('.g-old'); d.querySelector('summary').click(); return { open: d.open, list: [...d.querySelectorAll('li')].map((l) => l.textContent.replace(/\s+/g, ' ').trim()), ids: [...document.querySelectorAll('.game-item[data-id]')].map((b) => b.dataset.id) }; });
-    R.ok(r.open && r.list.length === 3 && r.list.some((t) => /Carrot Rain.*900/.test(t)) && r.list.some((t) => /Santa's Presents.*1840/.test(t)), `old: her records of the games that are gone (${r.list.join('; ')})`);
-    R.ok(r.ids.length === 12 && !r.ids.some((i) => /_|^(catch|bmem|bchain|bsquares)$/.test(i)), `old: twelve games in the list (${r.ids})`);
+    const r = await p.evaluate(() => ({ text: document.querySelector('#sheet').textContent, ids: [...document.querySelectorAll('.game-item[data-id]')].map((b) => b.dataset.id) }));
+    R.ok(!/record|before:/i.test(r.text) && r.ids.length === 12 && !r.ids.some((i) => /_|^(catch|bmem|bchain|bsquares)$/.test(i)), `old: twelve games in the list and no old records (${r.ids})`);
     R.ok(!errors.length, `old: no errors ${errors.slice(0, 2).join(' | ')}`);
   },
   // Memory for a quick hand: a tap while a wrong pair is still open closes it and turns the new card

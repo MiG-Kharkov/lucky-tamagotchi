@@ -117,6 +117,10 @@ body { background: #BFE3F7; }
 .act { position: relative; } .act.new .a-ico::after, .tab.new::after { content: ""; position: absolute; top: 5px; right: calc(50% - 26px); width: 9px; height: 9px; border-radius: 50%; background: #FF4F8B; box-shadow: 0 0 0 2px #fff; }
 .tab { position: relative; } .tab.new::after { top: 4px; right: 8px; } .badge.new { box-shadow: 0 0 0 2.5px #FFC83D, var(--shadow); }
 .act.wish { background: rgba(255, 226, 120, .75); }
+/* the bath: her three tools. held: in her hand; ok: it has done its work */
+.bath-act .a-ico svg { width: 38px; height: 36px; margin: 0; overflow: visible; filter: none; animation: none; } .bath-act .a-ico img { width: 44px !important; }
+.bath-act.held { background: #fff; box-shadow: inset 0 0 0 3px var(--pink); } .bath-act.held .a-name { color: var(--pink-d); }
+.bath-act.ok::after { content: "✓"; position: absolute; top: 0; right: calc(50% - 34px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #37B36B; color: #fff; font-size: 13px; font-weight: 900; box-shadow: 0 0 0 2px #fff; }
 .act.point { background: rgba(255, 170, 205, .85); animation: actPoint 1s ease-in-out infinite; }
 @keyframes actPoint { 50% { transform: translateY(-5px) scale(1.06); } }
 .wake-him { margin: 12px auto 0; display: inline-grid; justify-items: center; gap: 1px; padding: 10px 20px; background: #FFF3C9; color: #6B4A1E; font-size: 16px; box-shadow: 0 6px 18px rgba(20, 10, 60, .28); }
@@ -395,12 +399,13 @@ body.editing .own-bed { pointer-events: none; z-index: 1; } body.editing .surpri
 #beltChip .mi-e { border-radius: 50%; background: #E9DDFB; }
 
 /* where she is in the bath, and how near the next fluffy friend is */
+.how-hand { transition: opacity .35s; } .how-hand.away { opacity: 0; }
 .care-steps, .fluff-dots { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 20px; background: rgba(255, 255, 255, .86); pointer-events: none; }
 .care-steps i { width: 34px; height: 34px; display: grid; place-items: center; font-style: normal; font-size: 24px; opacity: .35; transition: opacity .3s, scale .3s; } .care-steps i.on { opacity: 1; scale: 1.18; } .care-steps i.ok { opacity: .8; }
 .care-steps img { width: 30px !important; height: 30px; object-fit: contain; }
 .fluff-dots { gap: 4px; } .fluff-dots i { width: 24px; height: 24px; opacity: .22; filter: grayscale(1); } .fluff-dots i.on { opacity: 1; filter: none; } .fluff-dots i img { width: 24px; height: 24px; object-fit: contain; display: block; }
 .fluff-dots b { color: var(--muted); } .fluff-dots span { width: 32px; height: 30px; opacity: .55; } .fluff-dots span.born { opacity: 1; animation: fluffyBorn .8s cubic-bezier(.3, 1.6, .5, 1); } .fluff-dots svg { width: 100%; height: 100%; display: block; }
-.care-tool .shower { display: block; margin: -50% 0 0 -50%; overflow: visible; filter: drop-shadow(0 5px 5px #0003); animation: toolCall 1.5s ease-in-out infinite; } .care-tool.held .shower { animation: none; }
+.care-tool .shower { display: block; margin: -50% 0 0 -50%; overflow: visible; animation: toolCall 1.5s ease-in-out infinite; } .care-tool.held .shower { animation: none; }
 
 /* food in her hand; the row lets a finger pull it up */
 .food-act { touch-action: pan-x; } .food-hand { position: absolute; left: 0; top: 0; z-index: 12; margin: -28px 0 0 -28px; width: 56px; height: 56px; font-size: 50px; line-height: 56px; text-align: center; pointer-events: none; filter: drop-shadow(0 7px 6px rgba(50, 25, 70, .3)); } .food-hand img { width: 100%; height: 100%; object-fit: contain; }
@@ -444,8 +449,7 @@ body.editing .own-bed { pointer-events: none; z-index: 1; } body.editing .surpri
 @keyframes noseP { from { scale: .4; opacity: 0; } 12% { scale: 1.1; opacity: 1; } 60% { opacity: .8; } to { opacity: 0; } }
 
 /* ---------- the hairdryer (main.js startDry) ---------- */
-.care-tool.flip .dryer { scale: -1 1; } .care-tool.held .dryer { animation: dryerHum .12s linear infinite; } @keyframes dryerHum { 50% { translate: 1px -1px; } }
-.lucky.wetfur .lucky-svg { filter: brightness(.9) saturate(1.180) contrast(1.040); }
+.care-tool .dryer { display: block; margin: -34px 0 0 -8px; } .care-tool.flip .dryer { scale: -1 1; margin-left: -70px; } .care-tool.held .dryer { animation: dryerHum .12s linear infinite; } @keyframes dryerHum { 50% { translate: 1px -1px; } }
 .lucky .l-art { transition: scale .3s ease-out; } .lucky.wetfur .l-art { transform-origin: 50% 96%; scale: calc(.95 + var(--fluff, 0) * .2) calc(.97 + var(--fluff, 0) * .1); }
 .lucky.shiver { animation: shiverWet .11s linear 6; } @keyframes shiverWet { 25% { translate: -1.500% 0; } 75% { translate: 1.500% 0; } }
 .lucky.wind-r .ear-l { animation: earWindR .19s ease-in-out infinite alternate; } .lucky.wind-r .ear-r { animation: earWindRs .17s ease-in-out infinite alternate; }
@@ -453,6 +457,6 @@ body.editing .own-bed { pointer-events: none; z-index: 1; } body.editing .surpri
 @keyframes earWindR { from { transform: rotate(30deg); } to { transform: rotate(58deg); } } @keyframes earWindRs { from { transform: rotate(6deg); } to { transform: rotate(17deg); } }
 @keyframes earWindL { from { transform: rotate(-30deg); } to { transform: rotate(-58deg); } } @keyframes earWindLs { from { transform: rotate(-6deg); } to { transform: rotate(-17deg); } }
 .lucky.fluffball .l-art { transform-origin: 50% 96%; animation: fluffball 2.300s ease-in-out; } @keyframes fluffball { 0% { scale: 1.140 1.060; } 14% { scale: 1.340 1.120; } 24% { scale: 1.260 1.090; } 34% { scale: 1.310 1.110; } 85% { scale: 1.280 1.100; } 100% { scale: 1; } }
-.lucky.fluffball .lucky-svg { animation: fluffGlow 2.300s ease-in-out; } @keyframes fluffGlow { 0%, 100% { filter: none; } 20%, 85% { filter: drop-shadow(0 0 5px rgba(255, 214, 170, .95)) drop-shadow(0 0 9px rgba(255, 224, 190, .8)); } }
+.lucky.fluffball::before { content: ""; position: absolute; z-index: -1; inset: -16% -20% -6%; border-radius: 50%; background: radial-gradient(closest-side, #FFE9C9 66%, #fff0); animation: fluffGlow 2.300s ease-in-out both; } @keyframes fluffGlow { 0%, 100% { opacity: 0; } 20%, 85% { opacity: .9; } }
 .float.soap.pic.fluffbit { background-image: url(../img/care/fluff0.webp); width: 24px; height: 24px; } .float.soap.pic.fluffbit.big { background-image: url(../img/care/fluff1.webp); width: 34px; height: 34px; }
 .cr-wet { transition: opacity .2s; } .cr-wet > g > path { animation: wetDrip 1.400s ease-in-out infinite; } @keyframes wetDrip { 50% { translate: 0 3px; } }

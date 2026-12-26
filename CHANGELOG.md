@@ -3,6 +3,30 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.4.1] – 2026-12-26
+
+The bath thought through again, and no more old records.
+
+### Changed
+- **The bath.** The sponge, the shower and the hairdryer now lie in the bar, and she takes them in any order. What is on
+  Lucky (mud, foam, wet fur) stays on him whatever she takes, so no tap on a tool can break the bath any more: foam can be
+  blown off, water loosens mud, a dry bunny under the hairdryer has a word to say about it. The tool that would help now
+  beckons, and it comes by itself when the one in her hand has nothing more to do. What is done has a tick.
+- A child who only looks is reminded twice, and only then the bath ends (it used to end after twenty seconds).
+- The hand that shows how to wash, brush or stroke him comes three times and goes again.
+- The light round Lucky while he is looked after is a soft glow behind him now, not a filter over all of him: much less work
+  for the phone.
+
+### Removed
+- *Old records* in the Play list, "before: …" on the game cards, and both from the save. The stars and the records of the
+  games that are played stay.
+
+### Fixed
+- The tub and the row of steps stayed over the brush, the nest or the next bath for a second and a half.
+- Wash in the middle of a bath began it all over again; Brush while brushing lost the ball of fluff.
+- The third step had a white picture on white, and none of the steps could be tapped though they looked like buttons.
+- A second finger on the screen pulled the sponge over to it.
+
 ## [2.4.0] – 2026-12-26
 
 The games made anew. Every game was looked at again: what is worth playing on an ordinary Tuesday stays, what was the same

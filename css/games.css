@@ -63,8 +63,6 @@
 .gb-me { width: 78px; right: 10px; bottom: 26px; filter: drop-shadow(0 4px 4px #2E1D4a40); } .gb-me svg { display: block; width: 100%; overflow: visible; }
 .game-item.game-big:has(.gi-best) .gi-text { padding-right: 8px; }
 .wide-list .game-item { min-height: 128px; margin: 0; }
-.g-old { margin: 18px 2px 4px; font-size: 14px; color: var(--muted); } .g-old summary { cursor: pointer; font-weight: 800; padding: 10px 2px; list-style: none; } .g-old summary::-webkit-details-marker { display: none; } .g-old summary::after { content: " ▾"; } .g-old[open] summary::after { content: " ▴"; }
-.g-old ul { margin: 0; padding: 0; list-style: none; } .g-old li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 4px; border-top: 1px solid #0000000f; font-weight: 700; } .g-old li b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .gb-far { inset: 0; background: url(../img/garden-day/far.webp) repeat-x 0 6px / 560px auto, linear-gradient(#7CC4F5, #D9F0FF 62%, #8CCB5C 63%); animation: gbFar 60s linear infinite; }
 .gb-path { left: 0; right: 0; bottom: 10px; height: 52px; background: url(../img/run/ground-meadow.webp) repeat-x 0 0 / 380px auto; animation: gbPath 6s linear infinite; }
 .gb-runner { left: 50%; margin-left: -46px; bottom: 34px; width: 92px; height: 92px; background: url(../img/run/lucky.webp) 0 0 / 400% auto; animation: gbRun .62s steps(1) infinite; }
@@ -285,8 +283,6 @@
 .g-level .gl-stars b { font-size: 13px; line-height: 1; color: #D9CCE2; }
 .g-level .gl-stars b.on { color: #F5A800; }
 /* the record from before the game changed, beside the new one */
-.g-best .g-was { display: inline-block; font-size: 12px; font-weight: 700; opacity: .85; margin-left: 8px; }
-.g-best .g-was:first-child { margin-left: 0; }
 /* Back and Done: as easy to hit as any other button */
 .game-card .btn.ghost { min-height: 44px; } .game-card .g-how { margin-top: 8px; }
 /* a small phone, the longest card (old record, next difficulty): still whole, Back too */

@@ -29,7 +29,7 @@ const DO = {
     await p.mouse.move(...await at(p, ...pts[0])); await p.mouse.down();
     for (const [fx, fy] of pts) { await p.evaluate(() => document.querySelectorAll('.cr-one').forEach((x) => x.remove())); for (let i = 0; i < 12; i++) { await p.mouse.move(...await at(p, fx + (i % 2) * 0.02, fy)); await sleep(60); } const d = await p.evaluate(([x, y]) => { const o = [...document.querySelectorAll('.cr-one')].filter((e) => e.dataset.y !== '24').map((e) => Math.hypot(e.dataset.x - x, e.dataset.y - y)); return o.length ? Math.max(...o) : 999; }, [fx * 200, fy * 210]); far = Math.max(far, d); }
     await p.mouse.up(); R.ok(far < 16, `sponge: the foam comes under the finger (${far.toFixed(0)} of 200 off)`); if (P) await shot(p, 'care-foam');
-    await rub(p, async () => await p.evaluate(() => !document.querySelector('.care-tool .shower, .care-tool [data-k="shower"]')) && await mode(p) === 'wash', 220); await rub(p, async () => await mode(p) === 'wash'); await sleep(900);
+    const held = (id) => p.evaluate((k) => !!document.querySelector(`.bath-act[data-id="${k}"].held`), id); await rub(p, async () => !await held('shower') && await mode(p) === 'wash', 220); await rub(p, async () => await mode(p) === 'wash', 330); await sleep(900);
     R.ok(await mode(p) === 'main' && await p.evaluate(() => window.game.S().pet.clean > 95), 'sponge: soaped and rinsed, he is clean'); none(errors, 'sponge'); await p.context().close();
   },
   // every kind of care, and the buttons at the top in the middle of it
@@ -78,9 +78,9 @@ const DO = {
     const { page: p, errors } = await open('S.nest=["hay","flower","bear"]; S.pet.energy=30;'); await care(p, 'nest'); await sleep(900); await act(p, 'sleep'); const st = () => p.evaluate(() => window.game.nest?.state?.() || null);
     await until(async () => (await p.evaluate(() => !!document.querySelector('.dream'))), 30e3); await until(async () => !(await st())?.asleep, 30e3); if (await mode(p) === 'nest') { await act(p, 'sleep'); await sleep(5200); R.ok(await mode(p) === 'nest', 'nest: Sleep again – he sleeps on, the nest stays'); } else R.ok(true, 'nest: it had closed by itself'); none(errors, 'nest'); await p.context().close();
   },
-  // a child who only looks: one more word about what to do, then it ends with a kind one
+  // a child who only looks: one more word about what to do (in the bath two), then it ends with a kind one
   async slow() {
-    const { page: p, errors } = await open(); for (const [k, re] of [['wash', /soap/i], ['brush', /brush/i]]) { await care(p, k); const t = Date.now(); await sleep(9000); await p.evaluate(() => { document.querySelector('#bubble').textContent = ''; }); const again = await until(async () => re.test(await said(p)), 9000); R.ok(again && await mode(p) === k, `slow: ${k} – he says it once more (${((Date.now() - t) / 1000).toFixed(0)} s)`); const over = await until(async () => await mode(p) === 'main', 16e3); await sleep(300); R.ok(over && /another time|later/i.test(await said(p)), `slow: ${k} – ends with a kind word after ${((Date.now() - t) / 1000).toFixed(0)} s`); await sleep(2500); }
+    const { page: p, errors } = await open(); for (const [k, re] of [['wash', /soap/i], ['brush', /brush/i]]) { await care(p, k); const t = Date.now(); await sleep(9000); await p.evaluate(() => { document.querySelector('#bubble').textContent = ''; }); const again = await until(async () => re.test(await said(p)), 9000); R.ok(again && await mode(p) === k, `slow: ${k} – he says it once more (${((Date.now() - t) / 1000).toFixed(0)} s)`); const over = await until(async () => await mode(p) === 'main', k === 'wash' ? 36e3 : 16e3); await sleep(300); R.ok(over && /another time|later/i.test(await said(p)), `slow: ${k} – ends with a kind word after ${((Date.now() - t) / 1000).toFixed(0)} s`); await sleep(2500); }
     none(errors, 'slow'); await p.context().close();
   },
 };

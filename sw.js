@@ -5,7 +5,7 @@
 //    half way, the old version stays, whole, and the next start goes on from there: old and new files are never mixed;
 //  - voice clips never change (their name comes from their words), so they have one cache for all versions. They come
 //    after the game itself: a clip that isn't there yet is fetched when needed, or the phone's own voice says the line.
-const CACHE = 'lucky-v21';
+const CACHE = 'lucky-v22';
 const AUDIO = 'lucky-audio-v1';
 const LIST = './files.json';
 

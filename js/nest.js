@@ -124,7 +124,8 @@ export function createNest(api) {
     const hand = document.createElement('div');
     hand.className = 'st-hand nest-hand'; hand.innerHTML = api.icon('hand', '👆');
     ui.scene.appendChild(hand);
-    hand.animate([{ transform: `translate(${hx - 26}px, ${hy}px)` }, { transform: `translate(${hx + 34}px, ${hy + 74}px)` }], { duration: 1700, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+    hand.animate([{ transform: `translate(${hx - 26}px, ${hy}px)` }, { transform: `translate(${hx + 34}px, ${hy + 74}px)` }], { duration: 1700, iterations: 6, direction: 'alternate', easing: 'ease-in-out' });
+    at(6 * 1700, () => hand.remove()); // it has shown the way
     pad = document.createElement('div');
     pad.className = 'st-pad nest-pad';
     let p = null, tickled = 0;

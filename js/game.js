@@ -63,8 +63,7 @@ const toNext = (points, target, s) => (s === 3 || !s ? 0 : Math.ceil(s === 2 ? t
 const scoreOf = (points, target) => Math.round(30 * Math.min(1, points / target));
 
 // level: the difficulty chosen last time; bestOf(level): the best points there; onLevel(level): remember the choice;
-// starsOn(level) / keepStars(level, n): the most stars she has had there, whatever the targets were then; wasOf(level):
-// her best from before the game changed its length or its points
+// starsOn(level) / keepStars(level, n): the most stars she has had there, whatever the targets were then
 // onRecord(level, points): true when it's a new best. onStart(): the game has begun (it counts from here);
 // onScore(score): the game is over, keep what it earned (right away, before the end card is closed);
 // onEnd(score): the end card is closed (or the game was left)
@@ -76,7 +75,7 @@ const HOWTO = { run: 'bigrun', hop: 'hop', dig: 'dig', memory: 'pairs', simon: '
 // "Again!" button, which starts a new one just as Start does (onStart counts it)
 // speak(pair): Lucky says a [ru, en] line (in the main language); howSeen(id) / howDone(id): the "How to play" demo was seen
 export function openGame(host, game, opts) {
-  const { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', event = null, winter = false, worlds = [], skyOf, nameOf, at = () => 0, keepAt, bestOf = () => 0, starsOn = () => 0, keepStars, wasOf = () => 0, whyNot, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, gamesLeft, speak: sayLine, howSeen, howDone, auto } = opts;
+  const { tr, sfx, lang, translate = true, svgOk, svgHappy, svgSad, world = '', key = '', event = null, winter = false, worlds = [], skyOf, nameOf, at = () => 0, keepAt, bestOf = () => 0, starsOn = () => 0, keepStars, whyNot, onLevel, onRecord, onStart, onScore, onCancel, onEnd, onPlay, gamesLeft, speak: sayLine, howSeen, howDone, auto } = opts;
   let level = opts.level || 'normal';
   const levels = !!game.target;
   // stars once had stay: the targets have changed, her old best may count for more now, never for less
@@ -117,11 +116,11 @@ export function openGame(host, game, opts) {
   };
   // the best points at this difficulty; three stars here already: the next difficulty is suggested
   const showBest = () => {
-    const el = card.querySelector('.g-best'), b = bestOf(level), was = wasOf(level), next = LEVEL_IDS[LEVEL_IDS.indexOf(level) + 1];
+    const el = card.querySelector('.g-best'), b = bestOf(level), next = LEVEL_IDS[LEVEL_IDS.indexOf(level) + 1];
     if (!el) return;
     const up = next && starsAt(level) === 3 && starsAt(next) < 3;
     const [what, n] = (at(level) && game.place?.(at(level))) || []; // how far she is there: "pond 21", "16 layers"
-    el.innerHTML = (b ? `🏆 ${tr('gBest', { n: b })}${what ? ' · ' + tr(what, { n }) : ''}` : '') + (was > b ? `<small class="g-was">${tr('gWas', { n: was })}</small>` : '') + (up ? `<br><span class="g-next">⭐⭐⭐ ${tr('gTryNext', { x: tr('lvl_' + next) })}</span>` : '');
+    el.innerHTML = (b ? `🏆 ${tr('gBest', { n: b })}${what ? ' · ' + tr(what, { n }) : ''}` : '') + (up ? `<br><span class="g-next">⭐⭐⭐ ${tr('gTryNext', { x: tr('lvl_' + next) })}</span>` : '');
     card.querySelectorAll('.g-level').forEach((x) => x.classList.toggle('suggest', !!up && x.dataset.l === next));
   };
   showBest();

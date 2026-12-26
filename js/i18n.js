@@ -7,7 +7,7 @@ import { LINES as TG_LINES, TALI_LINES } from './together.js';
 export const STR = {
   ru: {
     hunger: 'Сытость', fun: 'Радость', clean: 'Чистота', energy: 'Силы',
-    feed: 'Кормить', play: 'Играть', wash: 'Мыть', dojo: 'Додзё', collection: 'Коллекция', luckyBtn: 'Лаки', nest: 'Гнёздышко', nestSleepBtn: 'Спать', dreams: 'Сны', dreamsOf: 'Снов: {n} из {m}', newDream: 'Новый сон в коллекции!', nestBedding: 'Подстилка', nestPillow: 'Подушка', nestToy: 'Игрушка', brush: 'Чесать', scratch: 'Гладить', dress: 'Наряд', back: 'Назад', train: 'Трюки', click: 'Клик!', show: 'Шоу', shake: 'Рукопожатие', shakeNew: 'Новое', shakeOurs: 'Это наше!', shakeAgain: 'Заново', shakeEdit: 'Изменить', comicMake: 'Придумай свой', comicMakeSub: 'Место, герои, слова: всё твоё', comicNext: 'Скоро новый', comicNextHow: 'Завтра. Или сразу, если найти все три концовки.', comicOwn: 'Твои комиксы', comicOn: 'Дальше', comicPick: 'Что скажет Лаки?', comicMyWords: 'Свои слова', comicType: 'Напиши тут…', comicSay: 'Говори!', comicFound: 'Концовки: {n} из 3', comicAll: 'Все концовки найдены!', comicOther: 'Другая концовка', comicAgain: 'Ещё раз', comicStrip: 'Весь комикс', comicTap: 'Нажми и напиши', comicPlace: 'Место', comicWho: 'Кто', comicThing: 'Вещь', comicWords: 'Слова', comicSave: 'Готово', comicFaces: 'Нажми на героя: сменится лицо. Потяни: передвинешь.', comicHow: 'Нажимай на героев и двигай их. Потом добавь слова.', comicTitle: 'Название', comicNoName: 'Без названия', comicHear: 'Нажми на картинку, чтобы услышать слова', comicEdit: 'Изменить', comicSure: 'Точно удалить?', comicLeave: 'Уйти без сохранения? Нажми ✕ ещё раз', comicCard: 'Придумай, что скажет Лаки. От этого зависит конец!',
+    feed: 'Кормить', play: 'Играть', wash: 'Мыть', bath_sponge: 'Губка', bath_shower: 'Душ', bath_dryer: 'Фен', dojo: 'Додзё', collection: 'Коллекция', luckyBtn: 'Лаки', nest: 'Гнёздышко', nestSleepBtn: 'Спать', dreams: 'Сны', dreamsOf: 'Снов: {n} из {m}', newDream: 'Новый сон в коллекции!', nestBedding: 'Подстилка', nestPillow: 'Подушка', nestToy: 'Игрушка', brush: 'Чесать', scratch: 'Гладить', dress: 'Наряд', back: 'Назад', train: 'Трюки', click: 'Клик!', show: 'Шоу', shake: 'Рукопожатие', shakeNew: 'Новое', shakeOurs: 'Это наше!', shakeAgain: 'Заново', shakeEdit: 'Изменить', comicMake: 'Придумай свой', comicMakeSub: 'Место, герои, слова: всё твоё', comicNext: 'Скоро новый', comicNextHow: 'Завтра. Или сразу, если найти все три концовки.', comicOwn: 'Твои комиксы', comicOn: 'Дальше', comicPick: 'Что скажет Лаки?', comicMyWords: 'Свои слова', comicType: 'Напиши тут…', comicSay: 'Говори!', comicFound: 'Концовки: {n} из 3', comicAll: 'Все концовки найдены!', comicOther: 'Другая концовка', comicAgain: 'Ещё раз', comicStrip: 'Весь комикс', comicTap: 'Нажми и напиши', comicPlace: 'Место', comicWho: 'Кто', comicThing: 'Вещь', comicWords: 'Слова', comicSave: 'Готово', comicFaces: 'Нажми на героя: сменится лицо. Потяни: передвинешь.', comicHow: 'Нажимай на героев и двигай их. Потом добавь слова.', comicTitle: 'Название', comicNoName: 'Без названия', comicHear: 'Нажми на картинку, чтобы услышать слова', comicEdit: 'Изменить', comicSure: 'Точно удалить?', comicLeave: 'Уйти без сохранения? Нажми ✕ ещё раз', comicCard: 'Придумай, что скажет Лаки. От этого зависит конец!',
     lv: 'Ур.',
     chooseLang: 'Выбери язык',
     feedTitle: 'Чем угостим Лаки?',
@@ -34,14 +34,13 @@ export const STR = {
     g_thieves: 'Морковные воришки', g_thieves_hint: 'Запомни цыплят с морковками и не теряй их из виду. Когда все остановятся, покажи воришек!',
     g_cookies: 'Тайна печенья', g_cookies_hint: 'Разгадай правило и испеки печенье, которого не хватает.',
     g_bwho: 'Кролик-детектив', g_bwho_hint: 'Найди кролика, который подходит под все приметы. Читай до конца! Застряла? Нажми на Лаки.',
-    howToPlay: 'Как играть', skip: 'Пропустить', shelfArcade: 'Аркады', shelfTricky: 'С хитринкой', trickyFree: 'открыты всегда', shelfTogether: 'Вместе', oldRecords: 'Старые рекорды',
+    howToPlay: 'Как играть', skip: 'Пропустить', shelfArcade: 'Аркады', shelfTricky: 'С хитринкой', trickyFree: 'открыты всегда', shelfTogether: 'Вместе',
     bgWho: 'Кто это?', bgHint: 'Подсказка',
     tgStep: 'Ступенька {n}', tgUp: 'Дальше ступенька {n}. Тали будет хитрее!', tgTop: 'Самая трудная ступенька, и три звезды!', tgEased: 'Чуть полегче. Звёзды твои!',
     lvl_easy: 'Легко', lvl_normal: 'Средне', lvl_hard: 'Сложно', gTryNext: 'Три звезды! Попробуешь «{x}»?',
     gAgain: 'Ещё раз!', gNone: 'Попробуй ещё разок!', gMore: 'Ещё {n} до {s}',
-    // the word over his head when he catches a power (js/arcade.js, always the English one); gWas: the record from before the game changed
+    // the word over his head when he catches a power (js/arcade.js, always the English one)
     gp_magnet: 'Магнит!',
-    gWas: 'раньше: {n}',
     gBest: 'Рекорд: {n}', gPond: 'каток {n}', gLayers: '{n} {n|слой|слоя|слоёв}', gNewBest: 'Новый рекорд!', gPoints: '{n} {n|очко|очка|очков}', gPerfect: 'Отлично!',
     memMoves: 'Ходов: {n}',
     simonWatch: 'Смотри и слушай…',
@@ -153,7 +152,7 @@ export const STR = {
   },
   en: {
     hunger: 'Food', fun: 'Joy', clean: 'Clean', energy: 'Energy',
-    feed: 'Feed', play: 'Play', wash: 'Wash', dojo: 'Dojo', collection: 'Collection', luckyBtn: 'Lucky', nest: 'Nest', nestSleepBtn: 'Sleep', dreams: 'Dreams', dreamsOf: 'Dreams: {n} of {m}', newDream: 'A new dream in the collection!', nestBedding: 'Bedding', nestPillow: 'Pillow', nestToy: 'Toy', brush: 'Brush', scratch: 'Scratch', dress: 'Outfit', back: 'Back', train: 'Tricks', click: 'Click!', show: 'Show', shake: 'Handshake', shakeNew: 'New one', shakeOurs: "That's ours!", shakeAgain: 'Start over', shakeEdit: 'Change it', comicMake: 'Make your own', comicMakeSub: 'The place, the cast, the words: all yours', comicNext: 'Coming soon', comicNextHow: 'Tomorrow. Or right away, once you find all three endings.', comicOwn: 'Made by you', comicOn: 'Next', comicPick: 'What does Lucky say?', comicMyWords: 'My own words', comicType: 'Type here…', comicSay: 'Say it!', comicFound: 'Endings: {n} of 3', comicAll: 'You found every ending!', comicOther: 'Another ending', comicAgain: 'Read again', comicStrip: 'Whole strip', comicTap: 'Tap to write', comicPlace: 'Place', comicWho: 'Who', comicThing: 'Thing', comicWords: 'Words', comicSave: 'Finish', comicFaces: 'Tap them for another face. Drag them to move.', comicHow: 'Tap them, drag them, then add the words.', comicTitle: 'Give it a title', comicNoName: 'No title', comicHear: 'Tap a picture to hear it', comicEdit: 'Change it', comicSure: 'Delete it?', comicLeave: 'Leave without saving? Tap ✕ again', comicCard: 'You pick what Lucky says. It changes the ending!',
+    feed: 'Feed', play: 'Play', wash: 'Wash', bath_sponge: 'Sponge', bath_shower: 'Shower', bath_dryer: 'Hairdryer', dojo: 'Dojo', collection: 'Collection', luckyBtn: 'Lucky', nest: 'Nest', nestSleepBtn: 'Sleep', dreams: 'Dreams', dreamsOf: 'Dreams: {n} of {m}', newDream: 'A new dream in the collection!', nestBedding: 'Bedding', nestPillow: 'Pillow', nestToy: 'Toy', brush: 'Brush', scratch: 'Scratch', dress: 'Outfit', back: 'Back', train: 'Tricks', click: 'Click!', show: 'Show', shake: 'Handshake', shakeNew: 'New one', shakeOurs: "That's ours!", shakeAgain: 'Start over', shakeEdit: 'Change it', comicMake: 'Make your own', comicMakeSub: 'The place, the cast, the words: all yours', comicNext: 'Coming soon', comicNextHow: 'Tomorrow. Or right away, once you find all three endings.', comicOwn: 'Made by you', comicOn: 'Next', comicPick: 'What does Lucky say?', comicMyWords: 'My own words', comicType: 'Type here…', comicSay: 'Say it!', comicFound: 'Endings: {n} of 3', comicAll: 'You found every ending!', comicOther: 'Another ending', comicAgain: 'Read again', comicStrip: 'Whole strip', comicTap: 'Tap to write', comicPlace: 'Place', comicWho: 'Who', comicThing: 'Thing', comicWords: 'Words', comicSave: 'Finish', comicFaces: 'Tap them for another face. Drag them to move.', comicHow: 'Tap them, drag them, then add the words.', comicTitle: 'Give it a title', comicNoName: 'No title', comicHear: 'Tap a picture to hear it', comicEdit: 'Change it', comicSure: 'Delete it?', comicLeave: 'Leave without saving? Tap ✕ again', comicCard: 'You pick what Lucky says. It changes the ending!',
     lv: 'Lv.',
     chooseLang: 'Choose language',
     feedTitle: 'What shall we give Lucky?',
@@ -180,13 +179,12 @@ export const STR = {
     g_thieves: 'Carrot Thieves', g_thieves_hint: "Remember the chicks with the carrots and don't lose sight of them. When they all stop, point out the thieves!",
     g_cookies: 'Cookie Code', g_cookies_hint: 'Crack the rule and bake the missing cookie.',
     g_bwho: 'Bunny Detective', g_bwho_hint: 'Find the bunny that fits all the clues. Read every one! Stuck? Tap Lucky.',
-    howToPlay: 'How to play', skip: 'Skip', shelfArcade: 'Arcade', shelfTricky: 'Tricky ones', trickyFree: 'always open', shelfTogether: 'Together', oldRecords: 'Old records',
+    howToPlay: 'How to play', skip: 'Skip', shelfArcade: 'Arcade', shelfTricky: 'Tricky ones', trickyFree: 'always open', shelfTogether: 'Together',
     bgWho: 'Who is it?', bgHint: 'Hint',
     tgStep: 'Step {n}', tgUp: 'Next is step {n}. Tali gets craftier!', tgTop: 'The hardest step, and three stars!', tgEased: 'A bit easier. Your stars stay!',
     lvl_easy: 'Easy', lvl_normal: 'Normal', lvl_hard: 'Hard', gTryNext: 'Three stars! Ready for {x}?',
     gAgain: 'Again!', gNone: 'Have another go!', gMore: '{n} more for {s}',
     gp_magnet: 'Magnet!',
-    gWas: 'before: {n}',
     gBest: 'Best: {n}', gPond: 'pond {n}', gLayers: '{n} {n|layer|layers}', gNewBest: 'A new record!', gPoints: '{n} {n|point|points}', gPerfect: 'Perfect!',
     memMoves: 'Moves: {n}',
     simonWatch: 'Watch and listen…',
@@ -1240,6 +1238,7 @@ export const LUCKY = {
   careLater: [['Ладно, в другой раз!', 'All right, another time!'], ['Потом продолжим!', "We'll finish it later!"]],
   washRinse: [['Весь в пене! Теперь смой её водой.', "I'm all foam! Now rinse it off with the water."]],
   washDry: [['Фен! Только уши мне не сдуй!', 'Hairdryer time! Hold on to my ears!'], ['Сушим! Веди фен туда, где мокро.', 'Now dry me off! Go where I am still wet.']],
+  washNotWet: [['Я же ещё сухой! Но ушам весело.', "But I'm still dry! My ears like it, though."]],
   washFluff: [['Я не кролик. Я облако.', "I'm not a bunny. I'm a cloud."], ['Меня стало в два раза больше!', "There's twice as much of me now!"], ['Кто этот шикарный пушистик?', 'Who is this gorgeous ball of fluff?']],
   washShake: [['Отряхиваюсь! Ой, тебя забрызгало? Прости!', 'Shake, shake! Oops, did I splash you? Sorry!']],
   // teaching tricks with a clicker (the 🎯 Tricks button)

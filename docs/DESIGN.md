@@ -84,7 +84,7 @@ come at once, most of all when she opens the game. So one director (`js/pace.js`
 
 | | What she does | What it is for |
 |---|---|---|
-| **Bath** | soap him until the foam grows, rinse it off with the shower, then dry him with the hairdryer: his ears flap in the wind | the mud, the foam and the drops show where she still has to go; dry, he puffs up into a ball of fluff, shakes, and the brush is offered. A half-washed bunny isn't rewarded. Once he says what is true: real rabbits get no baths and no hairdryers |
+| **Bath** | a sponge, a shower and a hairdryer lie in the bar, in any order she likes: soap grows foam and scrubs the mud off, water rinses it away, warm air dries him and makes his ears fly | what is on him stays on him whatever she takes, and shows where she still has to go; the tool that would help now beckons, and comes by itself when the one in her hand has nothing more to do; dry, he puffs up into a ball of fluff, shakes, and the brush is offered. A half-washed bunny isn't rewarded. Once he says what is true: real rabbits get no baths and no hairdryers |
 | **Brush** | stroke downwards, the way the fur grows | five dots fill up; the wrong way he says so |
 | **Nest** | it is **his bed**: what she puts in stays, he sleeps in it at night, naps in it and it stands in his world | what is in it brings his dreams (💭 marks a thing with a dream she hasn't seen), and he has a favourite bedding to find out. She strokes him slowly and he falls asleep; quick strokes tickle |
 | **Check-up** | listens, looks, weighs: a ring shows where | a real fact at each step |
@@ -311,7 +311,7 @@ best, and how many more are needed for the next star; **Again!** starts another 
 targets are measured with bots on the real code, one for each kind of player: somebody new to a game gets one or two stars
 on Easy, somebody used to it two or three there and about two on Normal, a skilled player three on Normal, and three on Hard
 are hard for everybody. **Stars once earned stay** (`S.games.stars`): a target that changes takes none away, and when a
-game's own length or points change a new record begins and the old one is shown beside it. Hearts have a measure of their own
+game's own length or points change a new record begins and the old one is forgotten. Hearts have a measure of their own
 (`heart`), so a new target doesn't change how many a game gives.
 A hand shows what to do when she hasn't touched the screen for three seconds, and what only floats behind never looks like a
 thing to catch. Covered (another app, the phone sideways), a game waits, and one with a clock goes on after 3, 2, 1.

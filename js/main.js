@@ -29,7 +29,6 @@ import { MIND, SIGNS, STORIES } from './mindlines.js';
 import { sfx, unlockAudio, setSound, setVoice, stopSpeech, speak, soundStatus, testSound } from './sound.js';
 import { REPLY, ASKS, MOOD_OPTS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from './dialogs.js';
 import { GAMES, GAMES_CSS, ARCADE, TRICKY, MEMORY, openGame } from './game.js';
-import { OLD_GAMES } from './oldgames.js';
 import { skinOf } from './season.js';
 import { TRICKY_CSS } from './tricky.js';
 import { HOWTO_CSS } from './howto.js';
@@ -1306,6 +1305,7 @@ const TALI_TAB = { id: 'tali', e: () => icon('tali', '🐶'), name: () => dogNam
 function refreshBar() {
   if (mode === 'nest') return nest.row();
   if (mode === 'checkup' && checkup) return checkupRow();
+  if (mode === 'wash') return showBathRow();
   if (mode === 'train' || mode === 'show' || careRow === 'train') return showTrainRow();
   if (careRow) return showCareRow();
   buildActions();
@@ -1324,12 +1324,12 @@ document.addEventListener('click', (e) => {
 function buildActions() {
   careRow = null;
   clearTimeout(careIdle);
-  if (mode !== 'wash') careSteps(null);
+  careSteps(null);
   ui.actions.classList.remove('care-row', 'train-row');
   ui.actions.innerHTML = [...ACTIONS, ...(dogHere ? [TALI_TAB] : [])].map((a) => `<button class="act ${a.id === 'collection' && S.newBadges?.length ? 'new' : ''}" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${a.name ? a.name() : tr(a.label || a.id)}</span></button>`).join('');
   ui.actions.querySelectorAll('.act').forEach((b) => {
     b.onclick = () => {
-      finishWash(); // Wash looks like the main screen: a button there ends the wash and does its thing
+      finishWash();
       finishBrush();
       if (mode !== 'main') return;
       sfx.tap();
@@ -1723,7 +1723,7 @@ function feed(f, from = null) {
 
 // ---------- washing ----------
 
-let washIdle = 0, washDown = false, washLast = 0, cleanBefore = 100;
+let washIdle = 0, washDown = null, washLast = 0, cleanBefore = 100;
 
 // Leaving the scene for Wash, Decorate, a game or a mission: Lucky's scene, a question, a chat and a waiting line end here
 function leaveMain(next) {
@@ -1734,12 +1734,16 @@ function leaveMain(next) {
   pending = null;
   hideToast(); // a hint doesn't stay on top of what she has opened
   clearTimeout(tapWord); tapWord = 0; // the word for a tap a moment ago would cut what comes now
+  ui.scene.querySelectorAll('.fluff-dots, .screen-drops, .cr-towel').forEach((el) => el.remove()); // what the last care left
+  careSteps(null);
+  if (ui.careFront.firstChild) surroundAway(0);
   mode = next;
 }
 
 // What stands round Lucky while he is looked after: the tub, the nest (care3d.js). [behind him, in front of him]
 function surround([back, front]) {
   clearTimeout(surround.t);
+  ui.lucky.classList.remove('no-tub');
   for (const [el, html] of [[ui.careBack, back], [ui.careFront, front]]) { el.classList.remove('away', 'rinse'); el.innerHTML = html; }
 }
 function surroundAway(ms = 0) {
@@ -1774,7 +1778,8 @@ function showHow(path, ms = 1700) {
   h.className = 'st-hand how-hand';
   h.innerHTML = icon('hand', '👆');
   ui.scene.appendChild(h);
-  h.animate(path.map(([fx, fy]) => { const [x, y] = luckyPoint(fx, fy); return { transform: `translate(${x}px, ${y}px)` }; }), { duration: ms, iterations: Infinity, easing: 'ease-in-out' });
+  h.animate(path.map(([fx, fy]) => { const [x, y] = luckyPoint(fx, fy); return { transform: `translate(${x}px, ${y}px)` }; }), { duration: ms, iterations: 3, fill: 'forwards', easing: 'ease-in-out' });
+  setTimeout(() => { h.classList.add('away'); setTimeout(() => h.remove(), 400); }, ms * 3 - 300); // it shows the way and goes: she has the bunny to herself again
 }
 const endHow = () => ui.scene.querySelectorAll('.how-hand').forEach((h) => h.remove());
 // where she is in it: small pictures over the bar, the one of now is lit
@@ -1785,21 +1790,39 @@ function careSteps(pics, on) {
   el.innerHTML = pics.map((p, i) => `<i class="${i < on ? 'ok' : i === on ? 'on' : ''}">${p}</i>`).join('');
 }
 
-// ----- the bath: soap him and scrub the mud off, rinse the foam away, dry him with the hairdryer -----
-const FOAM_FULL = 11;
-let foamN = 0, washStep = 0, washMoves = 0;
-const washPics = () => [care.img('sponge', '', 30), icon('drop', '💧'), icon('puff', '💨'), icon('clean', '✨')];
-const WASH_SAYS = [null, 'washMud', 'washRinse', 'washDry'], WASH_HOW = [null, [[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]], [[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]], [[1, 0.25], [0.75, 0.55], [0.2, 0.7], [0.05, 0.3], [1, 0.25]]];
+// ----- the bath: a sponge, a shower and a hairdryer lie in the bar, and she takes them in any order -----
+// What is still to be done is read off him, not off a list of steps: mud wants the sponge (water loosens it too, only
+// slower), foam wants the water, wet fur the warm air. The tool that would help now beckons in the bar; when the one in
+// her hand has nothing more to do, that next one comes by itself as soon as she lifts her finger. The tub is there while
+// she washes him and steps aside for the hairdryer; what is on him stays on him whatever she takes.
+const FOAM_FULL = 11, FOAM_MOST = 15;
+const BATH = {
+  sponge: { say: 'washMud', pic: () => care.img('sponge', '', 64), small: () => care.img('sponge', '', 40) || '🧽', how: [[0.3, 0.3], [0.7, 0.42], [0.3, 0.55], [0.7, 0.68], [0.3, 0.3]] },
+  shower: { say: 'washRinse', pic: () => care.shower(), small: () => care.shower(), how: [[0.5, 0.05], [0.25, 0.35], [0.75, 0.45], [0.5, 0.05]] },
+  dryer: { say: 'washDry', pic: () => care.dryer(), small: () => care.dryer(), how: [[1, 0.25], [0.75, 0.55], [0.2, 0.7], [0.05, 0.3], [1, 0.25]] },
+};
+// tool: in her hand; moves: strokes with it since she took it; soaped: a whole coat of foam was on him; rinsed: the water
+// took it off; wet / dried: his fur; next: the tool that waits to come
+let bath = null, mudSpots = [], mudN = 0, wetSpots = [], windT = 0;
+const foamOn = () => ui.careFront.querySelectorAll('.cr-one:not(.gone)').length;
+function bathNeeds() {
+  if (mudSpots.length || !(bath.soaped || bath.rinsed)) return 'sponge';
+  return foamOn() ? 'shower' : bath.wet ? 'dryer' : '';
+}
+// the tool in her hand has nothing more to do (a hairdryer on a dry bunny may play with his ears for a while)
+const toolDone = () => (bath.tool === 'sponge' ? !mudSpots.length && foamOn() >= FOAM_FULL : bath.tool === 'shower' ? !mudSpots.length && !foamOn() && bath.moves > 8 : !foamOn() && !bath.wet && (bath.dried || bath.moves > 45));
+
 function startWash() {
   leaveMain('wash');
   comeNear(60e3, 1.2);
-  washStep = 1; washMoves = 0; foamN = 0;
+  bath = { tool: '', moves: 0, soaped: false, rinsed: false, wet: false, dried: false, next: 0, nags: 0 };
   cleanBefore = S.pet.clean;
   ui.scene.classList.add('washing');
   if (care.TUB) { surround(care.tub()); sfx.splash(); hop(ui.lucky, 'squash', 700); ui.lucky.classList.add('in-tub'); }
   // two or three spots to scrub off, more after a muddy world or when he asked for a bath
   // (in his own picture, so they stay on him while he walks up and the camera comes near)
   const muddy = ['farm', 'dino', 'jungle', 'village', 'irish'].includes(S.bg) || (wishOf().kind === 'wash' && !st.today(S).wishDone) || cleanBefore < 50;
+  mudSpots.forEach((m) => m.d.remove());
   mudSpots = shuffle([[0.27, 0.5], [0.73, 0.54], [0.44, 0.74], [0.63, 0.26], [0.36, 0.28]]).slice(0, muddy ? 4 : 2).map(([fx, fy]) => {
     const d = document.createElementNS('http://www.w3.org/2000/svg', 'g'), x = fx * 200, y = fy * 210;
     d.setAttribute('class', 'cr-mud');
@@ -1807,11 +1830,11 @@ function startWash() {
     ui.careFront.prepend(d);
     return { d, x, y, left: 5 };
   });
-  const duck = Math.random() < 0.35;
+  showBathRow();
+  const duck = Math.random() < 0.35, mine = bath;
   setTimeout(() => { // he is here, and near: the sponge beside him, now and then a duck
-    if (mode !== 'wash' || washStep !== 1) return;
-    if (!tool) { takeTool(care.img('sponge', '', 64)); showHow(WASH_HOW[1], 2600); }
-    careSteps(washPics(), 0);
+    if (mode !== 'wash' || bath !== mine) return;
+    if (!bath.tool) { takeBath('sponge'); showHow(BATH.sponge.how, 2600); }
     if (!duck) return;
     const at = (fx) => luckyPoint(fx, 0.85), r = ui.scene.getBoundingClientRect(), free = ([px, py]) => !document.elementFromPoint(r.left + px, r.top + py)?.closest('[data-tap], .pl');
     const [x, y] = free(at(1.05)) ? at(1.05) : at(-0.05); antics.popUp('🦆', x, y, 6000, 34, 'pop-stay duck'); setTimeout(() => sfx.squeak(), 300);
@@ -1819,115 +1842,177 @@ function startWash() {
   say(fresh(LUCKY.washMud));
   washIdles(13000);
 }
-// she has stopped: first he shows again what to do, and only then the bath is over
+
+// the bar while he is in the bath: ◀ and her three tools
+function showBathRow() {
+  careRow = 'bath';
+  ui.actions.classList.add('care-row');
+  ui.actions.classList.remove('train-row');
+  ui.actions.innerHTML = `<button class="act back" data-id="back"><span class="a-ico">◀</span><span class="a-name">${tr('back')}</span></button>`
+    + Object.keys(BATH).map((id) => `<button class="act bath-act" data-id="${id}"><span class="a-ico">${BATH[id].small()}</span><span class="a-name">${tr('bath_' + id)}</span></button>`).join('');
+  bindCareRow((id) => (id === 'back' ? finishWash() : handBath(id)));
+  bathMarks();
+}
+// in her hand, done, or beckoning: only the marks change, the buttons stay where they are
+function bathMarks() {
+  if (mode !== 'wash' || !bath) return;
+  const needs = bathNeeds(), washed = bath.soaped || bath.rinsed;
+  const done = { sponge: washed && !mudSpots.length, shower: bath.rinsed && !foamOn(), dryer: bath.dried };
+  for (const b of ui.actions.querySelectorAll('.bath-act')) {
+    const id = b.dataset.id;
+    b.classList.toggle('held', bath.tool === id); b.classList.toggle('ok', !!done[id] && needs !== id); b.classList.toggle('point', !!bath.tool && needs === id && bath.tool !== id);
+  }
+}
+// she taps a tool: the one she holds already shows once more what it is for
+function handBath(id) {
+  clearTimeout(bath.next); bath.next = 0;
+  if (bath.tool !== id) {
+    takeBath(id);
+    if (id === 'dryer' && !bath.wet && !foamOn()) say(fresh(LUCKY.washNotWet)); else if (id === bathNeeds()) say(fresh(LUCKY[BATH[id].say]));
+  }
+  if (washDown === null) showHow(BATH[id].how, 2600);
+  bath.nags = 0;
+  washIdles(14000);
+}
+// a tool comes into her hand. The hairdryer wants him out of the tub, the others put him back in
+function takeBath(id) {
+  const was = bath.tool;
+  bath.tool = id; bath.moves = 0; bath.dried = false;
+  endHow();
+  takeTool(BATH[id].pic());
+  const out = id === 'dryer';
+  if (care.TUB && was && out !== (was === 'dryer')) sfx.splash();
+  ui.lucky.classList.toggle('in-tub', !out && care.TUB); ui.lucky.classList.toggle('no-tub', out);
+  if (out) {
+    if (bath.wet) { ui.lucky.classList.add('wetfur'); hangDrops(); setTemp('surprised', 1800); hop(ui.lucky, 'shiver', 700); }
+  } else endDry();
+  bathMarks();
+}
+// the tool in her hand is through: the next one beckons, and comes when her finger is up
+function bathOn() {
+  bathMarks();
+  if (bath.next || !toolDone()) return;
+  const to = bathNeeds();
+  if (!to) return finishWash();
+  if (to === bath.tool) return;
+  say(fresh(LUCKY[BATH[to].say]));
+  setTemp('happy', 1800);
+  const mine = bath, since = Date.now();
+  bath.next = setTimeout(function hand() {
+    if (mode !== 'wash' || bath !== mine) return;
+    if (washDown !== null && Date.now() - since < 1600) { bath.next = setTimeout(hand, 120); return; }
+    bath.next = 0;
+    if (bathNeeds() !== to) return bathOn();
+    takeBath(to);
+    if (washDown === null) showHow(BATH[to].how, 2600);
+    washIdles(13000);
+  }, 420);
+}
+// she has stopped: he says again what to do, shows it on himself or lets the right tool beckon; twice, and only then the
+// bath is over
 const washIdles = (ms) => { clearTimeout(washIdle); washIdle = setTimeout(washRemind, ms); };
 function washRemind() {
   if (mode !== 'wash') return;
-  say(fresh(LUCKY[WASH_SAYS[washStep]]));
-  showHow(WASH_HOW[washStep], 2600);
-  washIdle = setTimeout(finishWash, 11000);
+  if (++bath.nags > 2) return finishWash();
+  const to = bathNeeds() || bath.tool || 'sponge';
+  say(fresh(LUCKY[BATH[to].say]));
+  if (to === bath.tool) showHow(BATH[to].how, 2600); else bathMarks();
+  washIdles(bath.nags > 1 ? 14000 : 16000);
 }
 
 function washMove(e) {
-  if (mode !== 'wash' || !washDown) return;
+  if (mode !== 'wash' || e.pointerId !== washDown) return;
   const now = Date.now();
   if (now - washLast < 45) return;
-  washLast = now;
-  const lr = ui.lucky.getBoundingClientRect();
-  const far = washStep === 3 ? 70 : 0; // the air reaches him from the side too
+  const lr = ui.lucky.getBoundingClientRect(), far = bath.tool === 'dryer' ? 70 : 0; // the air reaches him from the side too
   if (e.clientX < lr.left - far || e.clientX > lr.right + far || e.clientY < lr.top - far || e.clientY > lr.bottom) return;
+  washLast = now;
+  if (!bath.tool) takeBath('sponge'); // she was quicker than the sponge
   endHow();
   const [x, y] = sceneXY(e), [ax, ay] = onLuckyArt(e);
-  washMoves++;
-  if (washStep === 3) return dryMove(x, y, ax, ay);
-  if (washStep === 2) return rinseMove(x, y, ax, ay);
-  if (washStep !== 1) return;
-  if (!tool) takeTool(care.img('sponge', '', 64)); // she was quicker than the sponge
-  moveTool(x, y);
-  floatFx(x, y, '', care.has('bubble0') ? 'soap pic' + (Math.random() < 0.4 ? ' big' : '') : 'soap');
-  if (care.TUB && washMoves % 5 === 0 && foamN < FOAM_FULL && Math.hypot((ax - 100) / 84, (ay - 118) / 96) < 1) { // the foam grows where she rubs, but never on his eyes and nose
-    let fx = ax, fy = ay; const ex = (ax - 100) / 54, ey = (ay - 92) / 42, d = Math.hypot(ex, ey);
-    if (d < 1) { const k = d < 0.05 ? [0, 1] : [ex / d, ey / d]; fx = 100 + k[0] * 56; fy = 92 + k[1] * 46; }
-    ui.careFront.querySelector('.cr-foam')?.insertAdjacentHTML('beforeend', `<g class="cr-one" data-x="${fx.toFixed(0)}" data-y="${fy.toFixed(0)}">${care.foam(fx, fy, foamN)}</g>`);
-    foamN++;
-    if (foamN === 8) ui.careFront.querySelector('.cr-foam')?.insertAdjacentHTML('beforeend', `<g class="cr-one" data-x="100" data-y="24">${care.foamHat()}</g>`);
-  }
-  if (Math.random() < 0.3) sfx.bubble();
-  // a spot under the finger fades a little with each stroke
+  bath.moves++; bath.nags = 0;
+  washIdles(12000);
+  ({ sponge: soapMove, shower: rinseMove, dryer: dryMove })[bath.tool](x, y, ax, ay);
+  if (mode === 'wash') bathOn();
+}
+// soap or water has touched him: he is wet all over, whatever was dry already
+const soak = () => { bath.wet = true; bath.dried = false; if (wetSpots.length) endDry(); };
+// a spot under her hand fades a little with each stroke
+function scrub(x, y, ax, ay, by) {
   for (const m of mudSpots) {
-    if (m.left > 0 && Math.hypot(m.x - ax, m.y - ay) < 34) {
-      m.left--;
-      m.d.style.opacity = m.left / 5;
-      if (!m.left) { m.d.remove(); sfx.pop(); fxAt(x, y, ['✨'], 2, 'spark'); }
-    }
+    if (Math.hypot(m.x - ax, m.y - ay) >= 34) continue;
+    m.left -= by;
+    m.d.style.opacity = Math.max(0.12, m.left / 5);
+    if (m.left <= 0) { m.d.remove(); sfx.pop(); fxAt(x, y, ['✨'], 2, 'spark'); }
   }
+  mudSpots = mudSpots.filter((m) => m.left > 0);
+}
+function soapMove(x, y, ax, ay) {
+  moveTool(x, y);
+  soak();
+  floatFx(x, y, '', care.has('bubble0') ? 'soap pic' + (Math.random() < 0.4 ? ' big' : '') : 'soap');
+  if (Math.random() < 0.3) sfx.bubble();
+  scrub(x, y, ax, ay, 1);
   st.boost(S, 'clean', 0.8);
   renderStats();
-  washIdles(9000);
-  if (!mudSpots.some((m) => m.left) && (foamN >= FOAM_FULL || (!care.TUB && washMoves > 50))) startRinse();
+  lather(ax, ay);
+  if ((foamOn() >= FOAM_FULL || (!care.TUB && bath.moves > 50)) && !mudSpots.length) bath.soaped = true;
+}
+// the foam grows where she rubs, but never on his eyes and nose
+function lather(ax, ay) {
+  const n = foamOn();
+  if (bath.moves % 5 === 0 && n < FOAM_MOST && Math.hypot((ax - 100) / 84, (ay - 118) / 96) < 1) {
+    let fx = ax, fy = ay; const ex = (ax - 100) / 54, ey = (ay - 92) / 42, d = Math.hypot(ex, ey), put = (html, px, py) => ui.careFront.querySelector('.cr-foam')?.insertAdjacentHTML('beforeend', `<g class="cr-one" data-x="${px.toFixed(0)}" data-y="${py.toFixed(0)}">${html}</g>`);
+    if (d < 1) { const k = d < 0.05 ? [0, 1] : [ex / d, ey / d]; fx = 100 + k[0] * 56; fy = 92 + k[1] * 46; }
+    if (mudSpots.some((m) => Math.hypot(m.x - fx, m.y - fy) < 30)) return; // the mud that is left stays in sight
+    put(care.foam(fx, fy, n), fx, fy);
+    if (n + 1 >= 8 && !ui.careFront.querySelector('.cr-one:not(.gone) .cr-hat')) put(care.foamHat(), 100, 24);
+    bath.rinsed = false;
+  }
+}
+// a heap of foam goes: down with the water (gone) or off with the air (blown)
+function foamGoes(ax, ay, up, down, wide, how) {
+  for (const f of ui.careFront.querySelectorAll('.cr-one:not(.gone)')) {
+    if (Math.abs(f.dataset.x - ax) < wide && f.dataset.y - ay > up && f.dataset.y - ay < down) { f.classList.add('gone', how); setTimeout(() => f.remove(), 900); }
+  }
 }
 // the water: wherever it runs the foam slides down
-function startRinse() {
-  washStep = 2;
-  sfx.splash();
-  takeTool(care.shower());
-  careSteps(washPics(), 1);
-  setTemp('happy', 2500);
-  say(fresh(LUCKY.washRinse));
-  showHow(WASH_HOW[2], 2400);
-  washIdles(9000);
-}
 function rinseMove(x, y, ax, ay) {
-  if (!tool) takeTool(care.shower());
   moveTool(x, y - 34);
+  soak();
   for (let i = 0; i < 2; i++) fxAt(x - 14 + Math.random() * 28, y - 6, ['💧'], 1, 'drop');
-  if (washMoves % 6 === 0) sfx.bubble();
-  for (const f of ui.careFront.querySelectorAll('.cr-one:not(.gone)')) {
-    if (Math.abs(f.dataset.x - ax) < 34 && f.dataset.y - ay > -30 && f.dataset.y - ay < 80) { f.classList.add('gone'); setTimeout(() => f.remove(), 900); }
-  }
-  washIdles(8000);
-  if (!ui.careFront.querySelector('.cr-one:not(.gone)')) startDry();
+  if (bath.moves % 6 === 0) sfx.bubble();
+  foamGoes(ax, ay, -30, 80, 34, 'down');
+  scrub(x, y, ax, ay, 0.4);
+  if (bath.moves > 8 && !foamOn() && !mudSpots.length) bath.rinsed = true;
 }
-// the hairdryer: the tub is gone, he drips; where the warm air goes the wet locks dry, his ears fly, he gets rounder and
-// rounder, and in the end he is a ball of fluff that shakes itself out
-let wetSpots = [], windT = 0;
-function startDry() {
-  washStep = 3;
-  dropTool();
-  ui.lucky.classList.remove('in-tub'); ui.lucky.classList.add('wetfur');
-  if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(300); }
-  careSteps(washPics(), 2);
-  setTemp('surprised', 1800); hop(ui.lucky, 'shiver', 700);
-  washIdles(12000);
-  setTimeout(() => {
-    if (mode !== 'wash' || washStep !== 3) return;
-    wetSpots = [[36, 118], [164, 118], [62, 66], [140, 70], [66, 156], [134, 156], [100, 176]].map(([x, y]) => {
-      const d = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      d.setAttribute('class', 'cr-wet'); d.innerHTML = care.wet(x, y); ui.props.appendChild(d);
-      return { d, x, y, left: 4 };
-    });
-    takeTool(care.dryer());
-    say(fresh(LUCKY.washDry));
-    showHow(WASH_HOW[3], 3000);
-  }, 1050);
+// the hairdryer: he drips; where the warm air goes the wet locks dry, his ears fly, he gets rounder and rounder, and in the
+// end he is a ball of fluff that shakes itself out
+function hangDrops() {
+  endDrops();
+  wetSpots = [[36, 118], [164, 118], [62, 66], [140, 70], [66, 156], [134, 156], [100, 176]].map(([x, y]) => {
+    const d = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    d.setAttribute('class', 'cr-wet'); d.innerHTML = care.wet(x, y); ui.props.appendChild(d);
+    return { d, x, y, left: 4 };
+  });
 }
 const drying = () => wetSpots.reduce((n, w) => n + (4 - w.left), 0) / (4 * wetSpots.length || 1);
 function dryMove(x, y, ax, ay) {
-  if (!wetSpots.length) return;
-  if (!tool) takeTool(care.dryer());
   const side = ax < 100 ? -1 : 1; // it blows towards him from where she is
   tool.classList.add('held'); tool.style.translate = `${x}px ${y}px`; tool.style.rotate = '0deg'; tool.classList.toggle('flip', side < 0);
-  if (washMoves % 4 === 0) { sfx.dryer(); fxAt(x - side * 46, y - 14, ['💨'], 1, 'spark'); }
+  if (bath.moves % 4 === 0) { sfx.dryer(); fxAt(x - side * 46, y - 14, ['💨'], 1, 'spark'); }
   ui.lucky.classList.toggle('wind-r', side > 0); ui.lucky.classList.toggle('wind-l', side < 0);
   clearTimeout(windT); windT = setTimeout(() => ui.lucky.classList.remove('wind-l', 'wind-r'), 260);
-  if (washMoves % 9 === 0) setTemp(pick(['laugh', 'happy', 'grin']), 900);
+  if (bath.moves % 9 === 0) setTemp(pick(['laugh', 'happy', 'grin']), 900);
   const mx = ax - side * 26;
+  if (foamOn()) { foamGoes(mx, ay, -44, 44, 44, side > 0 ? 'blown-l' : 'blown-r'); if (bath.moves % 3 === 0) floatFx(x - side * 60, y, '', 'soap pic big'); }
   for (const w of wetSpots) if (w.left > 0 && Math.hypot(w.x - mx, w.y - ay) < 40) { w.left--; w.d.style.opacity = 0.25 + w.left * 0.19; if (!w.left) { w.d.remove(); sfx.pop(); } }
+  if (!wetSpots.length) return;
   ui.lucky.style.setProperty('--fluff', drying().toFixed(2));
-  washIdles(9000);
-  if (wetSpots.every((w) => !w.left)) finishWash();
+  if (wetSpots.every((w) => !w.left)) { bath.wet = false; bath.dried = true; if (!mudSpots.length && !foamOn()) bath.rinsed = true; }
 }
-function endDry() { clearTimeout(windT); wetSpots.forEach((w) => w.d.remove()); wetSpots = []; ui.lucky.classList.remove('wetfur', 'wind-l', 'wind-r'); ui.lucky.style.removeProperty('--fluff'); }
+const endDrops = () => { wetSpots.forEach((w) => w.d.remove()); wetSpots = []; };
+function endDry() { clearTimeout(windT); endDrops(); ui.lucky.classList.remove('wetfur', 'wind-l', 'wind-r'); ui.lucky.style.removeProperty('--fluff'); }
 // dry: a ball of fluff, a big shake, and fluff everywhere; then it is time for the brush
 function fluffball() {
   hop(ui.lucky, 'fluffball', 2300); setTemp('surprised', 1500); sfx.puff();
@@ -1959,16 +2044,17 @@ function leaveCare() {
 }
 function finishWash() {
   if (mode !== 'wash') return;
-  clearTimeout(washIdle);
-  const well = washStep >= 2 || foamN >= 6, dried = washStep === 3 && wetSpots.length && wetSpots.every((w) => !w.left); // (soaped well: the rinse is done for her)
-  mode = 'main'; washStep = 0;
+  clearTimeout(washIdle); clearTimeout(bath.next);
+  // soaped well: the rinse is done for her. dried: to the last drop, with nothing left on him
+  const foam = foamOn(), well = bath.soaped || bath.rinsed || foam >= 6, dried = well && bath.dried && !foam && !mudSpots.length;
+  mode = 'main'; bath = null;
   stepBack(2600);
   ui.scene.classList.remove('washing');
   ui.lucky.classList.remove('in-tub');
   dropTool(); endHow();
   endDry();
-  careSteps(well ? washPics() : null, 3); setTimeout(() => { if (mode !== 'wash') careSteps(null); }, 1500);
-  if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(foamN ? 900 : 0); } // the foam runs down, the tub goes
+  if (care.TUB) { ui.careFront.classList.add('rinse'); surroundAway(foam ? 900 : 0); } // the foam runs down, the tub goes
+  if (careRow === 'bath') showCareRow();
   mudSpots.forEach((m) => m.d.remove());
   mudSpots = [];
   ui.fx.querySelector('.duck')?.remove();
@@ -1995,7 +2081,6 @@ function finishWash() {
   }
   careDone('wash', null, Math.max(2200, ms + 400));
 }
-let mudSpots = [], mudN = 0;
 // drops on the glass that run down and dry
 function screenDrops() {
   const box = document.createElement('div');
@@ -2007,14 +2092,14 @@ function screenDrops() {
 
 ui.scene.addEventListener('pointerdown', (e) => {
   if (mode === 'edit' && !drag && !e.target.closest('.pl, .edit-tools') && editSel >= 0) { editSel = -1; renderDecor(); }
-  washDown = true;
+  if (washDown === null || e.isPrimary) washDown = e.pointerId; // one finger holds the tool, a second one doesn't pull it over
   washMove(e);
 });
 ui.scene.addEventListener('pointermove', washMove);
 ui.scene.addEventListener('pointerdown', (e) => brushMove(e));
 ui.scene.addEventListener('pointermove', (e) => brushMove(e));
-window.addEventListener('pointerup', () => { washDown = false; });
-window.addEventListener('pointercancel', () => { washDown = false; });
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, (e) => { if (e.pointerId === washDown) washDown = null; });
+window.addEventListener('blur', () => { washDown = null; });
 
 // ---------- caring for Lucky: the 🐰 Lucky button ----------
 // It turns the bottom bar into his care: feed, wash, brush, teach him tricks. Each day he has one wish (a riddle
@@ -2077,6 +2162,8 @@ function careIdles(ms = 40e3) {
 function bindCareRow(fn) {
   ui.actions.querySelectorAll('.act').forEach((b) => {
     b.onclick = () => {
+      if (mode === 'wash' && careRow === 'bath') { sfx.tap(); fn(b.dataset.id); return; } // her tools
+      if (mode === 'brush' && b.dataset.id === 'brush') { sfx.tap(); showHow(BRUSH_HOW, 1900); brushIdles(13000); return; } // she has it in her hand
       finishWash();
       finishBrush();
       if (mode === 'show') { if (b.dataset.id === 'back') stopTraining(); return; } // the show: only ◀
@@ -2119,6 +2206,7 @@ function careDone(kind, food = null, delay = 0) {
 // ----- brushing -----
 let brushAt = null, brushWrong = 0, brushTufts = 0, brushIdle = 0, brushLast = 0, brushBall = null, brushBallDone = false;
 
+const BRUSH_HOW = [[0.5, 0.12], [0.5, 0.78], [0.5, 0.78]];
 const brushTool = () => (pictureOf('🪮') ? `<img src="${pictureOf('🪮')}" alt="" draggable="false" style="width:64px">` : '');
 function startBrush() {
   leaveMain('brush');
@@ -2127,7 +2215,7 @@ function startBrush() {
   brushTufts = 0;
   brushBallDone = false;
   ui.scene.classList.add('brushing');
-  setTimeout(() => { if (mode === 'brush' && !tool) { takeTool(brushTool()); showHow([[0.5, 0.12], [0.5, 0.78], [0.5, 0.78]], 1900); } }, 1100); // beside him, when he is here and near
+  setTimeout(() => { if (mode === 'brush' && !tool) { takeTool(brushTool()); showHow(BRUSH_HOW, 1900); } }, 1100); // beside him, when he is here and near
   brushBall = document.createElement('div');
   brushBall.className = 'fluff-ball';
   brushBall.innerHTML = care.img('fluff1', '', 64);
@@ -2141,13 +2229,13 @@ function brushIdles(ms) {
   brushIdle = setTimeout(() => {
     if (mode !== 'brush') return;
     say(fresh(LUCKY.brushHint));
-    showHow([[0.5, 0.12], [0.5, 0.78], [0.5, 0.78]], 1900);
+    showHow(BRUSH_HOW, 1900);
     brushIdle = setTimeout(finishBrush, 11000);
   }, ms);
 }
 
 function brushMove(e) {
-  if (mode !== 'brush' || !washDown) return;
+  if (mode !== 'brush' || e.pointerId !== washDown) return;
   const now = Date.now();
   if (now - brushLast < 70) return;
   brushLast = now;
@@ -2163,7 +2251,7 @@ function brushMove(e) {
   // along the fur, downwards: that is how the loose hair comes off. The other way it only ruffles him
   const dx = x - was.x, dy = y - was.y;
   if (dy < 3 || Math.abs(dx) > dy * 2) {
-    if (dy < -4 && ++brushWrong === 9) { brushWrong = 0; setTemp('surprised', 900); hop(ui.lucky, 'wiggle', 700); say(fresh(LUCKY.brushWrong)); showHow([[0.5, 0.12], [0.5, 0.78], [0.5, 0.78]], 1900); }
+    if (dy < -4 && ++brushWrong === 9) { brushWrong = 0; setTemp('surprised', 900); hop(ui.lucky, 'wiggle', 700); say(fresh(LUCKY.brushWrong)); showHow(BRUSH_HOW, 1900); }
     return;
   }
   brushWrong = Math.max(0, brushWrong - 1);
@@ -2220,7 +2308,7 @@ function finishBrush(said = false) {
   brushBall = null;
   if (ball) { ball.classList.add('away'); setTimeout(() => ball.remove(), 600); }
   endHow();
-  setTimeout(() => ui.scene.querySelector('.fluff-dots')?.remove(), 1200);
+  const dots = ui.scene.querySelector('.fluff-dots'); setTimeout(() => dots?.remove(), 1200);
   if (brushTufts < 8) { if (said !== true) say(fresh(LUCKY.careLater)); return; }
   st.boost(S, 'fun', 6);
   renderStats();
@@ -3503,8 +3591,6 @@ function openPlay() {
     const b = bestPoints(g.id), art = (g.card || CARD[g.id] || (() => `<i class="gi-emoji">${icon(g.icon, g.emoji)}</i>`))(me, skin);
     return `<button class="game-item game-big gb-${g.id}" data-id="${g.id}" ${off ? 'disabled' : ''}>${art}<span class="gi-text"><b>${tr('g_' + g.id)}</b></span>${b ? `<i class="gi-best">🏆 ${b}</i>` : ''}</button>`;
   };
-  // what she won in games that are here no more
-  const old = Object.entries(OLD_GAMES).map(([id, [e, ru, en]]) => ({ e, name: L([ru, en]), b: bestPoints(id) })).filter((x) => x.b);
   const html = `${note ? `<p class="muted center">${note}</p>` : ''}
     <h3 class="g-shelf">${tr('shelfArcade')}${skin.holiday ? `<i class="g-ribbon">${skin.icon} ${L(EV.name)}</i>` : ''}</h3>
     <div class="game-list">${ARCADE.map((g) => item(g, !can)).join('')}</div>
@@ -3512,8 +3598,7 @@ function openPlay() {
     <div class="game-list">${[...TRICKY, ...MEMORY].map((g) => item(g, false)).join('')}</div>
     <h3 class="g-shelf">${tr('shelfTogether')}</h3>
     <div class="game-list wide-list"><button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
-    <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button></div>
-    ${old.length ? `<details class="g-old"><summary>🏆 ${tr('oldRecords')} · ${old.length}</summary><ul>${old.map((x) => `<li><span>${x.e} ${x.name}</span><b>${x.b}</b></li>`).join('')}</ul></details>` : ''}`;
+    <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button></div>`;
   openSheet('🎈 ' + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     if (b.dataset.tali) { b.onclick = () => { sfx.tap(); closeSheet(); callTali(); }; return; }
     if (b.dataset.comics) { b.onclick = () => { sfx.tap(); comics.open(); }; return; }
@@ -3544,9 +3629,8 @@ function closeGame() {
 
 // the open worlds he can run through
 const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jungle', 'dino', 'aurora', 'spaceMoon'];
-// her best points in a game, at any difficulty (0: never played); a record from before the game changed (games.was)
-// stands in until there is a new one
-const bestPoints = (id) => { const top = (o) => Math.max(0, ...Object.entries(o).filter(([k]) => k.startsWith(id + ':')).map(([, v]) => v)); return top(S.games.best) || top(S.games.was); };
+// her best points in a game, at any difficulty (0: never played)
+const bestPoints = (id) => Math.max(0, ...Object.entries(S.games.best).filter(([k]) => k.startsWith(id + ':')).map(([, v]) => v));
 function startGame(game) {
   // the arcade games are a run for Lucky too: tired or hungry, he asks for his nest or his bowl first. The others are always open
   const tired = () => !game.free && S.pet.energy < 22, hungry = () => !game.free && S.pet.hunger < 25;
@@ -3575,7 +3659,6 @@ function startGame(game) {
     bestOf: (lv) => S.games.best[game.id + ':' + lv] || 0,
     starsOn: (lv) => S.games.stars[game.id + ':' + lv] || 0,
     keepStars: (lv, n) => { const k = game.id + ':' + lv; if (n > (S.games.stars[k] || 0)) { S.games.stars[k] = n; st.save(S); } },
-    wasOf: (lv) => S.games.was[game.id + ':' + lv] || 0,
     // how many more she may play now (null: as many as she likes); none when Lucky has to rest, eat or sleep first
     gamesLeft: () => (tired() || hungry() || (strict() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.free || !strict() ? null : gameRound().left),
     whyNot: () => (hungry() ? '🥕 ' + tr('gHungry') : tired() ? '🪺 ' + tr('gTired') : ''),
