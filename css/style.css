@@ -1514,7 +1514,7 @@ body.ev-ukraine.ev-s3 {
 .ev-s3 .toast { box-shadow: inset 0 0 0 2px var(--ev-line), 0 10px 30px #4A2B4F33; }
 .ev-s3 .toast::before { content: var(--ev-icon); float: right; margin-left: 8px; font-size: 22px; }
 .ev-s3 .choice { box-shadow: 0 4px 0 var(--ev-line), var(--shadow); }
-.ev-s3 .game-card { box-shadow: inset 0 0 0 3px var(--ev-line), var(--shadow); }
+.ev-s3 .gc-in { box-shadow: inset 0 0 0 3px var(--ev-line), 0 24px 60px #2E1D4a4d; }
 /* Halloween: a touch of dusk over the scene all season (full dusk on the day itself) */
 .ev-halloween.ev-s3 .dusk { opacity: .14; }
 .ev-halloween.ev-s4 .scene .dusk { opacity: .3; }
@@ -1571,8 +1571,7 @@ body.ev-ukraine.ev-s3 {
 .cal-day.big .cd-in { font-size: 34px; }
 .cal-day.opening { animation: calOpen .38s ease-in; }
 @keyframes calOpen { 50% { transform: rotateY(90deg) scale(1.1); } }
-/* ---------- the holiday games (arcade.js, holigames.js): a difficulty to choose, stars and records ---------- */
-.g-holi-head { margin: 4px 0 0; font-weight: 800; color: var(--ev-ink, var(--pink-d)); }
+/* ---------- the games (arcade.js): a difficulty to choose, stars and records ---------- */
 .game-item { position: relative; }
 .gi-best { position: absolute; right: 10px; top: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
 .g-levels { display: flex; gap: 8px; justify-content: center; margin: 4px 0 6px; }
@@ -1623,9 +1622,6 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 /* the memory game's end card stands out from the cards */
 .game:has(.game-card:not([hidden])) .game-stage { opacity: .35; }
 /* the holiday's memory and Jingle Bells games in the holiday's colours */
-.ev-s3 .g-holiday .mc-back { background: var(--ev-btn); }
-.ev-s3 .g-holiday .simon-msg { color: var(--ev-ink); }
-.ev-s3 .g-holiday .game-stage { background: var(--ev-head); }
 
 @media (max-width: 340px) {
   .a-name { font-size: 10px; letter-spacing: -.2px; }
@@ -1705,9 +1701,6 @@ body.ev-newyear.ev-s3 .btn.pink, body.ev-newyear.ev-s3 .chip.on, body.ev-newyear
 @keyframes tgPulse2 { 50% { transform: translateX(-50%) scale(1.06); } }
 .scene.checking .lucky { cursor: pointer; filter: drop-shadow(0 0 12px #A8E6FF); }
 .act.checkup-act .a-name { color: #2A6F9A; }
-.g-brain-head { margin: 16px 0 8px; color: var(--muted); font-size: 14px; }
-.g-brain-head b { color: var(--purple); }
-.brain-list .game-item { background: linear-gradient(#F3EDFF, #fff); }
 /* what stands round him while he is looked after (js/care3d.js): behind him, and over him */
 .l-care { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .l-care-front { z-index: 2; }

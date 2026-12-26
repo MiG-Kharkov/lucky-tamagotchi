@@ -13,7 +13,7 @@ Open <http://localhost:8123>. Useful query parameters:
 
 | Parameter | What it does |
 |---|---|
-| `?debug` | Exposes `window.game` in the console (`S()` state, `loop()`, `save()`, `visitorNow()`, `askById(id)` / `ask(id)`, `mission(id)`, `game(id)`, `sound()`, `laugh(action)`, `idiom(id)`, `twister()`, `visitorEnd(kind)`, `fidget()`, `chat(i)` / `prank(i)` (a chat or prank with Tali, acted out), `event('halloween:3')` (show a holiday at a stage, `null` for the calendar), `tricks()` / `trick(name)` (Lucky's rare tricks), `touch(gesture, part, dir)` (one way of answering a touch), `startHoliday(game)` (start a holiday game; while it runs `arcade()` shows its insides), `frog()`, `dog()`, `modal(title)`, `toast(html)`, `talk(steps, keep)`, `now()` (mode, chat, scene, windows)) |
+| `?debug` | Exposes `window.game` in the console (`S()` state, `loop()`, `save()`, `visitorNow()`, `askById(id)` / `ask(id)`, `mission(id)`, `game(id)`, `sound()`, `laugh(action)`, `idiom(id)`, `twister()`, `visitorEnd(kind)`, `fidget()`, `chat(i)` / `prank(i)` (a chat or prank with Tali, acted out), `event('halloween:3')` (show a holiday at a stage, `null` for the calendar), `tricks()` / `trick(name)` (Lucky's rare tricks), `touch(gesture, part, dir)` (one way of answering a touch), `play()` (the list of games), `arcade()` (the insides of the game that is on), `frog()`, `dog()`, `modal(title)`, `toast(html)`, `talk(steps, keep)`, `now()` (mode, chat, scene, windows)) |
 | `?mute` | No sound effects and no voice (for automated tests; settings are not changed) |
 
 On `localhost` / plain `http` the service worker is **not** registered and any old cache is removed,
@@ -40,13 +40,18 @@ Offline mode needs https, so this is only for quick checks.
 | `js/nest.js` | Lucky's bed: what is in it, falling asleep, which thing brings which dream |
 | `js/stories.js` | The day's little stories |
 | `js/tali.js` | Tali's own life while he visits |
-| `js/tgames.js`, `js/together.js` | The eight games with Tali and their stage; his lines, how he arrives and leaves |
+| `js/tgames.js`, `js/tg-race.js`, `js/tg-dance.js`, `js/together.js` | The eight games with Tali and their stage (the race and the dance-off have their own files); his lines, how he arrives and leaves |
 | `js/stage.js`, `js/worlds3d.js`, `js/worlds/` | A world's rendered picture: which light it has now, its layers and the things that answer a tap |
 | `js/sprites.js` | Where every rendered piece lies. Written by `tools/render/sprites.mjs` (which `pack.mjs` and `grade.mjs` run), don't edit |
 | `js/care3d.js`, `js/decor3d.js`, `js/holiday3d.js`, `js/wear3d.js` | The pictures of the bath and the nest, her decorations, the holidays' things, his clothes; without one the old drawing is used |
 | `js/icons.js` | Rendered icons in the place of emoji, wherever the page shows one |
-| `js/run.js`, `js/lane.js`, `js/hop.js`, `js/dig.js`, `js/digboard.js` | The three big games (`lane.js`: the side view the run and the race share; `digboard.js`: the boards and the physics) |
-| `js/gamekit.js` | Lucky as one picture for a canvas, icons for canvases |
+| `js/run.js`, `js/lane.js`, `js/hop.js`, `js/dig.js`, `js/digboard.js` | The Big Run, Up to the Moon, Carrot Tunnels (`lane.js`: the side view the run and the race share; `digboard.js`: the boards and the physics) |
+| `js/chop.js`, `js/bubbles.js`, `js/tower.js` | Ninja Chop, Bubble Rescue, Cake Tower |
+| `js/slide.js`, `js/slideboard.js`, `js/thieves.js`, `js/cookies.js`, `js/cookierules.js`, `js/who.js` | The tricky ones: Ice Slide (and its boards with the solver), Carrot Thieves, Cookie Code (and its rules), Bunny Detective |
+| `js/tricky.js` | What the tricky ones share: Lucky in the corner with his 💡, the finger that shows how, the hint after a long pause, the demo |
+| `js/season.js` | How the arcade games look now: a skin for each holiday and each time of the year, the specks in the air, the holiday's surprise |
+| `js/oldgames.js` | The names of the games that are no more, for "Old records" |
+| `js/gamekit.js` | Pictures that are ready before they are shown (`ready`, `bake`), Lucky as one picture for a canvas, icons for canvases, the pause |
 | `js/antics.js` | Gestures (tap / double / long / stroke / swipe) and the scene antics: what every thing does and how Lucky joins in, props, the scene tools (`kit`) |
 | `js/tricks.js` | Lucky's tricks: the ways he answers each touch on each part of him, and the rare big tricks |
 | `js/touch.js` | Hand to paw: high fives in a row, their own handshake (made up, remembered, performed), its pad over Lucky |
@@ -56,15 +61,14 @@ Offline mode needs https, so this is only for quick checks.
 | `js/jokes.js` | Tali's jokes: question/answer and knock-knock, with Lucky's reaction and comment |
 | `js/english.js` | Sayings Lucky acts out (where each one fits, what it means, the Russian equivalent) and tongue twisters |
 | `js/events.js` | Holidays: dates (Easter is worked out), how many days before each one decorations start, stages, holiday stickers |
-| `js/arcade.js` | The holiday games' engine: a canvas core (loop that pauses when hidden, touch, emoji sprites, sparkles, time bar) and the kinds: shooter, catcher, whack, fireworks, runner; difficulties |
-| `js/holigames.js` | The holiday games: three per holiday, each a kind with a theme (pictures, sounds, hazards, boss) and its point targets |
+| `js/arcade.js` | The canvas games' core: a loop that pauses when hidden, touch, emoji and picture sprites, sparkles, the time bar, points and rows |
 | `js/state.js` | Saved state, stat decay, daily limits, levels, mood tiers, parent password storage, Turbo snapshot |
 | `js/i18n.js` | All texts as `[ru, en]` pairs: UI strings, Lucky's lines, jokes, missions |
 | `js/dialogs.js` | Lucky's questions with answer choices, stories, riddle frog |
 | `js/wardrobe.js` | 48 outfit items: slots, levels, and the drawn layers behind the rendered ones |
 | `js/content.js` | Worlds, decorations, sticker albums, badges |
 | `js/art.js` | SVG art: Lucky (with his 16 expressions), Tali, 8 worlds + night, decorations, belts, icon, Lucky's props |
-| `js/game.js` | Mini-games and their shared shell (difficulty, stars, records for the holiday games; the memory and copy-me games serve both) |
+| `js/game.js` | The three shelves of games and their shared shell (card, difficulty, waiting for the pictures, stars, records); Memory and Copy Lucky |
 | `js/sound.js` | Web Audio effects, voice clip playback, built-in voice fallback, iOS audio unlock |
 | `js/voicekey.js` | Clip ids (shared with the generator) and voice settings |
 | `js/config.js` | Child's and dog's names |
@@ -181,14 +185,10 @@ are the quieter looks of earlier versions, still reachable in Turbo previews). `
 - **The last week:** the decorations are out for three weeks, but the day's holiday greeting, Tali's holiday lines and
   trick-or-treat check `EV.days <= 7`, and New Year's countdown `EV.days === 0`. Coming back to the app or waking up
   calls `updateEvent()` and `holidayHi()`, so a morning in memory still gets the holiday greeting.
-- **Holiday games:** `HOLIDAY_GAMES` in `holigames.js`. A game is `{ id, emoji, kind, energy, target: { easy, normal,
-  hard }, theme }`; its name and hint are `g_<id>` and `g_<id>_hint` in `STR`. `kind` is a function from `arcade.js` or
-  `'memory'` / `'simon'`. The shell (`openGame`) shows the difficulty, and `ctx.finish(points)` ends it: stars from the
-  target, the best in `S.games.best['<id>:<level>']`, hearts from `points / target`. A game counts from its start
-  (`onStart`), and its rewards are kept the moment it ends (`onScore`), before the end card is closed. Targets were
-  set from a bot that plays like a quick child, at about half of its score; a child should reach three stars with good
-  play. On Hard the shooters are faster and longer but no more crowded than Normal, and targets take the same hits:
-  one Lucky can shoot only so fast. The loop pauses while the page is hidden or the phone is turned sideways.
+- **The arcade games in a holiday:** a look, not another game. `skinOf(event, date)` in `season.js` gives `{ item, gem, chop,
+  bub, layers, air, visit, light }`; each game takes the one thing of its own from it. A new holiday needs a line in
+  `SKINS`, its pictures (`tools/render/games_props.py`), a layer for the cake (`games_layers.py`) and, if it should have one,
+  a surprise in `visitor()`.
 
 - Nothing in the rules changes. Holiday lines live in `LUCKY.holiday` and `DOG.holiday` (greetings in the last week, on
   the eve and on the day, chatter), the holiday things' words in `LUCKY.antics`. `LUCKY.holiday[id].hello` are lines in
@@ -196,15 +196,29 @@ are the quieter looks of earlier versions, still reachable in Turbo previews). `
   (Tali's birthday wishes wait for the day).
 - Holiday stickers (Decorate gets a holiday category from stage 2) show only while their holiday is on and come back
   next year; parents can switch the decorations off. In Turbo the 🎃 tool previews each holiday in turn.
-- New JS modules must also go into `ASSETS` in `sw.js`, or the game breaks offline.
+
+## Games
+
+A game is an object: `{ id, emoji, open | room, action, free, energy, target, heart, needs, demo, card, css, run }` in one of the
+three lists of `game.js`; its name and hint are `g_<id>` and `g_<id>_hint` in `STR`. `run(ctx)` gives `{ stop() → points,
+cleanup() }`, and `ctx.finish(points)` ends it: stars from the target, the best in `S.games.best['<id>:<level>']`, hearts
+from `points / heart`. A game counts from its start (`onStart`), and its rewards are kept the moment it ends (`onScore`),
+before the end card is closed.
+
+- **`needs`** names every picture of the first screen (files, or emoji with a rendered icon). They are fetched and decoded
+  while she looks at the card, and Start waits for them (four seconds at most). `node lag.mjs` checks on a slowed-down
+  browser that nothing comes later; a new picture in a game goes into its `needs`.
+- **`demo`** is the little film on the card, **`card`** the picture on the Play list, **`css`** its own styles.
+- Rules that can be wrong (is there one answer? can it be solved?) live in a file without the page (`slideboard.js`,
+  `cookierules.js`, `digboard.js`), so node can check thousands of boards.
 
 ## Voices
 
 Lines are pre-recorded with Google Cloud Text-to-Speech, Chirp 3 HD voices: Lucky is **Fenrir**,
-Tali is **Orus**, the frog is **Charon**. 5,245 MP3 files, ~64 MB. If a line has no clip
+Tali is **Orus**, the frog is **Charon**. 5,271 MP3 files, ~64 MB. If a line has no clip
 (a new line, or a changed name), the game automatically uses the device's built-in voice.
 
-- **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/comicstrips.js`, `js/mindlines.js`, `js/jokes.js`, `js/english.js` or `js/missions.js`, run `node tools/gen-voices.mjs`.
+- **After editing texts** in `js/i18n.js`, `js/dialogs.js`, `js/comicstrips.js`, `js/mindlines.js`, `js/jokes.js`, `js/english.js`, `js/missions.js` or a game's `…_LINES`, run `node tools/gen-voices.mjs`.
   It records only new and changed lines and removes clips that are no longer used.
   The Google key is read from `.env.local` (`GOOGLE_TTS_KEY=...`). This file is git-ignored.
   Never commit or share it.
@@ -277,12 +291,13 @@ node stories.mjs      # all ten stories, each solved with its gesture
 node pace.mjs         # the first minutes after opening: how much happens, nothing opens by itself
 node tali.mjs         # his visit from the first step to the last
 node together.mjs     # the eight games with Tali, each played to the end
-node brain.mjs        # the four thinking games on every difficulty, their demos, the hint and when it's offered
-node games.mjs        # the big games, a bot plays; leaving, being tired; `themes`: every holiday game to its end card
+node games.mjs        # the shell of the games, a bot plays the oldest: the card, the end, leaving, being tired, stars, old records
+node chop.mjs         # … and one file for each of the others: bubbles, tower, slide, thieves, cookies, who, race, dance
+node lag.mjs          # a slow phone: every picture of a game is there when it begins
 node digboards.mjs    # every board of Carrot Tunnels can be solved
 node saves.mjs        # games saved by earlier versions lose nothing
 node offline.mjs      # no network, a cut-off download, an update
-node upgrade.mjs      # the step from 1.21.1 to this version with a real save (`upgrade.mjs v2.2.0`: from that one)
+node upgrade.mjs      # the step from 1.21.1 to this version with a real save (`upgrade.mjs v2.3.0`: from that one)
 node things.mjs       # moving things: the camera, the edge of the screen, holiday things, Lucky's way to them, two fingers
 node limits.mjs       # nothing is closed to her: long play, waking him at night, Tali's list; and the parents' strict breaks
 node time.mjs          # the clock: midnight, dates put ahead and back, a closed game, two copies, a full storage
@@ -301,5 +316,5 @@ In Turbo mode the waits inside missions are 2 seconds, which is handy for checki
 Lucky sleeps from 22:00 to 07:00 in the browser's time zone, so run such scripts in daytime or set `timezoneId` (or
 Playwright's fake clock) to a daytime hour; at night most checks only see the sleep screen. For a holiday's own day,
 `context.clock.install({ time })` and then `clock.resume()` start the browser on that date with time running.
-With `?debug`, `window.game` has hooks for tests (`startHoliday(game)` starts any game, `now()` tells what is on
+With `?debug`, `window.game` has hooks for tests (`game(id)` starts any game, `now()` tells what is on
 the screen).

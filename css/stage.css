@@ -173,7 +173,6 @@ body.editing .actions { display: none; }
 .game-item:active { transform: scale(.96); }
 .game-item::before { content: ""; position: absolute; left: 50%; top: 44%; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: radial-gradient(rgba(255, 255, 255, .75), transparent 68%); }
 .game-item:nth-child(4n+2) { --c1: #DDF3FF; --c2: #A9D9FB; } .game-item:nth-child(4n+3) { --c1: #EBE0FF; --c2: #C8B2FF; } .game-item:nth-child(4n+4) { --c1: #DDF7E2; --c2: #A6E3B4; }
-.brain-list .game-item { --c1: #FFE3F0; --c2: #FFBCD9; } .brain-list .game-item:nth-child(4n+2) { --c1: #E6EAFF; --c2: #BBC6FF; } .brain-list .game-item:nth-child(4n+3) { --c1: #FFF1CF; --c2: #FFDB8B; } .brain-list .game-item:nth-child(4n+4) { --c1: #DEF7F4; --c2: #A5E4DC; }
 .gi-emoji { position: relative; font-size: 52px; line-height: 1.1; filter: drop-shadow(0 5px 5px rgba(60, 30, 80, .22)); } .gi-emoji img { width: 76px; height: 76px; object-fit: contain; display: block; }
 .gi-text { position: relative; } .gi-text b { font-size: 16px; font-weight: 850; color: #3E2350; } .gi-text small { display: none; }
 .game-item:disabled { filter: saturate(.35); opacity: .7; }

@@ -17,11 +17,12 @@
 //                        step easier; her stars never go down (stepOf, keepStep)
 //   g.done(stars)        the game is over (1–3 stars: how well it went); the end card comes, with the game's tip on it
 import { enrich, pictureOf } from './icons.js';
-import { image, sprite } from './gamekit.js';
-import { lane, band, path, runner, shadow, canRun } from './lane.js';
 import { landOf } from './dig.js';
 import { SPRITES } from './sprites.js';
 import { stopSpeech } from './sound.js';
+import { watchAway } from './gamekit.js';
+import { dance } from './tg-dance.js';
+import { race } from './tg-race.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
@@ -338,53 +339,6 @@ const tug = {
   },
 };
 
-// Dance-off: Tali shows moves in the coloured lights, she repeats them on the floor pads, Lucky dances them; then a disco
-const ICON = { spin: '<svg viewBox="0 0 48 48"><path d="M38 24a14 14 0 1 1-5-10.7" /><path d="M35 5v10H25" /></svg>', jump: '<svg viewBox="0 0 48 48"><path d="M24 41V10M11 22 24 8l13 14" /></svg>', wave: '<svg viewBox="0 0 48 48"><path d="M5 26c5-13 10-13 15 0s10 13 15 0c2-5 5-8 8-8" /></svg>' };
-const MOVES = [['spin', '#4DA3FF', 'pirouette', 'dogspin', 523], ['jump', '#FF5FA2', 'bigjump', 'hop', 659], ['wave', '#FFB21A', 'shimmy', 'tgWiggle', 784]];
-const dance = {
-  id: 'dance', e: '💃', name: ['Танцевальный баттл', 'Dance-off'], hint: ['Смотри на Тали и повтори', 'Watch Tali, then copy the dance'], tip: ['Звезда за каждый танец с первого раза. Называй шаги про себя!', 'A star for each dance copied first time. Name the steps in your head!'],
-  run(g) {
-    const s = g.step - 1, right = []; // three to five moves; each step one longer (up to seven) and a little quicker
-    let round = 0, seq = [], want = 0, listening = false, again = false;
-    g.luckyGo(29, 0, 600); g.dogGo(76, 0, 600); g.stage('disco');
-    const mine = g.put('', 29, 0.02, { cls: 'tg-light', w: 1.9 }), his = g.put('', 76, 0.02, { cls: 'tg-light', w: 1.35 });
-    const pads = g.buttons(MOVES.map(([ic, c], i) => ({ html: ICON[ic], cls: 'tg-pad', color: c, tap: () => press(i) })));
-    const light = (i, floor) => { pads[i].classList.add('on'); floor.style.setProperty('--c', MOVES[i][1]); floor.classList.add('on'); g.at(430, () => { pads[i].classList.remove('on'); floor.classList.remove('on'); }); };
-    const show = () => {
-      if (round === 3) return finale();
-      g.dots(3, round, right);
-      if (!again) do seq = Array.from({ length: round + 3 + s }, () => Math.floor(Math.random() * 3)); while (new Set(seq).size < 2);
-      want = 0; listening = false; g.turn(false);
-      const step = 1000 - round * 90 - s * 110;
-      g.say('dog', 'tgDanceShow');
-      seq.forEach((m, k) => g.at(1200 + k * step, () => { light(m, his); g.dogDo(MOVES[m][3], step - 60); g.sfx.note(MOVES[m][4]); }));
-      g.at(1300 + seq.length * step, () => { listening = true; g.turn(true); g.say('lucky', 'tgDanceMine'); });
-    };
-    function press(i) {
-      if (!listening) return;
-      light(i, mine); g.sfx.note(MOVES[i][4]); g.pose('laugh', 900, MOVES[i][2], 900);
-      if (i !== seq[want]) { // once more the same; the second time it goes on
-        listening = false; g.turn(false);
-        g.pose('dizzy', 1400, 'spinout', 1100); g.say('lucky', 'tgDanceOops');
-        if (again) { again = false; right.push(false); round++; } else again = true;
-        g.at(2100, show);
-        return;
-      }
-      if (++want === seq.length) { listening = false; right.push(again ? 'half' : true); again = false; round++; g.turn(false); g.dots(3, round, right); g.sfx.sparkle(); g.hearts(...g.luckyAt(0.5, 0.1), 3); g.at(1300, show); }
-    }
-    function finale() {
-      g.buttons([]); g.dots(3, 3, right);
-      g.say('lucky', 'tgDanceAll'); g.sfx.disco(); g.pose('laugh', 3400, 'disco', 3400);
-      let k = 0; g.every(260, () => { const c = MOVES[k++ % 3][1]; for (const f of [mine, his]) { f.style.setProperty('--c', c); f.classList.add('on'); } });
-      g.dogDo('dogspin', 1400); g.at(1500, () => g.dogDo('hop', 600)); g.at(2100, () => g.dogDo('dogspin', 1400));
-      g.fxAt(g.W / 2, g.H * 0.4, ['🎵', '🎶', '✨'], 9, 'spark');
-      // a dance at the second try is half a star; the whole ones count
-      g.at(3800, () => g.done(Math.max(1, Math.floor(right.reduce((q, x) => q + (x === true ? 1 : x ? 0.5 : 0), 0)))));
-    }
-    g.at(700, show);
-  },
-};
-
 // Treasure: Tali sniffs at three heaps, and his tail wags over the right one. From the second round on it wags at another
 // one too, only shorter. She watches him, picks one and digs; she needn't wait till he has been at all of them
 const GOOD = [['💖', 'tgDigHearts'], ['🦴', 'tgDigBone'], ['🥕', 'tgDigCarrot']], JUNK = ['👢', '🧦', '🪱', '🥄', '🍂'];
@@ -444,98 +398,6 @@ const dig = {
       }
     };
     g.at(700, play);
-  },
-};
-
-// Race: seen from the side, over logs and rocks to the finish. A tap is a jump, a finger that stays down a longer one (for
-// two logs close together). Carrots and a clean jump give speed; a jump over nothing costs some
-const HURDLE = { meadow: ['log', 'rock', 'stump'], sand: ['sandcastle', 'rock', 'log'], snow: ['snowpile', 'rock', 'log'], candy: ['gumdrop', 'log'], moon: ['moonrock'] };
-const WIDE = { log: 92, rock: 74, stump: 78, sandcastle: 84, snowpile: 92, gumdrop: 70, moonrock: 78 }, HIGH = { log: 34, rock: 38, stump: 40, sandcastle: 48, snowpile: 40, gumdrop: 44, moonrock: 42 };
-const LEN = 6400, FRAMES = { jump: 8, fall: 9, oops: 12, cheer: 13 };
-const race = {
-  id: 'race', e: '🏁', name: ['Гонка', 'Race'], hint: ['Нажми: прыжок. Держи: длинный прыжок!', 'Tap to jump. Hold for a long jump!'], tip: ['Прыгай у самого бревна. Морковки и чистые прыжки ускоряют!', 'Jump close to the log. Carrots and clean jumps make him faster!'],
-  run(g) {
-    g.stage('lane');
-    const box = g.full('tg-race', '<canvas></canvas><div class="tg-track"><i class="t"></i><i class="l"></i><b>🏁</b></div>'), cv = box.querySelector('canvas'), x = cv.getContext('2d');
-    const key = canRun(g.key) ? g.key : 'garden', S = lane(key), sheet = image('img/run/lucky.webp'), dogs = image('img/run/tali.webp'), ids = HURDLE[S.land], pic = Object.fromEntries(ids.map((i) => [i, image(`img/run/${i}.webp`)])), flag = image('img/play/finish.webp');
-    box.insertAdjacentHTML('afterbegin', `<div class="tg-sky">${g.skyOf(key)}</div>`);
-    const dpr = Math.min(devicePixelRatio || 1, 2), W = box.clientWidth, H = box.clientHeight, u = H / 760, VW = W / u, gy = H * 0.77;
-    cv.width = W * dpr; cv.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const things = [], food = [], G = S.moon ? 1500 : 2050, carrot = sprite('🥕', 40 * u, dpr);
-    // three times on the way (a time more each step) two of them stand close together: only a long jump gets over both
-    const s = g.step - 1, PACE = [0.985, 1.08, 1.15][s], SURE = [0.84, 0.9, 0.95][s], WAITS = [0.86, 0.9, 0.95][s], CATCH = [1.07, 1.18, 1.26][s], GAP = S.moon ? 215 : 150, twos = Array.from({ length: 3 + s }, (_, i) => 1450 + (i + rnd(0, 0.45)) * (3900 / (3 + s)));
-    for (let d = 760; d < LEN - 420; d += rnd(380, 560)) {
-      const id = pick(ids);
-      things.push({ d, id });
-      if (d > twos[0]) { twos.shift(); d += GAP; things.push({ d, id, two: 1 }); }
-      if (Math.random() < 0.55) food.push({ d: d + rnd(150, 210), y: Math.random() < 0.5 ? 26 : 118 });
-    }
-    const L = { d: 0, y: 0, vy: 0, v: 0, slow: 0, fast: 0, heavy: 0, step: 0, hold: false, from: 0, over: null, got: 0, idle: 0, flaps: 0 }, T = { d: 66, y: 0, vy: 0, v: 0, slow: 0, step: 0 }; // Tali stands a nose ahead, so both are seen
-    const CLEAN = 2; // a win with more bumps and empty jumps than this is two stars
-    let go = false, end = 0, first = null, bumps = 0, idles = 0;
-    const jump = () => { if (!go || end) return; if (L.y > 0.5) { L.flaps++; return; } L.vy = S.moon ? 700 : 760; L.y = 1; L.from = L.d; L.over = null; L.got = 0; L.flaps = 0; g.sfx.boing(); };
-    // back on the ground: a clean jump gives a push, a jump over nothing, or
-    // tapping on and on in the air, makes him heavy (the more of them, the heavier)
-    const land = () => {
-      if (L.slow > 0) return;
-      if (L.over && L.flaps < 2) { L.idle = 0; if (L.over.d - L.from < 150) { L.fast = Math.max(L.fast, 0.45); g.sfx.sparkle(); g.fxAt(VW * 0.3 * u, gy - 10 * u, ['✨'], 3, 'spark'); } } else if (!L.got || L.flaps > 1) { L.idle++; idles++; L.heavy = Math.min(1.1, 0.35 + L.idle * 0.2); L.fast = 0; g.sfx.puff(); g.fxAt(VW * 0.3 * u, gy - 6 * u, ['💨'], 2, 'spark'); }
-    };
-    box.addEventListener('pointerdown', (e) => { e.stopPropagation(); L.hold = true; g.hand(null); jump(); });
-    box.addEventListener('pointerup', () => { L.hold = false; }); box.addEventListener('pointercancel', () => { L.hold = false; });
-    g.peek({ L, T, things, food, jump, len: LEN });
-    g.say('lucky', 'tgRaceGo');
-    ['3', '2', '1'].forEach((n, i) => g.at(900 + i * 700, () => { g.count(n); g.sfx.beep(false); }));
-    g.at(3000, () => { g.count('GO!'); g.sfx.beep(true); g.say('dog', 'tgRaceGo'); go = true; L.v = T.v = 200; });
-    const fall = (r, dt, hold) => { if (r.y > 0 || r.vy > 0) { r.vy -= G * (hold && r.vy > 0 ? 0.62 : 1) * dt; r.y += r.vy * dt; if (r.y <= 0) { r.y = 0; r.vy = 0; } } };
-    g.tick((dt) => {
-      if (go && !end) {
-        L.slow -= dt; L.fast -= dt; L.heavy -= dt; T.slow -= dt;
-        const top = 335 * (L.slow > 0 ? 0.42 : L.heavy > 0 ? 0.55 : 1) * (L.fast > 0 ? 1.28 : 1);
-        L.v += (top - L.v) * Math.min(1, dt * 4); L.d += L.v * dt;
-        // Tali keeps close: a little quicker when he is behind, slower when she is; he trips now and then
-        const gap = T.d - L.d, his = 335 * (T.slow > 0 ? 0.45 : 1) * (gap > 90 ? WAITS : gap < -120 ? CATCH : PACE);
-        T.v += (his - T.v) * Math.min(1, dt * 4); T.d += T.v * dt;
-        for (const t of things) {
-          if (!t.l && Math.abs(t.d - L.d) < WIDE[t.id] * 0.3 + 12 && L.y < HIGH[t.id] - 12) { t.l = 1; L.slow = 0.75; L.fast = 0; bumps++; g.sfx.bonk(); }
-          if (!t.p && L.d > t.d) { t.p = 1; if (!t.l && L.y > 0) L.over ||= t; }
-          if (t.two && !t.told && t.d - L.d < 520) { t.told = 1; if (bumps || t === things.find((q) => q.two)) g.popUp('Hold!', W * 0.5, H * 0.4, 1100, 44, 'tg-count'); }
-          if (!t.t && t.d - T.d < 74 && t.d > T.d) { t.t = 1; if (T.y > 0) continue; if (Math.random() < SURE) { T.vy = S.moon ? 520 : 560; T.y = 1; } else t.trip = 1; }
-          if (t.trip === 1 && t.d - T.d < 14) { t.trip = 2; T.slow = 0.7; }
-        }
-        for (const f of food) if (!f.got && Math.abs(f.d - L.d) < 44 && Math.abs(f.y - L.y - 42) < 64) { f.got = 1; L.got = 1; L.fast = 1.3; g.sfx.catch(); g.popUp('⚡', VW * 0.3 * u, gy - (L.y + 120) * u, 700, 30, 'pop-rise'); }
-        if (!first && Math.max(L.d, T.d) >= LEN) { first = Math.abs(L.d - T.d) < 26 ? 'both' : L.d > T.d ? 'lucky' : 'tali'; end = 0.01; finish(); }
-      } else if (end) { end += dt; for (const r of [L, T]) { r.v += ((r.d < LEN + (r === L ? 150 : 210) ? 300 : 0) - r.v) * Math.min(1, dt * 5); r.d += r.v * dt; } }
-      const up = L.y > 0; fall(L, dt, L.hold); if (up && !L.y && go && !end) land(); fall(T, dt, true);
-      // ---- the picture
-      const X0 = VW * 0.3, cam = Math.min(L.d, LEN + 60) - X0, off = (cam + 1000) * u, sx = (d) => (d - cam) * u, back = 40 * u;
-      x.clearRect(0, 0, W, H);
-      band(x, S, 'far', W, H, off, 0.1); band(x, S, 'ground', W, H, off, 0.32); path(x, S, W, H, u, gy, off);
-      const pill = (r, sheetOf, c, y, e) => {
-        r.step += (r.v * dt) / (r === L ? 21 : 26);
-        const px = sx(r.d), n = r === L ? (r.slow > 0.3 ? FRAMES.oops : r.y > 0 ? (r.vy > 0 ? FRAMES.jump : FRAMES.fall) : end > 0.8 && first !== 'tali' ? FRAMES.cheer : r.v < 20 ? 0 : Math.floor(r.step) % 8) : r.y > 0 ? 6 : r.v < 20 ? 0 : Math.floor(r.step) % 6;
-        if (px < -120 || px > W + 120) return;
-        shadow(x, px, y + 5 * u, c * 0.25, 0.24);
-        if (!runner(x, sheetOf, n, px, y - r.y * u + 8 * u, c)) { x.fillStyle = '#000'; x.font = `${c * 0.6}px system-ui`; x.textAlign = 'center'; x.save(); x.translate(px, y - r.y * u); x.scale(-1, 1); x.fillText(e, 0, 0); x.restore(); }
-      };
-      const draw = (im, d, w, y, box2) => { const px = sx(d); if (px < -160 || px > W + 160) return; if (im.complete && im.naturalWidth) { const h = (w * im.naturalHeight) / im.naturalWidth; x.drawImage(im, px - (w * u) / 2, y - h * u + 6 * u, w * u, h * u); } else { x.fillStyle = '#8A5A36'; x.fillRect(px - w * 0.3 * u, y - box2 * u, w * 0.6 * u, box2 * u); } };
-      if (!flag.complete || !flag.naturalWidth) { const px = sx(LEN); x.fillStyle = '#fff'; x.fillRect(px - 4 * u, gy - 230 * u, 8 * u, 230 * u); x.font = `${70 * u}px system-ui`; x.fillText('🏁', px + 30 * u, gy - 190 * u); } else draw(flag, LEN + 40, 170, gy - back, 200);
-      for (const t of things) draw(pic[t.id], t.d, WIDE[t.id] * 0.86, gy - back, HIGH[t.id]);
-      pill(T, dogs, 124 * u, gy - back, '🐶');
-      for (const t of things) draw(pic[t.id], t.d, WIDE[t.id], gy + 4 * u, HIGH[t.id]);
-      for (const f of food) if (!f.got) { const px = sx(f.d); if (px > -40 && px < W + 40) x.drawImage(carrot, px - 26 * u, gy - (f.y + 26) * u + Math.sin(performance.now() / 260 + f.d) * 3, 52 * u, 52 * u); }
-      pill(L, sheet, 164 * u, gy + 4 * u, '🐇');
-      box.style.setProperty('--l', clamp(L.d / LEN, 0, 1)); box.style.setProperty('--t', clamp(T.d / LEN, 0, 1));
-    });
-    g.at(2200, () => { const px = W * 0.62; g.hand([[px, g.H * 0.62], [px, g.H * 0.6]], 420); });
-    function finish() {
-      g.sfx[first === 'tali' ? 'bark' : 'fanfare']();
-      const [px, py] = [W / 2, H * 0.3];
-      g.fxAt(px, py, ['🎉', '⭐', '✨'], 10, 'spark');
-      g.at(1300, () => {
-        if (first === 'both') { g.popUp('📸', px, py, 1600, 54, 'pop-stay'); g.sfx.chime(); g.say('lucky', 'tgRacePhoto'); } else if (first === 'lucky') g.say('lucky', 'tgRaceWin'); else { g.say('dog', 'tgRaceWin'); g.at(2300, () => g.say('lucky', 'tgRaceLose')); }
-      });
-      g.at(first === 'tali' ? 5000 : 3600, () => g.done(first !== 'tali' ? (bumps + idles <= CLEAN ? 3 : 2) : bumps + idles < 6 ? 2 : 1));
-    }
   },
 };
 
@@ -791,20 +653,22 @@ export function playTogether(game, api) {
       return ms;
     },
     quiet: () => ui.bubble.classList.remove('show'),
-    fly: api.fly, popUp: api.popUp, fxAt: api.fxAt, hearts: api.hearts, skyOf: api.skyOf, photo: api.photo, keepPhoto: api.keepPhoto, peek: api.peek,
+    fly: api.fly, popUp: api.popUp, fxAt: api.fxAt, hearts: api.hearts, skyOf: api.skyOf, now: api.now, photo: api.photo, keepPhoto: api.keepPhoto, peek: api.peek,
     done: (stars) => finish(stars),
   };
+  const cover = watchAway(); // the phone is sideways: the world behind the cover waits, as it does when the app is hidden
   raf = requestAnimationFrame(function frame(ms) {
     if (over) return;
     raf = requestAnimationFrame(frame);
     const dt = clamp(last ? (ms - last) / 1000 : 0.016, 0, 0.05); last = ms;
+    if (cover.away) return;
     for (const f of ticks.splice(0)) if (f(dt) && !over) ticks.push(f);
   });
 
   function finish(stars) {
     if (over) return;
     over = true;
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); cover.stop();
     timers.forEach(clearTimeout); stops.forEach(clearInterval);
     layer.classList.add('tg-out');
     setTimeout(() => layer.remove(), 400);

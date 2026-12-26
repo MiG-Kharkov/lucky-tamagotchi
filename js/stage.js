@@ -34,11 +34,12 @@ export function picture(key, now) {
   return `<svg viewBox="0 0 400 700" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">${inside(s.back)}${inside(s.near)}</svg>`;
 }
 // only a world's sky with its clouds (the running game draws the rest itself)
-export function skyOf(key) {
-  const s = stage(key, { light: 'day', winter: false }), d = new DOMParser().parseFromString(s.back, 'image/svg+xml').documentElement;
+export function skyOf(key, now = { light: 'day', winter: false }) {
+  const s = stage(key, now), d = new DOMParser().parseFromString(s.back, 'image/svg+xml').documentElement;
   d.querySelectorAll('.lay-far, .lay-mid, .lay-near').forEach((e) => e.remove());
   d.setAttribute('preserveAspectRatio', 'xMidYMax slice');
-  return new XMLSerializer().serializeToString(d);
+  // names of its own: the scene under the game has the same gradients in another light, and the first one on the page wins
+  return new XMLSerializer().serializeToString(d).replace(/\bid="([^"]+)"/g, `id="$1-${now.light}"`).replace(/url\((?:&quot;|")?#([^)"&]+)(?:&quot;|")?\)/g, `url(#$1-${now.light})`);
 }
 // a small picture of a place for the collection (img/thumbs, made by tools/render/thumbs.mjs)
 // in winter the garden's picture has its snow too: the tile must look like the place she comes to

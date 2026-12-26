@@ -6,7 +6,8 @@
 import { core, hud, multOf, broken, playSfx, clamp, rnd, pickW, one, peek } from './arcade.js';
 import { image } from './gamekit.js';
 import { SPRITES } from './sprites.js';
-import { lane, band, path, runner, shadow as shade, canRun } from './lane.js';
+import { air, visitor } from './season.js';
+import { lane, lanePics, band, path, runner, shadow as shade, canRun } from './lane.js';
 
 // speed in units a second (a screen is 760 units high); dense: how close things come
 const LEVEL = { easy: { secs: 75, speed: [225, 300], dense: 0.8 }, normal: { secs: 90, speed: [265, 370], dense: 1 }, hard: { secs: 105, speed: [305, 445], dense: 1.2 } };
@@ -18,22 +19,28 @@ const THING = {
 };
 const BY_LAND = { meadow: ['log', 'rock', 'hay', 'stump', 'puddle'], sand: ['sandcastle', 'rock', 'log', 'puddle'], snow: ['snowpile', 'snowpile', 'snowlog'], candy: ['gumdrop', 'gumdrop', 'swissroll'], moon: ['moonrock', 'moonrock', 'moonrock'] };
 for (const l in BY_LAND) BY_LAND[l] = BY_LAND[l].map((id) => (SPRITES.run?.[id] ? id : 'log'));
-const FOOD = [{ e: '🥕', pts: 5, w: 6 }, { e: '🍓', pts: 10, w: 2 }];
+// the common one is the season's (ctx.skin.item): it looks different, it is worth the same
+const FOODS = (item) => [{ e: item, common: 1, pts: 5, w: 6 }, { e: '🍓', pts: 10, w: 2 }];
 // who flies towards him in each land (two frames: wings up and down), and the emoji till it is rendered
 const FLYER = { meadow: '🐝', sand: '🕊️', snow: '🐦', candy: '🧁', moon: '🛸' };
 const STAR = { e: '⭐', pts: 15 };
 
+const PICS = [...Object.keys(THING), 'mushroom', 'burrow', 'pad-cloud', 'pad-leaf', 'pad-cookie', 'pad-star', ...Object.keys(FLYER).flatMap((l) => [`fly-${l}-0`, `fly-${l}-1`])].filter((k) => SPRITES.run?.[k]);
+// the worlds he can run through, the one where he is now first; how they look in this season
+const worldsOf = (ctx) => { const all = (ctx.worlds || []).filter(canRun), first = all.includes(ctx.key) ? ctx.key : all[0] || 'garden'; return [first, ...all.filter((k) => k !== first)]; };
+const nowOf = (ctx) => ({ winter: ctx.winter, light: ctx.skin.light || 'day' });
+export const runPics = (ctx) => [...['lucky', 'tali', ...PICS].map((n) => `img/run/${n}.webp`), ...lanePics(worldsOf(ctx)[0], nowOf(ctx))];
+
 export function run(ctx) {
-  const lv = LEVEL[ctx.level] || LEVEL.normal, game = {}, A = core(ctx, game);
-  const pic = {}; for (const n of [...Object.keys(THING), 'mushroom', 'burrow', 'pad-cloud', 'pad-leaf', 'pad-cookie', 'pad-star', ...Object.keys(FLYER).flatMap((l) => [`fly-${l}-0`, `fly-${l}-1`])].filter((k) => SPRITES.run?.[k])) pic[n] = image(`img/run/${n}.webp`);
+  const lv = LEVEL[ctx.level] || LEVEL.normal, game = {}, A = core(ctx, game), FOOD = FOODS(ctx.skin.item), airy = air(A, ctx), V = visitor(A, ctx);
+  const pic = Object.fromEntries(PICS.map((n) => [n, image(`img/run/${n}.webp`)]));
   const lucky = image('img/run/lucky.webp'), tali = image('img/run/tali.webp');
   const FRAME = Object.fromEntries(['run0', 'run1', 'run2', 'run3', 'run4', 'run5', 'run6', 'run7', 'jump', 'fall', 'glide', 'slide', 'oops', 'cheer'].map((n, i) => [n, i]));
   const worldEl = ctx.stage.parentNode.querySelector('.game-world');
   // the worlds of this run: where he is now first, then others she has seen
-  const all = (ctx.worlds || []).filter(canRun), first = all.includes(ctx.key) ? ctx.key : all[0] || 'garden';
-  const route = [first, ...all.filter((k) => k !== first).sort(() => Math.random() - 0.5)].slice(0, 4);
-  const scenes = {};
-  const scene = (k) => (scenes[k] ||= { ...lane(k), sky: ctx.skyOf(k) });
+  const [first, ...others] = worldsOf(ctx), route = [first, ...others.sort(() => Math.random() - 0.5)].slice(0, 4);
+  const now = nowOf(ctx), scenes = {};
+  const scene = (k) => (scenes[k] ||= { ...lane(k, now), sky: ctx.skyOf(k, now) });
   let leg = 0, S = scene(route[0]); if (route[1]) scene(route[1]);
   let u = 1, VW = 390, gy = 0, dist = 0, things = [], made = 420, points = 0, combo = 0, hold = false, startY = 0, startT = 0, ended = false, lastTick = 0, wipe = null, legAt = 0, cheer = 0, boneAt = rnd(16, 24);
   const P = { y: 0, vy: 0, jumps: 0, glide: 0, slide: 0, stun: 0, step: 0, ground: true, wet: 0, trail: [], dust: 0 }, T = { on: 0, x: -200 };
@@ -42,7 +49,11 @@ export function run(ctx) {
   const G = () => (S.moon ? 1150 : 2050);
   const PX = () => VW * 0.25;
   game.resize = () => { u = A.H / 760; VW = A.W / u; gy = A.H * 0.8; };
-  function setSky() { if (worldEl) worldEl.innerHTML = S.sky; }
+  // the sky behind the canvas. The next world's is laid under it, all but unseen, a few seconds before he gets there, so its
+  // pictures are ready when the burrow opens
+  const skies = {};
+  const layIn = (k, on) => { if (!worldEl) return; const d = (skies[k] ||= Object.assign(document.createElement('div'), { className: 'run-sky', innerHTML: scene(k).sky })); d.style.opacity = on ? 1 : 0.004; if (!d.isConnected) worldEl.appendChild(d); };
+  function setSky() { if (!worldEl) return; layIn(S.key, true); for (const d of [...worldEl.childNodes]) if (d !== skies[S.key]) d.remove(); }
 
   // ---- what comes next: little ready-made stretches, so that every one can be run
   const put = (x, o) => things.push({ x, y: 0, ...o });
@@ -78,7 +89,7 @@ export function run(ctx) {
   game.up = () => { hold = false; P.glide = 0; };
   const sx = (x) => (x - dist) * u, sy = (y) => gy - y * u;
   const puff = (n) => A.burst(PX() * u - 20 * u, gy - P.y * u, ['#ffffff', '#EDE3D2'], n, { speed: 70, size: 16, life: 0.4, gravity: 60 });
-  peek(() => ({ kind: 'run', A, P, T, things, points, dist, leg, route, px: PX(), jump, slide: () => { P.slide = 0.75; }, hold: (v) => { hold = v; } }));
+  peek(() => ({ kind: 'run', A, V, P, T, things, points, dist, leg, route, px: PX(), jump, slide: () => { P.slide = 0.75; }, hold: (v) => { hold = v; } }));
 
   function bump() { P.stun = 0.8; combo = broken(A, combo, PX() * u, sy(P.y + 175)); points = Math.max(0, points - 10); A.float(PX() * u, sy(P.y + 130), '−10', '#FF9C9C', 26); A.shake = 0.22; playSfx(ctx, 'bonk'); }
   function take(t, byTali) {
@@ -96,7 +107,9 @@ export function run(ctx) {
   game.frame = (dt) => {
     const { g, W, H } = A, left = total - A.t, x0 = PX();
     // through the burrow: a dark ring closes on him and opens in the next world
-    if (wipe) { wipe.t += dt; if (!wipe.swapped && wipe.t > 0.42) { wipe.swapped = true; leg++; S = scene(route[leg]); if (route[leg + 1]) scene(route[leg + 1]); setSky(); things = [{ x: dist + x0 + 10, y: 0, burrow: true, w: 0, h: 0, done: true }]; made = dist + VW * 0.95; P.y = 0; P.vy = 0; A.float(W / 2, H * 0.3, ctx.nameOf(S.key), '#FFFFFF', 34); playSfx(ctx, 'magic'); } if (wipe.t > 1) wipe = null; }
+    if (wipe) { wipe.t += dt; if (!wipe.swapped && wipe.t > 0.42) { wipe.swapped = true; leg++; S = scene(route[leg]); if (route[leg + 1]) scene(route[leg + 1]); setSky(); things = [{ x: dist + x0 + 10, y: 0, burrow: true, w: 0, h: 0, done: true }]; made = dist + VW * 0.95; P.y = 0; P.vy = 0; if (leg === 1) V.show(); A.float(W / 2, H * 0.3, ctx.nameOf(S.key), '#FFFFFF', 34); playSfx(ctx, 'magic'); } if (wipe.t > 1) wipe = null; }
+    if (route[leg + 1] && !skies[route[leg + 1]] && A.t > (leg + 1) * legLen - 4) layIn(route[leg + 1], false);
+    if (route.length === 1 && A.t > total * 0.45) V.show();
     const v = wipe && !wipe.swapped ? 40 : speed();
     dist += v * dt; build();
     P.stun -= dt; P.wet -= dt; P.slide -= dt; cheer -= dt; T.on = Math.max(0, T.on - dt);
@@ -130,7 +143,7 @@ export function run(ctx) {
     // ---- the picture: the world far behind slides slowly, the field quicker, the path under him at full speed
     g.clearRect(0, 0, W, H);
     const off = dist * u;
-    band(g, S, 'far', W, H, off, 0.1); band(g, S, 'ground', W, H, off, 0.32);
+    band(g, S, 'far', W, H, off, 0.1); V.draw(dt); airy(dt); band(g, S, 'ground', W, H, off, 0.32);
     path(g, S, W, H, u, gy, off);
     const draw = (im, x, base, w, lift = 0) => { if (im?.complete && im.naturalWidth) { const h = w * im.naturalHeight / im.naturalWidth; g.drawImage(im, x - w / 2, base - h + lift, w, h); return true; } return false; };
     const shadow = (...a) => shade(g, ...a);
@@ -138,7 +151,7 @@ export function run(ctx) {
       const x = sx(t.x); if (x < -260 || x > W + 260) continue;
       if (t.burrow) { if (!draw(pic.burrow, x, gy + 8 * u, 230 * u)) { g.fillStyle = '#5B8E3E'; g.beginPath(); g.ellipse(x, gy, 110 * u, 150 * u, 0, Math.PI, 0); g.fill(); g.fillStyle = '#1D120C'; g.beginPath(); g.ellipse(x, gy, 48 * u, 86 * u, 0, Math.PI, 0); g.fill(); } } else if (t.pad) { const im = pic[t.pad]; if (im.complete && im.naturalWidth) { const w = (t.w + 26) * u, h = w * im.naturalHeight / im.naturalWidth; g.drawImage(im, x - w / 2, sy(t.y) - h * 0.24 + Math.sin(A.t * 2 + t.x) * 2, w, h); } else { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, sy(t.y) + 9 * u, t.w / 2 * u, 12 * u, 0, 0, 7); g.fill(); } } else if (t.spring) { t.hit = Math.max(0, (t.hit || 0) - dt * 3); g.save(); g.translate(x, gy + 6 * u); g.scale(1 + t.hit * 0.15, 1 - t.hit * 0.22); if (!draw(pic.mushroom, 0, 0, 96 * u)) A.emoji('🍄', 0, -30 * u, 70 * u); g.restore(); } else if (t.bee) { const y = sy(t.y + 20 + Math.sin(A.t * 6 + t.x) * 5); shadow(x, gy + 6 * u, 18 * u, 0.15); const f = pic[`fly-${S.land}-${Math.floor(A.t * 9 + t.x) % 2}`]; if (f?.complete && f.naturalWidth) { const w = 60 * u, h = w * f.naturalHeight / f.naturalWidth; g.drawImage(f, x - w / 2, y - h / 2, w, h); } else A.emoji(FLYER[S.land], x, y, 46 * u, { sx: S.land === 'meadow' ? -1 : 1 }); } else if (t.id) { if (!t.wet) shadow(x, gy + 5 * u, t.pic * 0.46 * u); if (!draw(pic[t.id], x, gy + (t.wet ? 12 : 9) * u, t.pic * u)) { g.fillStyle = t.wet ? '#7FC4F2' : '#8A6A50'; g.fillRect(x - t.w / 2 * u, gy - t.h * u, t.w * u, t.h * u + 4); } }
     }
-    for (const t of things) if ((t.food || t.bone) && !t.done) { const x = sx(t.x), y = sy(t.y) + Math.sin(A.t * 4 + t.x * 0.03) * 3; if (x > -40 && x < W + 40) { if (!t.food || t.food.pts > 10) { const q = g.createRadialGradient(x, y, 3, x, y, 30 * u); q.addColorStop(0, 'rgba(255, 236, 150, .85)'); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 30 * u, 0, 7); g.fill(); } A.emoji(t.food ? t.food.e : '🦴', x, y, (t.food ? 34 : 46) * u); } }
+    for (const t of things) if ((t.food || t.bone) && !t.done) { const x = sx(t.x), y = sy(t.y) + Math.sin(A.t * 4 + t.x * 0.03) * 3; if (x > -40 && x < W + 40) { if (!t.food || t.food.pts > 10) { const q = g.createRadialGradient(x, y, 3, x, y, 30 * u); q.addColorStop(0, 'rgba(255, 236, 150, .85)'); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 30 * u, 0, 7); g.fill(); } A.emoji(t.food ? t.food.e : '🦴', x, y, (t.food ? 34 : 46) * u, { outline: !!t.food?.common && ctx.skin.item !== '🥕' }); } }
     // Tali behind, over the same jumps a moment later
     P.trail.push([dist, P.y]); while (P.trail.length > 2 && P.trail[1][0] < dist - 125) P.trail.shift();
     if (T.on > 0 || T.x > -200) { const to = T.on > 0.6 ? x0 - 112 : -260; T.x += (to - T.x) * Math.min(1, dt * 3); const y = P.trail[0][1], fr = y > 8 ? 6 : Math.floor(dist / 26) % 6, c = 128 * u; shadow(T.x * u, gy + 6 * u, 34 * u, 0.2); if (!runner(g, tali, fr, T.x * u, sy(y) + 8 * u, c)) A.emoji('🐶', T.x * u, sy(y) - 36 * u, 70 * u); }

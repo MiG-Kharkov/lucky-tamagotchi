@@ -4,6 +4,7 @@
 //   hop(ctx) → { stop() → points, cleanup() }; ctx.finish(points) when the Moon is reached or the time is up
 import { core, hud, multOf, broken, swipeHand, powerWord, playSfx, clamp, rnd, pickW, peek } from './arcade.js';
 import { bake, paint, image } from './gamekit.js';
+import { air as specks, visitor } from './season.js';
 
 // tall: how many screens up the Moon is; secs: the time for it; gap: how far apart the pads are; bad: rain clouds
 const LEVEL = {
@@ -22,22 +23,26 @@ export const ZONES = [
 // where on its picture he stands (img/run/atlas.json)
 const STAND = { cloud: 0.3, leaf: 0.56, cookie: 0.33, cracked: 0.21, star: 0.41, balloons: 0.86, mush: 0.075, moon: 0.065 };
 export const HOP_LINES = { moon: ['Мы на Луне! Ура!', 'We are on the Moon! Hooray!'], caught: ['Тали поймал меня!', 'Tali caught me!'] };
-const ITEMS = [{ e: '🥕', pts: 5, w: 6 }, { e: '🍓', pts: 10, w: 2.5 }, { e: '⭐', pts: 15, w: 1.4 }];
+const ITEMS = (item) => [{ e: item, common: 1, pts: 5, w: 6 }, // the common one is the season's
+  { e: '🍓', pts: 10, w: 2.5 }, { e: '⭐', pts: 15, w: 1.4 }];
 const hex = (c) => (c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number));
 const mix = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`; };
 const soft = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
+const PADS = ['cloud', 'leaf', 'cookie', 'cracked', 'star', 'balloons'], AIR = [0, 1, 2].map((i) => `img/garden-day/cloud${i}.webp`), PLANETS = [0, 1, 2, 3].map((i) => `img/space-day/planet${i}.webp`), UP = ['img/run/moontop.webp', 'img/space-day/nebula.webp', 'img/spaceMoon-day/myflag.webp'];
+export const hopPics = () => [...PADS.map((k) => `img/run/pad-${k}.webp`), 'img/run/mushroom.webp', ...AIR, ...PLANETS, ...UP];
+
 export function hop(ctx) {
   const lv = LEVEL[ctx.level] || LEVEL.normal;
   const game = {};
-  const A = core(ctx, game);
+  const A = core(ctx, game), FOOD = ITEMS(ctx.skin.item), airy = specks(A, ctx), V = visitor(A, ctx);
   const world = ctx.stage.parentNode.querySelector('.game-world');
   const top0 = (getComputedStyle(document.querySelector('#app')).getPropertyValue('--sky-top').trim().match(/^#[0-9a-f]{6}$/i) || [null])[0]; // the colour its sky ends with
   const me = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), sad: bake(ctx.svgSad) };
-  const pads = Object.fromEntries(['cloud', 'leaf', 'cookie', 'cracked', 'star', 'balloons'].map((k) => [k, image(`img/run/pad-${k}.webp`)]));
+  const pads = Object.fromEntries(PADS.map((k) => [k, image(`img/run/pad-${k}.webp`)]));
   const mush = image('img/run/mushroom.webp');
-  const air = [0, 1, 2, 0].map((i) => image(`img/garden-day/cloud${i}.webp`)), planets = [0, 1, 2, 3].map((i) => image(`img/space-day/planet${i}.webp`));
-  const moon = image('img/run/moontop.webp'), nebula = image('img/space-day/nebula.webp'), flag = image('img/spaceMoon-day/myflag.webp');
+  const air = [...AIR, AIR[0]].map(image), planets = PLANETS.map(image);
+  const [moon, nebula, flag] = UP.map(image);
   const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: rnd(0.6, 1.9), d: rnd(0.04, 0.16), ph: rnd(0, 6) }));
   // y goes up from the grass, in screens (1 = the height of the screen)
   const P = { x: 0.5, y: 0, vy: 0, vx: 0, size: 100, face: 0, sad: 0, squash: 0, lift: 0, magnet: 0 };
@@ -62,7 +67,7 @@ export function hop(ctx) {
       if (kind === 'cookie') list.push({ kind: k > 0.55 ? 'star' : 'cloud', x: clamp(x + (x > 0.5 ? -0.42 : 0.42), 0.14, 0.86), y: made + 0.03, x0: 0, ph: 0, w: 0.26 * lv.pad, dip: 0 });
       const r = Math.random();
       if (kind === 'mush' || kind === 'balloons') for (let i = 0; i < 6; i++) things.push({ e: '⭐', pts: 15, x: clamp(x + Math.sin(i * 0.7) * 0.1, 0.1, 0.9), y: made + 0.24 + i * 0.12 });
-      else if (r < 0.62) { const it = pickW(ITEMS), n = r < 0.18 ? 3 : 1; for (let i = 0; i < n; i++) things.push({ ...it, x: clamp(x + (i - (n - 1) / 2) * 0.14, 0.08, 0.92), y: made + 0.13 + (n > 1 && i === 1 ? 0.04 : 0) }); }
+      else if (r < 0.62) { const it = pickW(FOOD), n = r < 0.18 ? 3 : 1; for (let i = 0; i < n; i++) things.push({ ...it, x: clamp(x + (i - (n - 1) / 2) * 0.14, 0.08, 0.92), y: made + 0.13 + (n > 1 && i === 1 ? 0.04 : 0) }); }
       else if (r < 0.62 + 0.09 * lv.bad && k > 0.12) things.push({ bad: true, e: k > 0.55 ? '☄️' : '⛈️', x: clamp(1 - x, 0.12, 0.88), y: made + 0.1, x0: clamp(1 - x, 0.2, 0.8), ph: rnd(0, 6) });
       else if (r > 0.965) things.push({ power: 'magnet', e: '🧲', x, y: made + 0.16 });
       made += rnd(...lv.gap) * (1 + k * 0.16);
@@ -71,7 +76,7 @@ export function hop(ctx) {
     if (!last && made >= TOP - 0.45) { last = true; list.push({ kind: 'mush', x: 0.5, y: list[list.length - 1].y + 0.21, x0: 0.5, ph: 0, w: 0.42, dip: 0 }); }
   }
   const bounce = (v, face = 0.35) => { P.vy = v; P.squash = 1; P.face = face; };
-  peek(() => ({ kind: 'hop', A, P, list, things, points, goal: (x) => { goal = x; }, cam, top: TOP, falls }));
+  peek(() => ({ kind: 'hop', A, V, P, list, things, points, goal: (x) => { goal = x; }, cam, top: TOP, falls }));
 
   function sky(k) {
     const { g, W, H } = A;
@@ -136,7 +141,7 @@ export function hop(ctx) {
     }
     // ---- what he meets
     const zoneNow = ZONES.filter((z) => k >= z.at).length - 1;
-    if (zoneNow > zone) { zone = zoneNow; points += 20; ctx.speak?.(ZONES[zone].say); playSfx(ctx, 'magic'); }
+    if (zoneNow > zone) { zone = zoneNow; points += 20; ctx.speak?.(ZONES[zone].say); playSfx(ctx, 'magic'); if (zone === 2) V.show(); }
     for (const t of things) {
       if (t.done) continue;
       if (t.tali) { t.life -= dt; if (t.life < 0) t.done = true; continue; }
@@ -163,7 +168,7 @@ export function hop(ctx) {
 
     // ---- the picture
     g.clearRect(0, 0, W, H);
-    sky(clamp(cam / TOP, 0, 1));
+    sky(clamp(cam / TOP, 0, 1)); V.draw(dt); airy(dt);
     if (cam > TOP - 1.7 && moon.complete && moon.naturalWidth) {
       const s = Math.max(W, H * 0.6) * 1.12, h0 = s * moon.naturalHeight / moon.naturalWidth, y = py(TOP) - h0 * STAND.moon;
       const q = g.createRadialGradient(W / 2, y + s * 0.6, s * 0.4, W / 2, y + s * 0.6, s * 0.95); q.addColorStop(0, '#FFF6D566'); q.addColorStop(1, '#FFF6D500'); g.fillStyle = q; g.fillRect(0, 0, W, H);
@@ -190,7 +195,7 @@ export function hop(ctx) {
       const y = py(t.y); if (y < -60 || y > H + 60) continue;
       if (t.tali) { const im = pads.cloud, w = wpx * 0.36, up = Math.sin(Math.min(1, (1.5 - t.life) * 3) * Math.PI / 2) * 20; if (im.complete && im.naturalWidth) g.drawImage(im, px(t.x) - w / 2, y + 26 - up, w, w * im.naturalHeight / im.naturalWidth); A.emoji('🐶', px(t.x), y + 14 - up, 54, { alpha: clamp(t.life * 3, 0, 1) }); continue; }
       if (t.pts > 10) { const q = g.createRadialGradient(px(t.x), y, 3, px(t.x), y, 32); q.addColorStop(0, 'rgba(255, 236, 150, .8)'); q.addColorStop(1, 'rgba(255, 236, 150, 0)'); g.fillStyle = q; g.beginPath(); g.arc(px(t.x), y, 32, 0, 7); g.fill(); }
-      A.emoji(t.e, px(t.x), y + Math.sin(A.t * 3 + t.x * 9) * 3, t.bad ? 54 : 36, { rot: Math.sin(A.t * 2 + t.y * 5) * 0.12 });
+      A.emoji(t.e, px(t.x), y + Math.sin(A.t * 3 + t.x * 9) * 3, t.bad ? 54 : 36, { rot: Math.sin(A.t * 2 + t.y * 5) * 0.12, outline: !!t.common });
     }
     // Lucky: long on the way up, round when he lands
     const im = P.sad > 0 ? me.sad : P.face > 0 || landed || P.lift > 0 ? me.happy : me.ok, s = P.size, x = px(P.x), y = py(P.y) + 3;

@@ -8,17 +8,20 @@ the phone only shows pictures: real fur, grass and light, and nothing to compute
 | `kit.py` | the 200×210 sheet of the characters, studio light, melted shapes (`blob`), painted skin, fur |
 | `world.py` | the 800×980 picture of a world, its light (day, dusk, night, snow, snownight), grass, trees, clouds, scatter |
 | `bunny.py`, `tali.py` | the two characters, a layer for each part that moves |
-| `worlds/<id>.py` | one world each |
+| `worlds/<id>.py` | one world each (`hideout.py`: Lucky's hideout, the room of the tricky games, one picture) |
 | `icons.py`, `decor.py`, `holidays.py`, `care.py` | the icons, her decorations, the holidays' things, the tub and the nest |
 | `wear_head.py`, `wear_body.py` | what Lucky wears and holds; the name of a picture says where it goes (`js/wear3d.js`) |
 | `games.py`, `games_run.py`, `who.py` | pieces of the games: the runner's Lucky and ground, pads, the bunnies of Who's Who? |
+| `games_props.py`, `games_layers.py`, `games_items.py` | bubbles, cookies and the ice pond; the layers, stand and hook of the cake tower; seasonal things as icons |
+| `games_new.py`, `games_ninja.py`, `games_skate.py` | the animals of the games (friends, the flying hedgehog, the carrot thieves); Lucky the ninja and Lucky on the ice, made from the runner's Lucky (`games_run.py`); taken in with `take.mjs` |
 | `run.sh` | renders, one Blender at a time: `BLENDER=… ./run.sh worlds/garden.py /tmp/g day 0.75 24` |
 | `preview.mjs` | the layers put together: `LUCKY=1 node preview.mjs /tmp/g /tmp/g.png` |
 | `pack.mjs` | takes the layers into the game: `node pack.mjs garden-day /tmp/g` → `img/garden-day/`, `js/sprites.js` |
+| `take.mjs` | takes single pieces of the games in: `node take.mjs /tmp/out [names]` → `img/games/`, `js/sprites.js` |
 | `grade.mjs` | dusk and night made from the day's pictures, for a world whose own aren't rendered |
 | `thumbs.mjs` | the small pictures of the worlds in the Collection (only the world: words, buttons and guests are hidden) |
 | `softedge.mjs` | melts the straight side of a cloud that the edge of the picture has cut |
-| `holes.mjs` | fills the black left on the ground under the things that stand on it (the running and holiday games draw the ground alone); it belongs to the worlds she can run through: `img/<world>-day/ground.webp` |
+| `holes.mjs` | fills the black left on the ground under the things that stand on it (the running games draw the ground alone); it belongs to the worlds she can run through: `img/<world>-day/ground.webp`. For an evening picture say how dark a hole is and where to look: `--dark=34 --min=60 "--in=x0,y0,x1,y1;…"`, or real shadows are filled too |
 | `appicon.mjs` | the app's icon and the bunny of the waking-up screen, from Lucky as the game draws him |
 
 ## A world

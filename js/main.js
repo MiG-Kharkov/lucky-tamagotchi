@@ -28,8 +28,10 @@ import { createComics } from './comics.js';
 import { MIND, SIGNS, STORIES } from './mindlines.js';
 import { sfx, unlockAudio, setSound, setVoice, stopSpeech, speak, soundStatus, testSound } from './sound.js';
 import { REPLY, ASKS, MOOD_OPTS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from './dialogs.js';
-import { GAMES, HOLIDAY_GAMES, openGame } from './game.js';
-import { BRAIN_GAMES, BRAIN_CSS } from './brain.js';
+import { GAMES, GAMES_CSS, ARCADE, TRICKY, MEMORY, openGame } from './game.js';
+import { OLD_GAMES } from './oldgames.js';
+import { skinOf } from './season.js';
+import { TRICKY_CSS } from './tricky.js';
 import { HOWTO_CSS } from './howto.js';
 import { createAntics, gestures, DOUBLE_MS } from './antics.js';
 import { createTricks } from './tricks.js';
@@ -37,7 +39,7 @@ import { speechText } from './voicekey.js';
 import { EVENTS, EVENT_BY_ID, eventOn, eventPreview, holidayOnly, justPassed } from './events.js';
 
 // the worlds after level 30 bring their own animations
-document.head.insertAdjacentHTML('beforeend', `<style id="zone-css">${MODULES.map((z) => z.css || '').join('\n')}\n${TALI_CSS}\n${BRAIN_CSS}\n${HOWTO_CSS}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style id="zone-css">${MODULES.map((z) => z.css || '').join('\n')}\n${TALI_CSS}\n${TRICKY_CSS}\n${HOWTO_CSS}\n${GAMES_CSS}</style>`);
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -3490,34 +3492,42 @@ function gameRound(now = Date.now()) {
 }
 const roundNote = () => { if (!strict()) return ''; const { left, nextAt } = gameRound(); return left ? tr('gamesLeft', { n: left }) : `⏳ ${tr('roundNext', { time: fmtTime(nextAt) })}`; };
 
+// the season of the arcade games: the holiday that is on, or the time of the year
+const seasonNow = () => (EV && EV.stage >= 3 ? EV.id : null);
+
 function openPlay() {
   const { left } = gameRound(), can = left > 0;
   if (!can) say(P('noGames'));
-  const note = roundNote();
-  // the three big games first, each with a picture; while a holiday is on, its own games are above them
-  const holiday = EV && EV.stage >= 3 && HOLIDAY_GAMES[EV.id] || [], all = [...holiday, ...GAMES, ...BRAIN_GAMES];
-  const best = (g) => { const b = bestPoints(g.id); return b ? `<i class="gi-best">🏆 ${b}</i>` : ''; };
-  const item = (g, off, art = '') => `<button class="game-item${art ? ` game-big gb-${g.id}` : ''}" data-id="${g.id}" ${off ? 'disabled' : ''}>
-      ${art || `<span class="gi-emoji">${icon(g.icon, g.emoji)}</span>`}<span class="gi-text"><b>${tr('g_' + g.id)}</b><small>${tr('g_' + g.id + '_hint')}</small></span>${g.target ? best(g) : ''}</button>`;
-  const me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
-  const ART = {
-    run: `<i class="gb-far"></i><i class="gb-path"></i><i class="gb-runner"></i>`,
-    hop: `<i class="gb-moon"></i><i class="gb-pad p0"></i><i class="gb-pad p1"></i>${me('laugh')}`,
-    dig: `<i class="gb-tun"></i>${icon('carrot', '🥕')}${icon('gem', '💎')}${me('happy')}`,
+  const note = roundNote(), skin = skinOf(seasonNow()), me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
+  const item = (g, off) => {
+    const b = bestPoints(g.id), art = (g.card || CARD[g.id] || (() => `<i class="gi-emoji">${icon(g.icon, g.emoji)}</i>`))(me, skin);
+    return `<button class="game-item game-big gb-${g.id}" data-id="${g.id}" ${off ? 'disabled' : ''}>${art}<span class="gi-text"><b>${tr('g_' + g.id)}</b></span>${b ? `<i class="gi-best">🏆 ${b}</i>` : ''}</button>`;
   };
-  const html = `${note ? `<p class="muted center">${note}</p>` : ''}${holiday.length ? `<p class="center g-holi-head">${EV.icon} ${tr('holidayGames')}</p><div class="game-list">${holiday.map((g) => item(g, !can)).join('')}</div>` : ''}
-    <div class="game-list big-list">${GAMES.filter((g) => ART[g.id]).map((g) => item(g, !can, ART[g.id])).join('')}</div>
-    <div class="game-list">${GAMES.filter((g) => !ART[g.id]).map((g) => item(g, !can)).join('')}</div>
-    <button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
-    <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button>
-    <p class="center g-brain-head">🧠 <b>${tr('brainGames')}</b> · ${tr('brainFree')}</p>
-    <div class="game-list brain-list">${BRAIN_GAMES.map((g) => item({ ...g, target: 1 }, false)).join('')}</div>`;
-  openSheet((holiday.length ? '' : '🎈 ') + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
+  // what she won in games that are here no more
+  const old = Object.entries(OLD_GAMES).map(([id, [e, ru, en]]) => ({ e, name: L([ru, en]), b: bestPoints(id) })).filter((x) => x.b);
+  const html = `${note ? `<p class="muted center">${note}</p>` : ''}
+    <h3 class="g-shelf">${tr('shelfArcade')}${skin.holiday ? `<i class="g-ribbon">${skin.icon} ${L(EV.name)}</i>` : ''}</h3>
+    <div class="game-list">${ARCADE.map((g) => item(g, !can)).join('')}</div>
+    <h3 class="g-shelf">${tr('shelfTricky')}<small>${tr('trickyFree')}</small></h3>
+    <div class="game-list">${[...TRICKY, ...MEMORY].map((g) => item(g, false)).join('')}</div>
+    <h3 class="g-shelf">${tr('shelfTogether')}</h3>
+    <div class="game-list wide-list"><button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
+    <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button></div>
+    ${old.length ? `<details class="g-old"><summary>🏆 ${tr('oldRecords')} · ${old.length}</summary><ul>${old.map((x) => `<li><span>${x.e} ${x.name}</span><b>${x.b}</b></li>`).join('')}</ul></details>` : ''}`;
+  openSheet('🎈 ' + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     if (b.dataset.tali) { b.onclick = () => { sfx.tap(); closeSheet(); callTali(); }; return; }
     if (b.dataset.comics) { b.onclick = () => { sfx.tap(); comics.open(); }; return; }
-    b.onclick = () => { sfx.tap(); closeSheet(); startGame(all.find((g) => g.id === b.dataset.id)); };
+    b.onclick = () => { sfx.tap(); closeSheet(); startGame(GAMES.find((g) => g.id === b.dataset.id)); };
   }));
 }
+// the pictures of the games that don't bring their own (card, in their files)
+const CARD = {
+  run: () => `<i class="gb-far"></i><i class="gb-path"></i><i class="gb-runner"></i>`,
+  hop: (me) => `<i class="gb-moon"></i><i class="gb-pad p0"></i><i class="gb-pad p1"></i>${me('laugh')}`,
+  dig: (me) => `<i class="gb-tun"></i>${icon('carrot', '🥕')}${icon('gem', '💎')}${me('happy')}`,
+  memory: () => ['', '🥕', '', '🌸', '🥕', ''].map((e) => `<i class="gb-mc${e ? ' on' : ''}">${e || '🐾'}</i>`).join(''),
+  simon: () => ['#FF7AB8', '#9B7BFF', '#FFD23F', '#4CD37B'].map((c, i) => `<i class="gb-pd p${i}" style="--c:${c}">${['🌸', '🦋', '⭐', '🍀'][i]}</i>`).join(''),
+};
 
 // While a game, a mission or sleep fills the screen, the scene under it is hidden (and its animations aren't drawn)
 const cover = (on) => document.body.classList.toggle('covered', on);
@@ -3538,8 +3548,10 @@ const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jung
 // stands in until there is a new one
 const bestPoints = (id) => { const top = (o) => Math.max(0, ...Object.entries(o).filter(([k]) => k.startsWith(id + ':')).map(([, v]) => v)); return top(S.games.best) || top(S.games.was); };
 function startGame(game) {
-  if (S.pet.energy < (game.brain ? 10 : 22)) { say(fresh(LUCKY.gameTired)); openCare('nest'); return; }
-  if (S.pet.hunger < 25) { setTemp('sad', 1500); say(fresh(LUCKY.gameRefuse)); openCare('feed'); return; }
+  // the arcade games are a run for Lucky too: tired or hungry, he asks for his nest or his bowl first. The others are always open
+  const tired = () => !game.free && S.pet.energy < 22, hungry = () => !game.free && S.pet.hunger < 25;
+  if (tired()) { say(fresh(LUCKY.gameTired)); openCare('nest'); return; }
+  if (hungry()) { setTemp('sad', 1500); say(fresh(LUCKY.gameRefuse)); openCare('feed'); return; }
   leaveMain('game');
   antics.clearProps();
   ui.overlay.className = 'overlay show game-ov';
@@ -3549,7 +3561,7 @@ function startGame(game) {
     svgOk: luckyPic({ face: 'ok', wear: S.wear }),
     svgHappy: luckyPic({ face: 'laugh', wear: S.wear }),
     svgSad: luckyPic({ face: 'sad', wear: S.wear }),
-    world: picture(sceneKey(), lightNow()), key: sceneKey(), // they play where he is now
+    world: picture(sceneKey(), lightNow()), key: sceneKey(), event: seasonNow(), winter: !!lightNow().winter, // they play where he is now
     worlds: RUN_WORLDS.filter((k) => S.worldsSeen.includes(k) || (k === 'spaceMoon' && S.worldsSeen.includes('space'))), skyOf,
     nameOf: (k) => (k === 'spaceMoon' ? tr('theMoon') : L(PLACES.find((p) => p.id === k)?.name || ['', ''])),
     at: (lv) => S.games.at?.[game.id + ':' + lv] || 0, keepAt: (lv, n) => { (S.games.at ||= {})[game.id + ':' + lv] = n; st.save(S); },
@@ -3565,16 +3577,18 @@ function startGame(game) {
     keepStars: (lv, n) => { const k = game.id + ':' + lv; if (n > (S.games.stars[k] || 0)) { S.games.stars[k] = n; st.save(S); } },
     wasOf: (lv) => S.games.was[game.id + ':' + lv] || 0,
     // how many more she may play now (null: as many as she likes); none when Lucky has to rest, eat or sleep first
-    gamesLeft: () => (S.pet.hunger < 25 || S.pet.energy < (game.brain ? 10 : 22) || (strict() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.brain || !strict() ? null : gameRound().left),
-    whyNot: () => (S.pet.hunger < 25 ? '🥕 ' + tr('gHungry') : S.pet.energy < (game.brain ? 10 : 22) ? '🪺 ' + tr('gTired') : ''),
+    gamesLeft: () => (tired() || hungry() || (strict() && (S.session.activeMs >= S.settings.sessionMin * 60e3 || dayDone() || st.isAsleep(S, Date.now()))) ? 0 : game.free || !strict() ? null : gameRound().left),
+    whyNot: () => (hungry() ? '🥕 ' + tr('gHungry') : tired() ? '🪺 ' + tr('gTired') : ''),
     onLevel: (lv) => { S.games.level[game.id] = lv; st.save(S); },
     onRecord: (lv, pts) => { const k = game.id + ':' + lv; if (pts <= (S.games.best[k] || 0)) return false; S.games.best[k] = pts; st.save(S); return true; },
     onCancel: closeGame,
     // a game counts from its start (a reload can't get round the day's games), and what it earned is kept the
     // moment it ends, before the end card is closed (iOS may close the app in the background meanwhile)
-    onPlay: () => { if (game.brain) { stat('brainGames'); st.save(S); } },
+    onPlay: () => { if (game.brain && game.how) { stat('brainGames'); st.save(S); } },
     onStart: () => {
-      if (game.brain) return; // brain training: as much as she likes; it counts when her own play starts (onPlay)
+      if (game.brain && game.how) return; // it counts when her own play starts, after the demo (onPlay)
+      if (game.brain) stat('brainGames');
+      if (game.free) { S.lastGameAt = Date.now(); if (!game.brain) stat('games'); st.save(S); return; } // as much as she likes: no round is used up
       const R = S.round; if (!R.n) R.at = Date.now(); R.n++; st.today(S).games++; S.lastGameAt = Date.now(); stat('games'); st.save(S);
     },
     onScore: (score) => {
@@ -3591,7 +3605,7 @@ function startGame(game) {
       setTemp('happy', 1500);
       // a game left at once (almost no points) gets a kind word, not "you're so fast!"
       if (!(score >= game.great && maybeIdiom('win', 0.6))) say(fresh(score >= game.great ? LUCKY.gameGreat : score <= 2 || Math.random() < 0.5 ? LUCKY.gameOk : LUCKY.gameAfter));
-      if (!game.brain && strict()) { const note = roundNote(); toast(note.startsWith('⏳') ? note : '🎈 ' + note); }
+      if (!game.free && strict()) { const note = roundNote(); toast(note.startsWith('⏳') ? note : '🎈 ' + note); }
       st.save(S);
     },
   });
@@ -4079,7 +4093,7 @@ function startTogether(game) {
   stat('dogPlays');
   st.save(S);
   tgRun = playTogether(game, {
-    ui, key: sceneKey(), wide: isWide, sfx, hop, setTemp, LUCKY, DOG, lang: S.lang, translate: S.settings.translate, life, skyOf,
+    ui, key: sceneKey(), wide: isWide, sfx, hop, setTemp, LUCKY, DOG, lang: S.lang, translate: S.settings.translate, life, skyOf, now: { light: placeLight(), winter: placeWinter() },
     say: (list, who) => say(fresh(list), who),
     fly: antics.fly, popUp: antics.popUp, fxAt, hearts: heartsBurst, luckyPoint, taliFace: (f, ms) => tali.face(f, ms),
     photo: (p) => photoArt({ ...p, k: sceneKey(), w: S.wear }),
@@ -5143,7 +5157,7 @@ navigator.storage?.persist?.().catch(() => {}); // ask the phone not to clear th
 
 if (new URLSearchParams(location.search).has('debug')) window.game = { S: () => S, pan: (d) => life.pan(d, true), st, loop, mind, tali, stories, hands: touch, nest, pace, showPlace: (w, k) => { S.bg = w; S.loc = k === w ? {} : { [w]: k }; renderBg(); renderDecor(); }, feed: (id) => feed(FOODS.find((f) => f.id === id)), ask: () => ask, sign: (id) => mind.show(SIGNS.find((x) => x.id === id)), askSign: (id) => { lastInput = Date.now(); busyUntil = 0; askSign(SIGNS.find((x) => x.id === id)); }, book: () => openBook(), save: () => st.save(S), visitorNow: () => { nextVisitorAt = 0; }, askById: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); }, mission: (id) => startMission(MISSIONS.find((m) => m.id === id)), sound: soundStatus, laugh: (name) => antics.laughAt(name), idiom: (id) => talk(idiomSteps(IDIOM_BY_ID[id]), true), twister: () => taliTwister(), visitorEnd: (kind) => antics.visitor(kind, 120, 220), fidget: () => antics.fidget(), chat: (i) => talk(acted(CHATS[i]), true), prank: (i) => prank(PRANKS[i]), event: (spec) => { S.eventPreview = spec || null; updateEvent(); return EV && `${EV.id}:${EV.stage}`; },
   talk: (steps, keep) => talk(steps, keep), modal: (title) => showModal({ title }), level: (n) => showModal({ custom: (host, done) => revealLevel(host, n, done) }), toast: (html) => toast(html), frog: () => showFrog(true), surprise: () => showSurprise(), levelUp: () => { S.hearts = st.levelNeed(S.level) - 1; award(st.addHearts(S, 1, 'turbo', Infinity)); }, dog: () => { S.dog.forceUntil = Date.now() + DOG_STAY; loop(); },
-  game: (id) => startGame(GAMES.find((g) => g.id === id) || BRAIN_GAMES.find((g) => g.id === id) || Object.values(HOLIDAY_GAMES).flat().find((g) => g.id === id)), together: (id) => startTogether(TOGETHER.find((g) => g.id === id)), taliMoment: () => { nextMomentAt = 0; taliMoment(Date.now()); }, taliLeave: () => dogLeave(), wish: () => wishOf(), goLoc: (d) => goLoc(d), place: () => sceneKey(), checkup: () => startCheckup(), checkupState: () => checkup && { step: checkup.step, w: checkup.weight, ready: !!checkup.ready }, trainWin: () => !!(train && train.win && !train.clicked && Date.now() >= train.win.from && Date.now() <= train.win.to), ask: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); },
+  game: (id) => startGame(GAMES.find((g) => g.id === id)), play: () => openPlay(), together: (id) => startTogether(TOGETHER.find((g) => g.id === id)), taliMoment: () => { nextMomentAt = 0; taliMoment(Date.now()); }, taliLeave: () => dogLeave(), wish: () => wishOf(), goLoc: (d) => goLoc(d), place: () => sceneKey(), checkup: () => startCheckup(), checkupState: () => checkup && { step: checkup.step, w: checkup.weight, ready: !!checkup.ready }, trainWin: () => !!(train && train.win && !train.clicked && Date.now() >= train.win.from && Date.now() <= train.win.to), ask: (id) => { lastInput = Date.now(); busyUntil = 0; startAsk(ASKS.find((x) => x.id === id)); },
   startHoliday: (g) => startGame(g), trick: (k) => tricks.force(k), tricks: () => tricks.names(), touch: (g, part, dir) => tricks.touch(g, part, { dir }),
   now: () => ({ mode, chain: chainQ.length, keep: chainKeep, held: !!chainHeld, busy: antics.busy(), modalOpen, sheetOpen, ask: !!ask, modalQ: modalQ.length }) };
 

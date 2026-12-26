@@ -19,6 +19,8 @@ const EARTH = {
 };
 export const landOf = (key) => (/beach|reef|pier/i.test(key) ? 'sand' : /winter|aurora|snow/i.test(key) ? 'snow' : /candy/i.test(key) ? 'candy' : /space|moon/i.test(key) ? 'moon' : 'meadow');
 
+const landNow = (ctx) => (ctx.winter && ctx.snowy ? 'snow' : landOf(ctx.key || ''));
+export const digPics = (ctx) => [`ground-${landNow(ctx)}`, 'mushroom', 'rock'].map((n) => `img/run/${n}.webp`);
 // the mean colour of a strip's lowest earth
 const soilOf = (im, or) => { try { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'), h = im.naturalHeight; g.drawImage(im, 0, h * 0.72, im.naturalWidth, h * 0.24, 0, 0, 1, 1); const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; return `rgb(${r}, ${gg}, ${b})`; } catch { return or; } };
 
@@ -26,8 +28,8 @@ export function dig(ctx) {
   const game = { calm: true }, A = core(ctx, game), { stage } = ctx;
   const world = stage.parentNode.querySelector('.game-world');
   const me = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), sad: bake(ctx.svgSad) };
-  const land = landOf(ctx.key || ''), C = EARTH[land], strip = image(`img/run/ground-${land}.webp`), mush = image('img/run/mushroom.webp'), rock = image('img/run/rock.webp');
-  for (const i of [strip, rock]) i.addEventListener('load', () => { if (G) paint(); }, { once: true });
+  const land = landNow(ctx), C = EARTH[land], [strip, mush, rock] = digPics(ctx).map(image);
+  for (const i of [strip, rock]) if (!i.complete) i.addEventListener('load', () => { if (G) paint(); }, { once: true }); // (a picture that is here never fires: it would hold the whole game in memory)
   let n = ctx.at || 0, played = 0, points = 0, G = null, u = 4, X0 = 0, Y0 = 0, ended = false, face = 0, sad = 0, over = 0, came = 0, digs = 0, idle = 0, chew = 0, from = null, slide = 0, heard = 170;
   let layers = null, sprites = {};
   const again = document.createElement('button');
@@ -97,7 +99,7 @@ export function dig(ctx) {
     const top = clamp(H * 0.17, 104, 170), room = clamp(H * 0.17, 84, 170);
     u = Math.min(W / 100, (H - top - room) / FLOOR); X0 = (W - 100 * u) / 2; Y0 = H - room - FLOOR * u;
     if (world) { const k = Math.max(W / 400, H / 700); world.style.transform = `translate3d(0, ${(Y0 + 6 - (H - (700 - 560) * k)).toFixed(0)}px, 0)`; }
-    sprites = { carrot: sprite('🥕', BALL * 2 * u * 1.25, A.dpr), onion: sprite('🧅', BALL * 2 * u * 1.1, A.dpr), gem: sprite('💎', 7 * u, A.dpr) };
+    sprites = { carrot: sprite('🥕', BALL * 2 * u * 1.25, A.dpr), onion: sprite('🧅', BALL * 2 * u * 1.1, A.dpr), gem: sprite(ctx.skin.gem, 7 * u * (ctx.skin.gem === '💎' ? 1 : 1.12), A.dpr) };
     if (G) paint(); else load();
   };
   // ---- her finger
@@ -109,6 +111,7 @@ export function dig(ctx) {
   game.down = (x, y) => { if (over || slide) return; idle = 0; from = at(x, y); if (y > Y0 - 12) cutTo(from, from); };
   game.move = (x, y) => { if (!from || over || !A.down) return; idle = 0; const to = at(x, y); if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 0.7) return; cutTo(from, to); from = to; };
   game.up = () => { from = null; };
+  game.lead = (x, y) => { if (from) from = at(x, y); };
   again.onclick = () => { if (over) return; ctx.sfx.tap(); load(); };
   peek(() => ({ kind: 'dig', A, G, points, n, over, slide, X, Y, DIG }));
 
@@ -118,7 +121,7 @@ export function dig(ctx) {
     G.step(dt);
     for (const e of G.events.splice(0)) {
       const x = X(e.x), y = Y(e.y);
-      if (e.t === 'gem') { playSfx(ctx, 'sparkle'); A.burst(x, y, ['#9BE7FF', '#FFFFFF', '#5BC8F5'], 14); A.float(x, y - 14, '💎', '#fff', 26); face = 0.7; }
+      if (e.t === 'gem') { playSfx(ctx, 'sparkle'); A.burst(x, y, ['#9BE7FF', '#FFFFFF', '#5BC8F5'], 14); A.burst(x, y - 14, [ctx.skin.gem], 1, { speed: 30, size: 26, gravity: -60 }); face = 0.7; }
       else if (e.t === 'carrot') { came++; playSfx(ctx, 'crunch'); face = 0.9; chew = 1; A.burst(X(G.h), roomTop() + 12, ['#FFA94D', '#FFFFFF', '#8CE07A'], 8, { speed: 120 }); }
       else if (e.t === 'onion') { sad = 1.8; face = 0; playSfx(ctx, 'bonk'); A.float(X(G.h), roomTop() - 8, '−15', '#FF9C9C', 28); if (!dig.said) { dig.said = true; ctx.speak?.(DIG_LINES.onion); } }
       else if (e.t === 'spring') playSfx(ctx, 'boing');

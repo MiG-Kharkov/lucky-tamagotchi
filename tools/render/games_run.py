@@ -3,12 +3,13 @@
 # Writes <who>-<frame>.png (a cell, 320×320 times the scale) and, when every frame is there, the atlas <who>.webp with
 # its line in atlas.json (the cell, the columns, the names of the frames).
 # The heads are the ones of bunny.py and tali.py (their code is run up to the body), so he is the same Lucky.
+# games_ninja.py and games_skate.py run this code up to the poses and put their own after it (NAME, VIEW, DRESS, a pose's 'outer').
 # Lengths are in the sheet's units (50 = 1 m): x forward, y away from us, z up, the ground at z 0.
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, WHO, WHICH = argv[0], argv[1], argv[2] if len(argv) > 2 else 'all'
 SS, SPP, AMT = float(argv[3]) if len(argv) > 3 else 2.0, int(argv[4]) if len(argv) > 4 else 64, float(argv[5]) if len(argv) > 5 else .12
-CELL, FOOT, K, XC = 320, 292, 1.3, 5.5        # the cell, the height of the feet in it, pixels per unit, the x in its middle
+CELL, FOOT, K, XC, COLS = 320, 292, 1.3, 5.5, 4        # the cell, the height of the feet in it, pixels per unit, the x in its middle
 os.makedirs(OUT, exist_ok=True)
 
 sys.argv = ['x', '--', OUT, 'none', '1', str(SPP), str(AMT)]
@@ -28,6 +29,7 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH']:
 # more light from our side than in the portrait: his cheek is turned to us, not his face
 aim(area('front', (3.5, -8, 4.0), (0, 0, 0), 4.0, 210, (1.0, .95, .88)), (0, 0, 1.6))
 bpy.data.objects['ground'].data.energy *= 1.5   # white paws near the ground
+NAME, DRESS, VIEW = WHO, None, [Vector((0, -1, 0)), Vector((1, 0, 0)), Vector((0, 0, 1))]   # the pictures' name; what he wears and holds: f(pose, 'head' or 'world', …) → things; towards the camera, its right, its up
 def V(x, y, z): return Vector((x, y, z)) / SHEET
 def lerp(a, b, t): return a + (b - a) * t
 
@@ -77,7 +79,7 @@ def eye(side, r, look, turn):
         x, y = v.co.x * SHEET / r, v.co.y * SHEET / r; x2, y2 = x - look[0], y - look[1]; d = math.hypot(x2, y2)
         c = mix(mix(c0, c1, sstep(-.9, -.1, y2)), c2, sstep(-.1, .75, y2)); c = mix(c, INK, sstep(.80, .90, d)); c = mix(c, srgb('#0D0504'), sstep(.60, .52, d)) if v.co.z > 0 else INK; a.data[i].color = (*c, 1)
     # the window's light, on the side we see
-    out = [o]; view = turn.inverted() @ Vector((0, -1, 0)); rt = turn.inverted() @ Vector((1, 0, 0)); up = turn.inverted() @ Vector((0, 0, 1)); bpy.context.view_layer.update(); inv = M4.inverted()
+    out = [o]; view, rt, up = (turn.inverted() @ q for q in VIEW); bpy.context.view_layer.update(); inv = M4.inverted()
     for dx, dz, g in ((-.30, .40, .30), (.36, -.36, .13)):
         s = at + (n * .4 + view * .6).normalized() * R(deep * .6) + rt * R(dx * r * (.72 if side < 0 else .3)) + up * R(dz * r); f = s + view * 2; h, hp, hn, _ = o.ray_cast(inv @ f, inv.to_3x3() @ -view)
         if h: w = M4 @ hp; wn = (M4.to_3x3() @ hn).normalized(); g4 = Matrix.Translation(w) @ wn.to_track_quat('Z', 'Y').to_matrix().to_4x4(); out.append(orb('glint', (g * r, g * r * 1.1, .7), GLINT, g4, 20))
@@ -231,7 +233,7 @@ def frame(name, p):
     for o in made: o.parent = body
     e = Euler((rad(p['head'][2]), rad(p.get('tilt', 0)), rad(yaw))); hm = Matrix.Translation(T @ (hd / SHEET)) @ e.to_matrix().to_4x4()
     root = bpy.data.objects.new('headroot', None); sc.collection.objects.link(root); root.matrix_world = hm; bpy.context.view_layer.update(); back = Matrix.Translation(-PIV)
-    f = face(p.get('eyes', 'open'), p.get('mouth', 'open'), p.get('gaze', (.10, .04)), e.to_matrix(), p.get('wide', 1.0))
+    f = face(p.get('eyes', 'open'), p.get('mouth', 'open'), p.get('gaze', (.10, .04)), e.to_matrix(), p.get('wide', 1.0)) + (DRESS(p, 'head') if DRESS else [])
     for o in HEAD + f: o.parent = root; o.matrix_parent_inverse = back
     made += f + [body, root]
     if WHO == 'lucky':
@@ -240,7 +242,13 @@ def frame(name, p):
     else:   # the big ears turn round their roots: swept back by the wind
         for i, k in enumerate(('ear-l', 'ear-r')):
             o = parts[k][0]; b = P(71 if i == 0 else 129, 74, 4); sw = p.get('ears', (20, 20))[i]; o.parent = root; o.matrix_parent_inverse = back; o.matrix_basis = Matrix.Translation(b) @ Euler((rad(-sw), 0, 0)).to_matrix().to_4x4() @ Matrix.Translation(-b)
-    sc.render.filepath = f'{OUT}/{WHO}-{name}.png'; bpy.ops.render.render(write_still=True)
+    if DRESS: made += DRESS(p, 'world', hm, T)
+    if 'outer' in p:   # the whole of him turned, after everything is made
+        bpy.context.view_layer.update(); all_ = bpy.data.objects.new('outer', None); sc.collection.objects.link(all_)
+        for o in made:
+            if o.parent is None: o.parent = all_
+        all_.matrix_world = p['outer']; made.append(all_)
+    sc.render.filepath = f'{OUT}/{NAME}-{name}.png'; bpy.ops.render.render(write_still=True)
     for o in made: bpy.data.objects.remove(o)
     for l in (bpy.data.meshes, bpy.data.curves, bpy.data.particles):
         for x in list(l):
@@ -299,10 +307,10 @@ def cell(f):
     r = a[..., 3].max(1); low = min(np.where(r > .43)[0].max() - (FOOT - 1), np.where(r > .02)[0].min() - 2)
     if low > 0: a = np.concatenate([a[low:], np.zeros_like(a[:low])])   # nothing under the ground
     return a * np.clip((CELL - .5 - np.arange(CELL)) / 9, 0, 1)[None, :, None]   # the tips of the whiskers melt away before the edge
-files = [f'{OUT}/{WHO}-{n}.png' for n in POSES]
+files = [f'{OUT}/{NAME}-{n}.png' for n in POSES]
 if all(map(os.path.exists, files)):
-    at = np.zeros((CELL * -(-len(files) // 4), CELL * 4, 4), np.float32)
-    for i, f in enumerate(files): y, x = i // 4 * CELL, i % 4 * CELL; at[y:y + CELL, x:x + CELL] = cell(f)
+    at = np.zeros((CELL * -(-len(files) // COLS), CELL * COLS, 4), np.float32)
+    for i, f in enumerate(files): y, x = i // COLS * CELL, i % COLS * CELL; at[y:y + CELL, x:x + CELL] = cell(f)
     al = at[..., 3:]; at[..., :3] = np.where(al > .002, at[..., :3] / np.maximum(al, .002), 0); at[..., 3][at[..., 3] < .006] = 0; h, w = at.shape[:2]
-    o = bpy.data.images.new(WHO, w, h, alpha=True); o.pixels.foreach_set(np.clip(at[::-1], 0, 1).astype(np.float32).ravel()); o.filepath_raw = f'{OUT}/{WHO}.webp'; o.file_format = 'WEBP'; o.save(quality=86)
-    json.dump({WHO: {'cell': CELL, 'cols': 4, 'frames': list(POSES)}}, open(f'{OUT}/atlas.json', 'w')); json.dump({WHO: [w, h]}, open(f'{OUT}/places.json', 'w'))
+    o = bpy.data.images.new(NAME, w, h, alpha=True); o.pixels.foreach_set(np.clip(at[::-1], 0, 1).astype(np.float32).ravel()); o.filepath_raw = f'{OUT}/{NAME}.webp'; o.file_format = 'WEBP'; o.save(quality=86)
+    json.dump({NAME: {'cell': CELL, 'cols': COLS, 'frames': list(POSES)}}, open(f'{OUT}/atlas.json', 'w')); json.dump({NAME: [w, h]}, open(f'{OUT}/places.json', 'w'))

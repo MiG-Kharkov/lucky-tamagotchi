@@ -3,6 +3,43 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] – 2026-12-26
+
+The games made anew. Every game was looked at again: what is worth playing on an ordinary Tuesday stays, what was the same
+game in another costume goes, and six new ones come, each with a skill of its own.
+
+### Added
+- **Three arcade games.** *Ninja Chop*: one stroke of the finger and Lucky cuts the vegetables in mid-air, more in one stroke
+  for more points, and a hedgehog asleep in his cooking pot who had better not be woken. *Bubble Rescue*: aim, let the
+  bubble go, off the walls if you can, and set the friends free. *Cake Tower*: drop each layer right on the last one; what
+  sticks out falls, and Tali catches it, or tries to.
+- **Three tricky games.** *Ice Slide*: one push and Lucky slides till something stops him; how does he get to the carrot?
+  *Carrot Thieves*: a few chicks hide carrots under their wings, then all of them run about. Who had them? *Cookie Code*: the
+  tray has a rule, one cookie is missing, and she bakes it.
+- **The season dresses the arcade games**: gingerbread, Santa's sleigh and snow at Christmas, pumpkins, ghosts and dusk at
+  Halloween, night and fireworks at New Year, mangoes and a splashing elephant for Songkran, and a look for each of the
+  nine holidays and the four times of the year. The rules and the points are the same all year.
+- **Lucky's hideout** under the roots, where the quiet games are played.
+- *Old records* at the end of the Play list: what she has won in the games that are gone.
+
+### Changed
+- **The Play list** has three shelves with picture cards: Arcade, Tricky ones, Together. The tricky ones and the memory games
+  are never closed, even when Lucky is tired or hungry, and don't count in a round of games.
+- **Who's who? is Bunny Detective**: photos on a cork board, notes and a magnifying glass. "No spots" now means just that: a
+  bunny with a stripe has none either, and exactly one bunny fits.
+- **Tali's race** is about pace: sprint while the breath lasts, let him breathe, keep some for the last stretch. **The
+  dance-off** is about rhythm: tap on the beat.
+- Copy Lucky plays Jingle Bells in December and Happy Birthday near her birthday.
+
+### Fixed
+- **Pictures that came late.** A game begins only when every picture of its first screen has been loaded and decoded, so no
+  board opens with empty places.
+- On a slow phone The Big Run could stop at its very first frame.
+- Black patches on the ground of some worlds in the evening.
+
+### Removed
+- The 27 holiday games, Carrot Rain, Remember!, Number chain and Squares. Their records and stars stay.
+
 ## [2.3.0] – 2026-12-25
 
 Hand to paw: high fives that work from the first tap, a handshake of their own, a rabbit who remembers the touch before.

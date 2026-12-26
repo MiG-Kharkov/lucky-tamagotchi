@@ -1,18 +1,19 @@
 // The ground is rendered without the things that stand on it, and where a thing touched it the picture is black. In the
 // scene the thing covers that, but the running and holiday games draw only the ground: there the black shows. This fills
 // each hole with a piece of the same ground from beside it (the offset whose edges fit best).
-//   node tools/render/holes.mjs [--dry] img/*-day/ground.webp        after world.py; night pictures are black by nature
+//   node tools/render/holes.mjs [--dry] [--dark=16] [--min=60] [--in=…] img/*-day/ground.webp        after world.py. In a night picture look at the
+// result: some of it is black by nature, and a hole may be a little lighter than black (--dark=40); --in=x0,y0,x1,y1;… looks only there
 import fs from 'node:fs';
 const { launch, done } = await import('../e2e/lib.mjs');
-const dry = process.argv.includes('--dry'), files = process.argv.slice(2).filter((f) => !f.startsWith('--'));
+const dry = process.argv.includes('--dry'), opt = (n, or) => +(process.argv.find((a) => a.startsWith(`--${n}=`)) || '=' + or).split('=')[1], level = [opt('dark', 16), opt('min', 60), (process.argv.find((a) => a.startsWith('--in=')) || '=').split('=')[1].split(';').filter(Boolean).map((b) => b.split(',').map(Number))], files = process.argv.slice(2).filter((f) => !f.startsWith('--'));
 const page = await (await launch('chrome')).newPage();
 for (const f of files) {
-  const was = fs.readFileSync(f), r = await page.evaluate(async (src) => {
+  const was = fs.readFileSync(f), r = await page.evaluate(async ([src, [LV, MIN, IN]]) => {
     const im = new Image(); im.src = src; await im.decode();
     const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
     const I = g.getImageData(0, 0, W, H), d = I.data, o = new Uint8ClampedArray(d), core = new Uint8Array(W * H), mask = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 240 && Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 16) core[i] = 1;
+    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 240 && Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < LV && (!IN.length || IN.some(([a, b, c, e]) => i % W >= a && i % W <= c && i / W >= b && i / W <= e))) core[i] = 1;
     const grow = 4; // the picture is packed: the rim of a hole is dark too
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (core[y * W + x]) for (let b = -grow; b <= grow; b++) for (let a = -grow; a <= grow; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < W && Y < H) mask[Y * W + X] = 1; }
     let spins = 0; const jobs = [], filled = new Uint8Array(W * H), seen = new Uint8Array(W * H), out = { holes: 0, px: 0, left: [] };
@@ -20,7 +21,7 @@ for (const f of files) {
       if (!mask[s] || seen[s]) continue;
       const set = [], st = [s]; seen[s] = 1; let dark = 0;
       while (st.length) { const i = st.pop(), x = i % W, y = (i / W) | 0; set.push(i); dark += core[i]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && mask[j] && !seen[j]) { seen[j] = 1; st.push(j); } } }
-      if (dark < 60) continue; // a blade in the shade
+      if (dark < MIN) continue; // a blade in the shade
       jobs.push([set, true]);
     }
     // one hole at a time; a big one that no single piece can cover is done tile by tile, from its edges inwards
@@ -63,7 +64,7 @@ for (const f of files) {
     }
     g.putImageData(new ImageData(o, W, H), 0, 0);
     return { ...out, url: out.holes ? c.toDataURL('image/webp', 0.8) : null };
-  }, 'data:image/webp;base64,' + was.toString('base64'));
+  }, ['data:image/webp;base64,' + was.toString('base64'), level]);
   if (!r.url) { console.log(`${f}: whole${r.left.length ? ', left: ' + r.left.join('; ') : ''}`); continue; }
   const b = Buffer.from(r.url.split(',')[1], 'base64'); if (!dry) fs.writeFileSync(f, b);
   console.log(`${f}: ${r.holes} holes, ${r.px} px, ${Math.round(was.length / 1024)} → ${Math.round(b.length / 1024)} KB${r.left.length ? ', left: ' + r.left.join('; ') : ''}`);

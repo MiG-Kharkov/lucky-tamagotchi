@@ -1,5 +1,5 @@
 // Leaving, hurrying, two thumbs: the ways out of the games and what a quick hand does.
-//   node tools/e2e/exits.mjs [demo chain fingers double hunt last tired badges music]
+//   node tools/e2e/exits.mjs [demo fingers double hunt last tired badges music]
 import { phone, setup, idle, sleep, tap, shot, few, hitPoint, now, report } from './lib.mjs';
 
 const R = report('exits'), P = process.env.PICS;
@@ -9,9 +9,9 @@ const mode = async (p) => (await now(p)).mode;
 const ev = (p, type, id, x, y) => p.evaluate(([type, id, x, y]) => { (type === 'pointerup' ? window : document.querySelector('.game canvas')).dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch' })); }, [type, id, x, y]);
 
 const DO = {
-  // the first time each brain game shows itself: she can skip it and she can leave it
+  // the first time the detective shows itself: she can skip it and she can leave it
   async demo() {
-    for (const device of ['i15app', 'se']) for (const id of ['bmem', 'bchain', 'bsquares', 'bwho']) {
+    for (const device of ['i15app', 'se']) for (const id of ['bwho']) {
       const { page: p, ctx, errors } = await open('S.howSeen=[];', { device }); await start(p, id); await sleep(700);
       const on = await p.evaluate(() => !!document.querySelector('.bg-shield')); let free = 0; for (let i = 0; i < 8; i++) { if (await hitPoint(p, '.bg-skip')) free++; await sleep(350); }
       if (P && device === 'i15app') await shot(p, 'exits-demo-' + id); R.ok(on && free === 8, `${id} ${device}: Skip can be tapped all the time (${free}/8)`);
@@ -19,19 +19,15 @@ const DO = {
       await tap(p, '.g-exit'); await sleep(700); R.ok(await mode(p) === 'main', `${id}: ✕ leaves it`); R.ok(!errors.length, `${id}: no errors ${errors.slice(0, 2)}`); await ctx.close();
     }
   },
-  async chain() {
-    const { page: p, errors } = await open('S.howSeen=["bchain"];'); await start(p, 'bchain'); let ok = 0;
-    for (let i = 0; i < 3; i++) { const r = await p.evaluate(async () => { const t = document.querySelector('.ch-in').parentNode.textContent.replace('−', '-'), m = /(\d+)\s*([+\-×÷])\s*(\d+)/.exec(t), a = +m[1], b = +m[3], r = m[2] === '+' ? a + b : m[2] === '-' ? a - b : m[2] === '÷' ? a / b : a * b, k = (d) => document.querySelector(`.ch-key[data-k="${d}"]`).click(), w = String(r).split('').map((d) => (+d + 1) % 10); const z = (ms) => new Promise((o) => setTimeout(o, ms)), n = document.querySelectorAll('.ch-link').length; if (w[0] === 0) w[0] = 2; for (const d of w) { k(d); await z(60); } await z(120); for (const d of String(r)) { k(d); await z(60); } await z(300); return document.querySelectorAll('.ch-link').length === n + 1; }); if (r) ok++; await sleep(500); }
-    R.ok(ok === 3, `chain: the right answer right after a wrong one counts (${ok} of 3)`); R.ok(!errors.length, 'chain: no errors ' + errors.slice(0, 2)); await p.context().close();
-  },
   // thumb one, thumb two, thumb one goes: he follows the other
   async fingers() {
-    const { page: p, errors } = await open(); await start(p, 'catch'); await sleep(400); await ev(p, 'pointerdown', 1, 90, 700); await sleep(100); await ev(p, 'pointerdown', 2, 300, 700); await sleep(100); await ev(p, 'pointerup', 1, 90, 700); await sleep(100);
-    await ev(p, 'pointermove', 2, 330, 700); await sleep(900); const x = await p.evaluate(() => window.game.arcade().x); await ev(p, 'pointermove', 2, 80, 700); await sleep(900); const y = await p.evaluate(() => window.game.arcade().x); R.ok(x > 260 && y < 140, `the thumb that stayed leads him (${x.toFixed(0)} → ${y.toFixed(0)})`);
-    await ev(p, 'pointerup', 2, 80, 700); await ev(p, 'pointerdown', 3, 250, 700); await sleep(900); R.ok(Math.abs(await p.evaluate(() => window.game.arcade().x) - 250) < 40, 'and a new touch works as ever'); R.ok(!errors.length, 'fingers: no errors ' + errors.slice(0, 2)); await p.context().close();
+    const { page: p, errors } = await open(); await start(p, 'hop'); const x = () => p.evaluate(() => window.game.arcade().P.x);
+    await sleep(400); await ev(p, 'pointerdown', 1, 90, 700); await sleep(100); await ev(p, 'pointerdown', 2, 300, 700); await sleep(100); await ev(p, 'pointerup', 1, 90, 700); await sleep(100);
+    await ev(p, 'pointermove', 2, 340, 700); await sleep(900); const a = await x(); await ev(p, 'pointermove', 2, 80, 700); await sleep(900); const b = await x(); R.ok(a > 0.7 && b < 0.35, `the thumb that stayed leads him (${a.toFixed(2)} → ${b.toFixed(2)})`);
+    await ev(p, 'pointerup', 2, 80, 700); await ev(p, 'pointerdown', 3, 330, 700); await sleep(900); R.ok(await x() > 0.7, 'and a new touch works as ever'); R.ok(!errors.length, 'fingers: no errors ' + errors.slice(0, 2)); await p.context().close();
   },
   async double() {
-    const { page: p, errors } = await open(); for (const id of ['catch', 'bwho']) { await p.evaluate((id) => window.game.game(id), id); await sleep(700); const b = await hitPoint(p, '.g-exit'); await p.touchscreen.tap(...b); await sleep(120); await p.touchscreen.tap(...b); await sleep(700); const n = await now(p); R.ok(n.mode === 'main' && !n.sheetOpen, `${id}: ✕ tapped twice opens nothing else`); await sleep(300); }
+    const { page: p, errors } = await open(); for (const id of ['run', 'bwho']) { await p.evaluate((id) => window.game.game(id), id); await sleep(700); const b = await hitPoint(p, '.g-exit'); await p.touchscreen.tap(...b); await sleep(120); await p.touchscreen.tap(...b); await sleep(700); const n = await now(p); R.ok(n.mode === 'main' && !n.sheetOpen, `${id}: ✕ tapped twice opens nothing else`); await sleep(300); }
     R.ok(await tap(p, '.act[data-id="care"]'), 'and a moment later everything can be tapped'); R.ok(!errors.length, 'double: no errors ' + errors.slice(0, 2)); await p.context().close();
   },
   async hunt() {
@@ -46,7 +42,7 @@ const DO = {
     await tap(p, '.g-exit'); await sleep(600); const b = await p.evaluate(() => [window.game.S().games.best['memory:easy'], window.__n].join()); R.ok(+b.split(',')[0] > 0, `memory: ✕ right after the last pair keeps the record (${b})`); R.ok(!errors.length, 'last: no errors ' + errors.slice(0, 2)); await p.context().close();
   },
   async tired() {
-    const { page: p, errors } = await open('S.pet.energy=24;'); await start(p, 'catch'); await p.evaluate(() => { window.game.S().pet.energy = 12; window.game.arcade().A.turbo = 40; }); for (let i = 0; i < 40 && !await p.evaluate(() => !!document.querySelector('.g-done')); i++) await sleep(300);
+    const { page: p, errors } = await open('S.pet.energy=24;'); await start(p, 'run'); await p.evaluate(() => { window.game.S().pet.energy = 12; window.game.arcade().A.turbo = 40; }); for (let i = 0; i < 40 && !await p.evaluate(() => !!document.querySelector('.g-done')); i++) await sleep(300);
     R.ok(await p.evaluate(() => !document.querySelector('.g-again') && /tired/i.test(document.querySelector('.game-card').textContent)), 'too tired for another one: the card says why'); if (P) await shot(p, 'exits-tired'); R.ok(!errors.length, 'tired: no errors ' + errors.slice(0, 2)); await p.context().close();
   },
   async badges() {

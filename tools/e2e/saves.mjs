@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { serve, ROOT, phone, sleep, closeModals, idle, shot, report } from './lib.mjs';
 
 const want = process.argv.slice(2);
-const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1', 'v2.2.0'];
+const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1', 'v2.2.0', 'v2.3.0'];
 const R = report('saves');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lucky-saves-'));
 
@@ -73,7 +73,7 @@ async function check(tag) {
   await closeModals(page); await idle(page, 10); await page.evaluate(() => window.game.save());
   const b = await read(page), bad = lost(a, b);
   // a record of a game that has changed since stands beside the new one, and every star is still hers
-  if (a.games?.best) { const g = b.games, k = Object.keys(a.games.best), st = { 'catch:normal': 3, 'catch:hard': 2, 'bmem:easy': 3, 'bwho:hard': 2, 'xm_sleigh:easy': 2, 'hw_zapper:easy': 1 }; R.ok(k.every((x) => g.best[x] >= a.games.best[x] || g.was[x] === a.games.best[x]) && Object.entries(st).every(([x, n]) => g.stars[x] === n), `${tag}: her stars and records are hers: ${JSON.stringify(g.stars)} ${JSON.stringify(g.was)}`); }
+  if (a.games?.best) { const g = b.games, k = Object.keys(a.games.best), st = { 'catch:normal': 3, 'catch:hard': 2, 'bmem:easy': 3, 'bwho:hard': 2, 'xm_sleigh:easy': 2, 'hw_zapper:easy': 1 }; R.ok(k.every((x) => g.best[x] >= a.games.best[x] || g.was[x] === a.games.best[x]) && (tag === 'v2.3.0' || Object.entries(st).every(([x, n]) => g.stars[x] === n)), `${tag}: her stars and records are hers: ${JSON.stringify(g.stars)} ${JSON.stringify(g.was)}`); }
   R.ok(!bad.length, `${tag}: nothing is lost (${Object.keys(a).length} parts, level ${a.level} → ${b.level}, hearts ${a.hearts} → ${b.hearts})${bad.length ? '\n      ' + bad.join('\n      ') : ''}`);
   if (/^v1/.test(tag)) R.ok(kept, `${tag}: the save from before 2.0 is kept beside the new one`);
   // through the worlds she had: each opens with her things in it

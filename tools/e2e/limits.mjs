@@ -18,10 +18,11 @@ const DO = {
     await idle(p); await closeModals(p); await tap(p, '.act[data-id="play"]'); await sleep(500);
     R.ok(await p.evaluate(() => document.querySelectorAll('.game-item:disabled').length === 0 && !/⏳/.test(document.querySelector('#sheet').textContent)), 'every game can be started after nine games');
     await tap(p, '.sheet .x'); await sleep(500);
-    await p.evaluate(() => { window.game.S().pet.energy = 12; window.game.game('catch'); }); await sleep(700);
+    await p.evaluate(() => { window.game.S().pet.energy = 12; window.game.game('run'); }); await sleep(700);
     R.ok(await p.evaluate(() => !!document.querySelector('.act.point[data-id="nest"]')), 'too tired: he shows his nest');
-    await p.evaluate(() => { const S = window.game.S(); S.pet.energy = 80; S.pet.hunger = 10; window.game.game('catch'); }); await sleep(700);
+    await p.evaluate(() => { const S = window.game.S(); S.pet.energy = 80; S.pet.hunger = 10; window.game.game('run'); }); await sleep(700);
     R.ok(await p.evaluate(() => !!document.querySelector('.act.point[data-id="feed"]')), 'too hungry: he shows the food');
+    for (const id of ['slide', 'thieves', 'cookies', 'bwho', 'memory', 'simon']) { await p.evaluate((k) => { const S = window.game.S(); S.pet.energy = 5; S.pet.hunger = 5; window.game.game(k); }, id); await sleep(600); R.ok(await p.evaluate(() => !!document.querySelector('.game-card .g-start')), `${id} is open even then`); await tap(p, '.g-cancel'); await sleep(500); }
     R.ok(!errors.length, 'play: no errors ' + errors.slice(0, 2));
   },
   // opened at night he sleeps; she can wake him, he stays while she is there and lies down again when she is gone
@@ -52,10 +53,11 @@ const DO = {
     R.ok(await tap(p, '.tali-item'), 'she can call Tali from the games');
     let list = false; for (let i = 0; i < 40 && !list; i++) { await sleep(500); list = await p.evaluate(() => document.querySelectorAll('#sheet .game-item').length === 8); }
     R.ok(list, 'he comes and the eight games are there'); if (P) await p.screenshot({ path: `${process.env.SHOTS || '.'}/lim-tali.png`, scale: 'css' });
-    await tap(p, '.game-item[data-id="photo"]'); await sleep(1500); R.ok(await mode(p) === 'together', 'the one she picks starts');
+    await sleep(500); await p.evaluate(() => document.querySelector('.game-item[data-id="photo"]').scrollIntoView({ block: 'center' })); await sleep(200); // (it may lie below the edge, and the sheet is still coming up)
+    const hit = await tap(p, '.game-item[data-id="photo"]'); let on = false; for (let i = 0; i < 24 && !on; i++) { await sleep(250); on = await mode(p) === 'together'; } R.ok(hit && on, `the one she picks starts (${await mode(p)})`);
     await tap(p, '.tg-x, .tg-exit, .tg-close, [aria-label="close"]'); await sleep(1500); await idle(p);
-    await tap(p, '.act[data-id="tali"]'); await sleep(500); R.ok(await tap(p, '.act[data-id="together"]'), 'and another one after it'); await sleep(500);
-    R.ok(await p.evaluate(() => document.querySelectorAll('#sheet .game-item').length === 8), 'the list opens again');
+    await tap(p, '.act[data-id="tali"]'); await sleep(500); R.ok(await tap(p, '.act[data-id="together"]'), 'and another one after it'); const t0 = Date.now(); let again = false; for (let i = 0; i < 24 && !again; i++) { await sleep(250); again = await p.evaluate(() => document.querySelectorAll('#sheet .game-item').length === 8); }
+    R.ok(again, `the list opens again (${Date.now() - t0} ms)${again ? '' : ' ' + await p.evaluate(() => JSON.stringify([window.game.now(), document.querySelector('#scene').className, document.querySelector('#actions').className, document.querySelector('#actions').innerText.slice(0, 80), document.querySelector('.bubble')?.innerText.slice(0, 80)]))}`);
     R.ok(!errors.length, 'tali: no errors ' + errors.slice(0, 2));
   },
   async dojo() {

@@ -8,7 +8,14 @@ import { REPLY, ASKS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from '../js/dialogs
 import { MISSIONS, PALETTES } from '../js/missions.js';
 import { JOKES } from '../js/jokes.js';
 import { IDIOMS, TWISTERS } from '../js/english.js';
-import { BRAIN_LINES } from '../js/brain.js';
+import { TRICKY_LINES } from '../js/tricky.js';
+import { WHO_LINES } from '../js/who.js';
+import { CHOP_LINES } from '../js/chop.js';
+import { BUBBLES_LINES } from '../js/bubbles.js';
+import { TOWER_LINES } from '../js/tower.js';
+import { SLIDE_LINES } from '../js/slide.js';
+import { THIEVES_LINES } from '../js/thieves.js';
+import { COOKIES_LINES } from '../js/cookies.js';
 import { comicLines } from '../js/comicstrips.js';
 import { ZONES, HOP_LINES } from '../js/hop.js';
 import { DIG_LINES } from '../js/dig.js';
@@ -55,9 +62,9 @@ for (const j of JOKES) {
 for (const it of IDIOMS) { addPair('lucky', it.say); addPair('lucky', it.mean); }
 for (const tw of TWISTERS) addPair('lucky', tw.t);
 for (const k of ['noGames']) addPair('lucky', [STR.ru[k], STR.en[k]]);
-// The games: Lucky reads a game's rules from its card (🔊), and talks in the brain games (their demos, hints, cheers)
+// The games: Lucky reads a game's rules from its card (🔊), and talks in the games (their demos, hints, cheers)
 for (const k of Object.keys(STR.en)) if (/^g_.+_hint$/.test(k)) addPair('lucky', [STR.ru[k], STR.en[k]]);
-walk('lucky', BRAIN_LINES);
+for (const lines of [TRICKY_LINES, WHO_LINES, CHOP_LINES, BUBBLES_LINES, TOWER_LINES, SLIDE_LINES, THIEVES_LINES, COOKIES_LINES]) walk('lucky', lines);
 for (const z of ZONES) if (z.say) addPair('lucky', z.say);
 walk('lucky', [Object.values(HOP_LINES), Object.values(DIG_LINES), Object.values(RUN_LINES)]);
 walk('lucky', MIND);

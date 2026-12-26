@@ -76,7 +76,7 @@ const BLOCKS = {
   },
   async play({ go }) {
     await go({}, async (page) => {
-      for (const g of ['catch', 'bmem']) { await page.evaluate((x) => { window.game.S().howSeen = ['bmem']; window.game.game(x); }, g); await sleep(700); await tap(page, '.g-start'); await sleep(1800); ok((await mode(page)) === 'game', `${g} plays`); await tap(page, '.g-exit'); ok(await until(async () => (await mode(page)) === 'main', 4), `${g}: ✕ goes back`); await sleep(400); }
+      for (const g of ['run', 'bwho', 'cookies']) { await page.evaluate((x) => { window.game.S().howSeen = ['bwho']; window.game.game(x); }, g); await sleep(700); await tap(page, '.g-start'); await sleep(1800); ok((await mode(page)) === 'game', `${g} plays`); await tap(page, '.g-exit'); ok(await until(async () => (await mode(page)) === 'main', 4), `${g}: ✕ goes back`); await sleep(400); }
       await page.evaluate(() => window.game.mission('heron')); await sleep(1200); ok((await mode(page)) === 'mission', 'a ninja mission'); await page.evaluate(() => document.querySelector('.ninja-mission .g-exit').click()); ok(await until(async () => (await mode(page)) === 'main', 4), 'and back');
     });
   },

@@ -101,9 +101,14 @@ export function unlockAudio() {
 // Sounds may be scheduled right after resume() in the same tap: they start as soon as the context runs
 const ready = () => enabled && ctx && !document.hidden && (ctx.state === 'running' || (resumeAt && Date.now() - resumeAt < 1000));
 
+// sounds of a beat, given a moment ahead: everything fn() plays starts `delay` seconds from now, by the sound card's own
+// clock, so a busy page can't make the drum stumble
+let ahead = 0;
+export function later(delay, fn) { ahead = Math.max(0, delay); try { fn(); } finally { ahead = 0; } }
+
 function tone(freq, dur, { type = 'sine', vol = 0.12, delay = 0, slide = 0 } = {}) {
   if (!ready()) return;
-  const t = ctx.currentTime + delay;
+  const t = ctx.currentTime + ahead + delay;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = type;
@@ -126,7 +131,7 @@ function noise(dur, { vol = 0.08, delay = 0, type = 'bandpass', freq = 1200, q =
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  const t = ctx.currentTime + delay;
+  const t = ctx.currentTime + ahead + delay;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   src.loop = true;
@@ -210,6 +215,7 @@ export const sfx = {
   grow: () => tone(160, 0.7, { type: 'triangle', vol: 0.09, slide: 2.5 }),
   shrink: () => tone(900, 0.6, { type: 'triangle', vol: 0.07, slide: 0.3 }),
   stomp: () => { tone(60, 0.25, { vol: 0.2, slide: 0.6 }); noise(0.15, { vol: 0.07, type: 'lowpass', freq: 400 }); },
+  kick: () => { tone(190, 0.16, { type: 'triangle', vol: 0.3, slide: 0.3 }); noise(0.03, { vol: 0.07, freq: 1800 }); }, // a drum a phone's small speaker can play
   deflate: () => { noise(0.9, { vol: 0.07, freq: 900, to: 300, q: 3 }); tone(160, 0.9, { type: 'sawtooth', vol: 0.03, slide: 0.5 }); },
   robot: () => [880, 660, 990, 740, 1175].forEach((f, i) => tone(f, 0.09, { type: 'square', vol: 0.035, delay: i * 0.12 })),
   disco: () => {

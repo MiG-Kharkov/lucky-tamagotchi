@@ -8,9 +8,21 @@ const TOP = { meadow: '#7CC255', sand: '#EBCB8C', snow: '#EDF6FF', candy: '#F5A9
 const DEEP = { meadow: '#4A2B1C', sand: '#A66F3C', snow: '#54779F', candy: '#8C4583', moon: '#4C4960' };
 export const canRun = (key) => !!(SPRITES[key + '-day']?.far && SPRITES[key + '-day']?.ground);
 
-export function lane(key) {
-  const at = SPRITES[key + '-day'], dir = `img/${key}-day/`, land = landOf(key);
-  return { key, land, at, far: image(dir + 'far.webp'), ground: image(dir + 'ground.webp'), near: at.near && image(dir + 'near.webp'), strip: image(`img/run/ground-${land}.webp`), moon: land === 'moon' };
+// winter: a world that has a snowy picture (the garden) lies under snow; light: 'dusk' or 'night' on an evening holiday,
+// where a world has such pictures (its path gets the evening's colour here)
+const EVENING = { dusk: 'rgba(74, 34, 96, .34)', night: 'rgba(16, 20, 74, .5)' };
+const lookOf = (key, { winter, light = 'day' } = {}) => [winter && (light === 'night' ? 'snownight' : 'snow'), light, 'day'].filter(Boolean).find((l) => SPRITES[`${key}-${l}`]?.far && SPRITES[`${key}-${l}`]?.ground) || 'day';
+const evening = (src, colour) => {
+  const im = image(src), c = document.createElement('canvas'), g = c.getContext('2d');
+  const paint = () => { c.width = im.naturalWidth; c.height = im.naturalHeight; g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height); c.complete = true; c.naturalWidth = c.width; c.naturalHeight = c.height; };
+  if (im.complete && im.naturalWidth) paint(); else im.addEventListener('load', paint, { once: true });
+  return c;
+};
+// its pictures, for those who want them ready before the first step
+export const lanePics = (key, now = {}) => { const look = lookOf(key, now), dir = `img/${key}-${look}/`; return ['far', 'ground', 'near'].filter((n) => SPRITES[`${key}-${look}`]?.[n]).map((n) => `${dir}${n}.webp`).concat(`img/run/ground-${look.startsWith('snow') ? 'snow' : landOf(key)}.webp`); };
+export function lane(key, now = {}) {
+  const look = lookOf(key, now), at = SPRITES[`${key}-${look}`], dir = `img/${key}-${look}/`, land = look.startsWith('snow') ? 'snow' : landOf(key), src = `img/run/ground-${land}.webp`, dark = EVENING[look === 'snownight' ? 'night' : look];
+  return { key, look, land, at, far: image(dir + 'far.webp'), ground: image(dir + 'ground.webp'), near: at.near && image(dir + 'near.webp'), strip: dark ? evening(src, dark) : image(src), moon: land === 'moon' };
 }
 // one layer, repeated (every second copy mirrored, so the edges meet); off: how far the path has gone, px
 export function band(g, S, id, W, H, off, slow, dy = 0) {
