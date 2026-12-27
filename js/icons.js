@@ -16,7 +16,8 @@ const ID = new Map();
 for (const [id, list] of Object.entries(OF)) if (SPRITES.icons?.[id]) for (const e of list.split(' ')) ID.set(e, id);
 const RX = ID.size ? new RegExp(`(?:${[...ID.keys()].join('|')})\\uFE0F?`, 'gu') : null;
 
-const img = (id, cls = '') => `<img class="em ${cls}" src="img/icons/${id}.webp" alt="" draggable="false">`;
+// (decoding: with the rest of the page, never a moment after it)
+const img = (id, cls = '') => `<img class="em ${cls}" src="img/icons/${id}.webp" alt="" draggable="false" decoding="sync">`;
 // a rendered icon by its name, or the emoji it replaces while there is none
 export const icon = (id, emoji) => (SPRITES.icons?.[id] ? img(id) : emoji);
 
@@ -39,7 +40,7 @@ export function enrich(root) {
     for (const m of hits) {
       if (m.index > at) f.append(t.data.slice(at, m.index));
       const i = new Image();
-      i.className = 'em'; i.alt = m[0]; i.draggable = false; i.src = `img/icons/${ID.get(m[0].replace('\uFE0F', ''))}.webp`;
+      i.className = 'em'; i.alt = m[0]; i.draggable = false; i.decoding = 'sync'; i.src = `img/icons/${ID.get(m[0].replace('\uFE0F', ''))}.webp`;
       f.append(i);
       at = m.index + m[0].length;
     }

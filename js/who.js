@@ -1,6 +1,6 @@
 // Bunny Detective: find the one bunny who fits all the clues. No clock, nothing taken away: a wrong one or Lucky's help
-// makes the bunny worth less, and what it is worth can always be seen. Six bunnies a game. A detective's board in the
-// hideout: the clues are notes with a picture and a word, the bunnies photos on pins. A finger that stays on a photo gets
+// makes the bunny worth less, and what it is worth can always be seen. Six bunnies a game: a case. The cases are counted;
+// one closed with three stars makes the next a little harder, and worth more. A detective's board in the hideout: the clues are notes with a picture and a word, the bunnies photos on pins. A finger that stays on a photo gets
 // a magnifying glass; a tap chooses.
 //
 // The photos are little canvases drawn from pictures that are decoded before the game begins (needs), so a card is never
@@ -11,7 +11,7 @@ import { peek, playSfx } from './arcade.js';
 import { luckyCorner, coach, idleWatch, demoOrPlay, flowOf, sayOne, pick, wait, THINK, TRICKY_LINES } from './tricky.js';
 
 const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const cap = (t) => t[0].toUpperCase() + t.slice(1), rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 const EARS = [['up', ['ушки торчком', 'ears up']], ['lop', ['висячие ушки', 'lop ears']]];
 const FURS = [['ginger', '#F4A261', ['рыжий', 'ginger']], ['white', '#FFFFFF', ['белый', 'white']], ['grey', '#B8B8C8', ['серый', 'grey']], ['brown', '#9A6B4A', ['шоколадный', 'brown']]];
@@ -40,7 +40,7 @@ export const WHO_LINES = {
 };
 
 // ---------- the photos ----------
-const WHO_PICS = Object.keys(SPRITES.who || {}).map((n) => `img/who/${n}.webp`), pics = (b) => [`${b.fur}-${b.ears}-${b.mark}`, ...(b.thing === 'none' ? [] : ['thing-' + b.thing])].map((n) => image(`img/who/${n}.webp`));
+const WHO_PICS = Object.keys(SPRITES.who || {}).map((n) => `img/who/${n}.webp`), pics = (b) => [`${b.fur}-${b.ears}-${b.mark}`, ...(b.thing === 'none' ? [] : b.thing === 'all' ? ['thing-hat', 'thing-glasses', 'thing-bow'] : ['thing-' + b.thing])].map((n) => image(`img/who/${n}.webp`));
 // the part of the bunny [x, y, w, h] (of 300×360) as large as the canvas
 const ALL = [0, 0, 300, 360];
 function draw(cv, b, [x, y, w, h] = ALL) {
@@ -50,76 +50,118 @@ function draw(cv, b, [x, y, w, h] = ALL) {
   put();
   im.filter((i) => !i.complete || !i.naturalWidth).forEach((i) => i.addEventListener('load', put, { once: true })); // only when the network was too slow
 }
-// a clue as a picture: the place on a bunny where one has to look ("no spots" and "nothing on" crossed out)
-const LOOK = { ears: { up: [48, 0, 204, 204], lop: [24, 74, 252, 252] }, fur: [56, 92, 176, 176], mark: [38, 92, 224, 224], thing: { bow: [70, 168, 160, 160], hat: [62, 44, 176, 176], glasses: [58, 92, 184, 184] } };
+// a clue as a picture: the place on a bunny where one has to look ("no spots" and "nothing on" crossed out: a bunny with
+// all three things on)
+const LOOK = { ears: { up: [48, 0, 204, 204], lop: [24, 74, 252, 252] }, fur: [56, 92, 176, 176], mark: [38, 92, 224, 224], thing: { bow: [70, 168, 160, 160], hat: [62, 44, 176, 176], glasses: [58, 92, 184, 184], all: [14, 40, 272, 272] } };
 const clueIcon = (k, v, no = false) => {
-  const off = (k === 'mark' && v === 'plain') || (k === 'thing' && v === 'none'), see = off ? (k === 'mark' ? 'spots' : 'hat') : v;
+  const off = (k === 'mark' && v === 'plain') || (k === 'thing' && v === 'none'), see = off ? (k === 'mark' ? 'spots' : 'all') : v;
   return `<span class="who-ic${no || off ? ' who-no' : ''}"><canvas width="120" height="120" data-k="${k}" data-v="${see}"></canvas></span>`;
 };
 const drawClues = (root) => root.querySelectorAll('.who-ic canvas').forEach((c) => { const { k, v } = c.dataset, L = LOOK[k]; draw(c, { ears: 'up', fur: 'grey', mark: 'plain', thing: 'none', [k]: v }, Array.isArray(L) ? L : L[v]); });
 
-// The clues of a round: { k: the feature, how: 'is' | 'not' | 'or', v: [its value(s)] }. Normal has one "not grey", Hard
-// a "hat or glasses" and often a "not" too, so the clues have to be read, not only looked at
-const WHO = {
-  easy: { n: 6, ask: [2, 2], checks: 9, near: 0 },   // a clue tapped lays the others down, as often as she likes
-  normal: { n: 8, ask: [3, 3], checks: 1, near: 1 }, // one such clue a round
-  hard: { n: 10, ask: [3, 4], checks: 0, near: 2 },  // none: the clues are only words
+// The clues of a round: { k: the feature, how: 'is' | 'not' | 'or', v: [its value(s)] }, or where our bunny hangs:
+// { k: 'place', how: 'near' | 'under' | 'above', v: [the colour of the other one], side: where the picture shows ours }
+// What a round is made of. n: photos; ask: clues, from and to; near: how many more bunnies fail only one of them; not, or:
+// how often a clue is "not grey", "a hat or glasses"; place: with a clue of place; checks: how many clues may be tapped,
+// so that the ones who don't fit step back
+const free = { n: 6, ask: [2, 2], checks: 9 }, e1 = { n: 6, ask: [2, 2], near: 2, checks: 1 }, e2 = { n: 8, ask: [3, 3], near: 1, checks: 1 };
+const n1 = { n: 8, ask: [3, 3], near: 1, not: 1, checks: 1 }, n2 = { ...n1, near: 3 }, n3 = { n: 10, ask: [3, 3], near: 4, not: 1, or: 0.5, checks: 0 }, np = { n: 8, ask: [2, 2], near: 1, place: 1, checks: 0 };
+const h1 = { n: 10, ask: [3, 4], near: 2, or: 1, not: 0.6, checks: 0 }, h2 = { n: 10, ask: [4, 4], near: 4, or: 1, not: 1, checks: 0 }, hp = { n: 10, ask: [2, 2], near: 1, place: 1, checks: 0 }, hq = { ...hp, or: 1, not: 1 }, hz = { n: 10, ask: [3, 3], near: 4, place: 1, or: 1, not: 1, checks: 0 };
+// the six rounds of a case, from step to step (tools/e2e/who.mjs plays them all: a bunny more is found by reading alone)
+const PLAN = {
+  easy: [[free, e1, e1, e2, e2, e2]], // it stays easy
+  normal: [[n1, n1, n2, n2, n3, np], [n1, n2, n2, n3, np, n3], [n2, n2, n3, np, n3, np], [n2, n3, np, n3, np, n3], [n3, np, n3, np, n3, np]],
+  hard: [[h1, h1, h2, h2, hp, h2], [h1, h2, h2, hp, h2, hq], [h1, h2, hq, h2, h2, hz], [h2, hz, h2, h2, h2, hz], [h2, hz, h2, hz, hz, hz]],
 };
+const DEMO = { easy: free, normal: n1, hard: h1 }; // his "How to play" round
+export const whoPlan = (level, step = 0) => PLAN[level][Math.min(PLAN[level].length - 1, step)];
 // "no spots" is what it says: a bunny with a stripe has none either
 const clueFits = (b, c) => (c.how === 'not' ? b[c.k] !== c.v[0] : c.k === 'mark' && c.v[0] === 'plain' ? b.mark !== 'spots' : c.v.includes(b[c.k]));
 const OR = { bow: ['с бантиком', 'a bow'], hat: ['в шляпе', 'a hat'], glasses: ['в очках', 'glasses'] }, NO = { bow: ['без бантика', 'no bow'], hat: ['без шляпы', 'no hat'], glasses: ['без очков', 'no glasses'] };
+// where our bunny hangs; one with only the four colours, so "in a hat" and "under a hat" can't be mixed up
+const PLACE = { near: ['рядом с', 'next to'], under: ['под', 'under'], above: ['над', 'above'] }, BY = { ginger: 'рыжим', white: 'белым', grey: 'серым', brown: 'шоколадным' };
 function clueWords({ k, how, v }) {
+  if (k === 'place') return [`${PLACE[how][0]} ${BY[v[0]]}`, `${PLACE[how][1]} a ${wordOf('fur', v[0])[1]} bunny`];
   const w = wordOf(k, v[0]);
   if (how === 'not') return k === 'thing' ? NO[v[0]] : ['не ' + w[0], 'not ' + w[1]];
   if (how === 'or') { const of = (x) => (k === 'thing' ? OR[x] : wordOf(k, x)); return [`${of(v[0])[0]} или ${of(v[1])[0]}`, `${of(v[0])[1]} or ${of(v[1])[1]}`]; }
   return w;
 }
-const cluePic = ({ k, how, v }) => clueIcon(k, v[0], how === 'not');
-// A round: the bunny, its clues, the others. Exactly one bunny fits. For every clue there is one who fits all but that
-// one, so no clue can be left out
-export function whoRound(level) {
-  const L = WHO[level], some = () => ({ ears: pick(EARS)[0], fur: pick(FURS)[0], mark: pick(MARKS)[0], thing: pick(THINGS)[0] });
-  const target = some(), keys = shuffle(Object.keys(FEATURES)).slice(0, rnd(L.ask[0], L.ask[1]));
-  const values = (k) => FEATURES[k].map((x) => x[0]), other = (k) => pick(values(k).filter((v) => v !== target[k] && v !== 'none'));
-  const clues = keys.map((k) => ({ k, how: 'is', v: [target[k]] })), turn = (how, ks) => {
-    const c = shuffle(clues.filter((x) => x.how === 'is' && ks.includes(x.k) && (how === 'not' || target[x.k] !== 'none')))[0];
-    if (c) { c.how = how; c.v = how === 'not' ? [other(c.k)] : shuffle([target[c.k], other(c.k)]); }
-  };
-  if (level === 'hard') { turn('or', ['fur', 'thing']); if (Math.random() < 0.6) turn('not', ['fur', 'thing']); } else if (level === 'normal') turn('not', ['fur', 'thing']);
-  const fits = (b) => clues.every((c) => clueFits(b, c)), key = (b) => Object.values(b).join(), seen = new Set([key(target)]), others = [];
-  const add = (b) => { if (others.length < L.n - 1 && !fits(b) && !seen.has(key(b))) { seen.add(key(b)); others.push(b); return true; } return false; };
-  // one who fails only this clue
-  const nearly = (miss) => { const b = some(); for (const c of clues) b[c.k] = pick(values(c.k).filter((v) => (c === miss) !== clueFits({ [c.k]: v }, c))); return b; };
-  const twice = shuffle(clues).slice(0, L.near);
-  for (const c of [...clues, ...twice]) for (let i = 0; i < 20 && !add(nearly(c)); i++);
-  while (others.length < L.n - 1) add(some());
-  return { target, clues, others };
+// (a clue of place: the other one's photo, and an empty one where ours has to be)
+const cluePic = ({ k, how, v, side }) => (k === 'place' ? `<span class="who-pl ${how === 'near' ? (side < 0 ? 'left' : 'right') : how}">${clueIcon('fur', v[0])}<i>?</i></span>` : clueIcon(k, v[0], how === 'not'));
+
+// Where the photos hang, [column, row]: four in a row, the last two of ten in the middle; or ten in two rows (cols 5)
+export const spots = (n, cols) => Array.from({ length: n }, (_, i) => (n === 10 && cols === 4 && i > 7 ? [i - 7, 2] : [i % cols, Math.floor(i / cols)]));
+// "Next to", "under" and "above" as narrow and as wide as anybody may read them. Our bunny fits the narrow one, and
+// nobody else fits even the wide one: she can't be right in her own way and be told she is wrong
+export const NARROW = { near: ([x, y], [a, b]) => y === b && Math.abs(x - a) === 1, under: ([x, y], [a, b]) => x === a && y === b + 1, above: ([x, y], [a, b]) => x === a && y === b - 1 };
+export const WIDE = { near: ([x, y], [a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b)) === 1, under: ([x, y], [a, b]) => (x === a && y > b) || (y === b + 1 && Math.abs(x - a) === 1), above: ([x, y], [a, b]) => (x === a && y < b) || (y === b - 1 && Math.abs(x - a) === 1) };
+// does the bunny on place i fit the clue
+export const fitsAt = (all, i, c, at, read = WIDE) => (c.k === 'place' ? all.some((o, j) => j !== i && o.fur === c.v[0] && read[c.how](at[i], at[j])) : clueFits(all[i], c));
+// A round: { target, clues, all: the bunnies in the order they hang }. Exactly one fits. For every clue there is one who
+// fits all but that one, so no clue can be left out
+export function whoRound(L, cols = L.n > 6 ? 4 : 3) {
+  const some = () => ({ ears: pick(EARS)[0], fur: pick(FURS)[0], mark: pick(MARKS)[0], thing: pick(THINGS)[0] }), key = (b) => Object.values(b).join();
+  const values = (k) => FEATURES[k].map((x) => x[0]), at = spots(L.n, cols), how = pick(['near', 'near', 'under', 'above']);
+  for (;;) {
+    const target = some(), keys = shuffle(Object.keys(FEATURES)).slice(0, rnd(L.ask[0], L.ask[1])), other = (k) => pick(values(k).filter((v) => v !== target[k] && v !== 'none'));
+    const clues = keys.map((k) => ({ k, how: 'is', v: [target[k]] })), turn = (how) => {
+      const c = shuffle(clues.filter((x) => x.how === 'is' && (x.k === 'fur' || x.k === 'thing') && (how === 'not' || target[x.k] !== 'none')))[0];
+      if (c) { c.how = how; c.v = how === 'not' ? [other(c.k)] : shuffle([target[c.k], other(c.k)]); }
+    };
+    if (Math.random() < (L.or || 0)) turn('or');
+    if (Math.random() < (L.not || 0)) turn('not');
+    const fits = (b) => clues.every((c) => clueFits(b, c)), seen = new Set([key(target)]), others = [];
+    const add = (b, any) => { if (others.length < L.n - 1 && (any || !fits(b)) && !seen.has(key(b))) { seen.add(key(b)); others.push(b); return true; } return false; };
+    // one who fails only this clue (none: one who fits them all)
+    const nearly = (miss) => { const b = some(); for (const c of clues) b[c.k] = pick(values(c.k).filter((v) => (c === miss) !== clueFits({ [c.k]: v }, c))); return b; };
+    // with a clue of place two or three more fit all the words, so the place decides
+    if (L.place) { const twins = rnd(2, 3); for (let i = 0; i < 20 && others.length < twins; i++) add(nearly(null), true); if (others.length < 2) continue; }
+    for (const c of [...clues, ...shuffle([...clues, ...clues]).slice(0, L.near || 0)]) for (let i = 0; i < 20 && !add(nearly(c)); i++);
+    for (let i = 0; others.length < L.n - 1 && i < 300; i++) add(some());
+    if (others.length < L.n - 1) continue;
+    if (!L.place) return { target, clues, all: shuffle([target, ...others]) };
+    // hang them so that ours is the only one of its kind in that place, and for every clue there is somebody in that place
+    // who fails only that one: the words are needed as well (under and above there are too few places for all of that: for
+    // one clue at least). One to three of the other colour, so she can look for them first
+    const twins = others.filter(fits), fails = clues.map((k) => others.filter((b) => clues.every((x) => (x === k) !== clueFits(b, x))));
+    const furs = FURS.map((f) => f[0]).filter((f) => { const n = [target, ...others].filter((b) => b.fur === f).length; return n > 0 && n <= 3; });
+    if (!furs.length || fails.some((f) => !f.length)) continue;
+    for (let h = 0; h < 300; h++) {
+      const all = shuffle([target, ...others]), me = all.indexOf(target), c = { k: 'place', how, v: [pick(furs)] }, there = (b, read) => fitsAt(all, all.indexOf(b), c, at, read);
+      if (!there(target, NARROW) || twins.some((b) => there(b)) || !fails[how === 'near' ? 'every' : 'some']((f) => f.some((b) => there(b, NARROW)))) continue;
+      const by = all.findIndex((b, i) => b !== target && b.fur === c.v[0] && NARROW[c.how](at[me], at[i])); c.side = at[me][0] - at[by][0];
+      return { target, clues: [...clues, c], all };
+    }
+  }
 }
 
 function runWho(ctx) {
   const { stage, sfx } = ctx, flow = flowOf(ctx);
-  const level = WHO[ctx.level] ? ctx.level : 'normal', L = WHO[level];
+  const level = PLAN[ctx.level] ? ctx.level : 'normal', step = ctx.step, plan = whoPlan(level, step), W = 200 + step * 20;
   const ROUNDS = 6, timers = [], demoT = [];
+  let L = plan[0], shown = false, grown = ''; // L: what this round is made of; shown: something new was shown in this game, the next new thing waits
+  ctx.more = W / 200;
   // checks: the clues that are switched on; used: the ones she has spent; laid: bunnies Lucky put aside
   let round = 0, points = 0, target = null, clues = [], all = [], checks = new Set(), used = new Set(), laid = new Set(), tries = 0, helped = false, locked = false;
-  const cols = L.n > 6 ? 4 : 3;
-  stage.innerHTML = `<div class="bg-wrap"><div class="who-board"><div class="who-q${L.checks ? ' tap' : ''}"></div>
-    <div class="bg-grid who${L.n === 10 ? ' ten' : ''}" style="--cols:${cols};--rows:${Math.ceil(L.n / cols)};--ar:1.27">${Array.from({ length: L.n }, (_, i) => `<button class="who-bunny" data-i="${i}" style="--i:${i};--t:${((i * 7) % 5) - 2}deg"><canvas width="225" height="270"></canvas></button>`).join('')}</div>
+  stage.innerHTML = `<div class="bg-wrap"><div class="who-board"><div class="who-q"></div>
+    <div class="bg-grid who" style="--ar:1.27">${Array.from({ length: 10 }, (_, i) => `<button class="who-bunny" data-i="${i}" style="--i:${i};--t:${((i * 7) % 5) - 2}deg"><canvas width="225" height="270"></canvas></button>`).join('')}</div>
     <svg class="who-yarn"></svg></div></div><div class="who-lens" hidden><canvas width="330" height="396"></canvas></div>`;
   const board = stage.querySelector('.who-board'), q = stage.querySelector('.who-q'), box = stage.querySelector('.bg-grid'), yarn = stage.querySelector('.who-yarn'), lens = stage.querySelector('.who-lens'), cards = [...box.children];
   const lucky = luckyCorner(ctx), hand = coach(ctx);
   const hud = () => ctx.info(`⭐ ${points} &nbsp;<span class="who-dots">${Array.from({ length: ROUNDS }, (_, i) => `<i class="${i < round ? 'on' : i === round ? 'now' : ''}"></i>`).join('')}</span>`);
   const text = (pair) => (ctx.lang === 'ru' ? pair[0] : pair[1]);
   const chip = (i) => q.querySelector(`.who-chip[data-c="${i}"]`), at = (i) => cards[i];
-  const fits = (b) => clues.every((c) => clueFits(b, c));
+  let hang = []; // where the photos of this round hang
+  const passes = (b, c) => fitsAt(all, all.indexOf(b), c, hang), fits = (b) => clues.every((c) => passes(b, c));
   // what the bunny is worth now: less after a wrong one or with Lucky's help (checking a clue costs nothing)
-  const worth = () => [200, 100, 50][Math.min(2, tries + (helped ? 1 : 0))];
+  const worth = () => W / [1, 2, 4][Math.min(2, tries + (helped ? 1 : 0))];
   const free = (i) => used.has(i) || used.size < L.checks; // this clue can be tapped
   const marks = () => {
     clues.forEach((_, i) => { chip(i).classList.toggle('can', free(i)); chip(i).classList.toggle('on', checks.has(i)); });
     const w = q.querySelector('.bg-worth');
     if (w) w.textContent = '+' + worth();
-    all.forEach((b, i) => at(i).classList.toggle('out', laid.has(i) || [...checks].some((c) => !clueFits(b, clues[c]))));
+    all.forEach((b, i) => at(i).classList.toggle('out', laid.has(i) || [...checks].some((c) => !passes(b, clues[c]))));
   };
   // preset (the demo): { target, clues, others }
   function newRound(preset) {
@@ -132,12 +174,18 @@ function runWho(ctx) {
     laid = new Set();
     hud();
     hand.hide();
-    const r = preset || whoRound(level);
-    ({ target, clues } = r);
-    all = shuffle([target, ...r.others]);
-    q.innerHTML = `<span class="who-title">🔎 ${ctx.tr('bgWho')}${ctx.trSub ? ` <small class="bg-sub inline">${ctx.trSub('bgWho')}</small>` : ''}</span>${preset ? '' : '<em class="bg-worth"></em>'}<span class="who-chips">${clues.map((c, i) => `<button class="who-chip" data-c="${i}" data-k="${c.k}">${cluePic(c)}${c.how === 'or' ? clueIcon(c.k, c.v[1]) : ''}<span>${text(clueWords(c))}${ctx.translate ? `<small>${clueWords(c)[ctx.lang === 'ru' ? 1 : 0]}</small>` : ''}</span></button>`).join('')}</span>`;
+    L = preset ? DEMO[level] : plan[round];
+    if (L.place && !ctx.knows('place') && shown) L = level === 'hard' ? h2 : n3; // the first clue of place waits for a game with nothing else new in it
+    const short = stage.clientHeight < 740, cols = L.n === 6 ? 3 : L.place && L.n === 10 && short ? 5 : 4;
+    hang = spots(L.n, cols);
+    const r = preset || whoRound(L, cols);
+    ({ target, clues, all } = r);
+    cards.forEach((c, i) => { c.hidden = i >= L.n; });
+    box.classList.toggle('ten', L.n === 10); box.style.setProperty('--cols', L.n === 6 ? 3 : 4); box.style.setProperty('--rows', L.n === 10 ? 3 : 2);
+    q.classList.toggle('tap', !!L.checks);
+    q.innerHTML = `<span class="who-title">🔎 ${preset ? '' : `${cap(ctx.tr('gCase', { n: ctx.at + 1 }))}. `}${ctx.tr('bgWho')}${ctx.trSub ? ` <small class="bg-sub inline">${ctx.trSub('bgWho')}</small>` : ''}</span>${preset ? '' : '<em class="bg-worth"></em>'}<span class="who-chips">${clues.map((c, i) => `<button class="who-chip" data-c="${i}" data-k="${c.k}">${cluePic(c)}${c.how === 'or' ? clueIcon(c.k, c.v[1]) : ''}<span>${text(clueWords(c))}${ctx.translate ? `<small>${clueWords(c)[ctx.lang === 'ru' ? 1 : 0]}</small>` : ''}</span></button>`).join('')}</span>`;
     drawClues(q);
-    box.classList.toggle('flat', L.n === 10 && q.offsetHeight > 160 && stage.clientHeight < 740); // three rows of notes on a short screen: the photos in two rows
+    box.classList.toggle('flat', L.n === 10 && short && (cols === 5 || q.offsetHeight > 160)); // many notes on a short screen: the photos in two rows
     q.querySelectorAll('.who-chip').forEach((c) => { c.onclick = () => { if (!flow.on) check(+c.dataset.c); }; });
     yarn.innerHTML = '';
     // the same cards, other photos
@@ -145,7 +193,24 @@ function runWho(ctx) {
     if (!preset) { box.classList.remove('deal'); void box.offsetWidth; box.classList.add('deal'); }
     marks();
     lucky.lamp(!preset);
-    idle.reset();
+    idle.reset(true);
+    if (preset) return;
+    // what is new about the clues he says once in her life: one check a round, then none
+    const news = L.checks === 1 ? level === 'easy' && 'one' : !L.checks && level !== 'hard' && 'none';
+    if (news && !ctx.knows(news)) { ctx.learn(news); shown = true; timers.push(setTimeout(() => lucky.say(WHO_LINES[news === 'one' ? 'whoHow4' : 'whoHow5'][0]), round ? 500 : 3400)); }
+    if (L.place && !ctx.knows('place')) timers.push(setTimeout(where, 900));
+  }
+  // the first clue of place: for a moment the others of that colour are ringed, and the places meant light up
+  let down = false;
+  function where() {
+    if (locked || !L.place) return;
+    if (down) return void timers.push(setTimeout(where, 500)); // not under her finger
+    ctx.learn('place'); shown = true;
+    const i = clues.findIndex((c) => c.k === 'place'), c = clues[i], on = [chip(i)], by = all.map((b, k) => k).filter((k) => all[k].fur === c.v[0]);
+    chip(i).classList.add('see');
+    for (const k of by) { at(k).classList.add('see'); on.push(at(k)); all.forEach((_, m) => { if (NARROW[c.how](hang[m], hang[k])) { at(m).classList.add('spot'); on.push(at(m)); } }); }
+    sfx.tap();
+    timers.push(setTimeout(() => on.forEach((e) => e.classList.remove('see', 'spot')), 1600));
   }
   // a stamp comes down on a photo
   const stamp = (el, ok) => { const s = document.createElement('i'); s.className = 'who-stamp ' + (ok ? 'ok' : 'no'); s.textContent = text(ok ? ['НАШЛА!', 'FOUND!'] : ['НЕ ОН!', 'NOPE!']); el.appendChild(s); playSfx(ctx, 'stamp'); };
@@ -164,18 +229,21 @@ function runWho(ctx) {
     if (look.at !== c) { look.at = c; draw(lens.firstChild, all[+c.dataset.i]); }
     lens.style.left = Math.max(80, Math.min(stage.clientWidth - 80, x)) + 'px'; lens.style.top = Math.max(112, y - 116) + 'px';
   };
-  const away = () => { if (look) clearTimeout(look.t); look = null; lens.hidden = true; };
-  box.addEventListener('pointerdown', (e) => { away(); seen = false; if (flow.on || locked) return; look = { x: e.clientX, y: e.clientY, e, t: setTimeout(() => { if (look) glass(look.e); }, 280) }; });
+  const away = () => { if (look) clearTimeout(look.t); look = null; lens.hidden = true; down = false; };
+  box.addEventListener('pointerdown', (e) => { away(); seen = false; down = true; if (flow.on || locked) return; look = { x: e.clientX, y: e.clientY, e, t: setTimeout(() => { if (look) glass(look.e); }, 280) }; });
   box.addEventListener('pointermove', (e) => { if (!look) return; look.e = e; if (seen || Math.hypot(e.clientX - look.x, e.clientY - look.y) > 14) { clearTimeout(look.t); idle.reset(); glass(e); } });
   for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, away);
   cards.forEach((el, i) => { el.onclick = () => { if (seen) { seen = false; return; } choose(all[i], el); }; });
 
   // a clue tapped: the bunnies without it step back (tap it again to bring them back)
   function check(i) {
-    if (locked || !free(i)) return;
-    sfx.tap();
+    if (locked) return;
     idle.reset();
     hand.hide();
+    // no check left for this one: the note only says that it has felt her finger
+    if (!free(i)) { const c = chip(i); c.classList.remove('nod'); void c.offsetWidth; c.classList.add('nod'); sfx.tick(); return; }
+    sfx.tap();
+    if (!flow.on && !ctx.knows('check')) ctx.learn('check');
     used.add(i);
     if (checks.has(i)) checks.delete(i); else checks.add(i);
     marks();
@@ -195,8 +263,8 @@ function runWho(ctx) {
       if (tries || helped) lucky.say(null, 'happy'); else sayOne(lucky, TRICKY_LINES.yay, 'happy');
       hud();
       if (round + 1 >= ROUNDS) {
-        ctx.won = points; round++; hud();
-        timers.push(setTimeout(() => { const c = document.createElement('b'); c.className = 'who-closed'; c.textContent = text(['ДЕЛО ЗАКРЫТО', 'CASE CLOSED']); board.appendChild(c); playSfx(ctx, 'stamp'); playSfx(ctx, 'fanfare'); }, 800), ctx.finishSoon(points, 2300));
+        ctx.won = points; grown = ctx.grow(points, 'gCase'); round++; hud();
+        timers.push(setTimeout(() => { const c = document.createElement('b'); c.className = 'who-closed'; c.textContent = text(['ДЕЛО ЗАКРЫТО', 'CASE CLOSED']); board.appendChild(c); playSfx(ctx, 'stamp'); playSfx(ctx, 'fanfare'); }, 800), ctx.finishSoon(points, 2300, { line: grown }));
       } else timers.push(setTimeout(() => { round++; newRound(); }, 1250));
       return;
     }
@@ -204,19 +272,26 @@ function runWho(ctx) {
     tries++;
     el.classList.add('wrong');
     stamp(el, false); playSfx(ctx, 'bonk');
-    const i = clues.findIndex((c) => !clueFits(b, c)), c = clues[i], ch = chip(i);
+    const i = clues.findIndex((c) => !passes(b, c)), c = clues[i], ch = chip(i);
     ch.classList.remove('miss');
     void ch.offsetWidth;
     ch.classList.add('miss');
     marks();
     lucky.say((c.how === 'is' ? WHO_LINES.whoNot[c.k + ':' + c.v[0]] : WHO_LINES.whoRead)[0], 'sad');
   }
-  // a hint: while a clue can still be tapped the finger points at it (that is free); after that Lucky puts half of the
-  // wrong ones aside, and it takes half of the points. The last wrong one stays: the choice is hers
-  const idle = idleWatch(THINK, () => {
-    if (locked || flow.on) return;
+  // a hint: while a clue can still be tapped the finger points at it (that is free, and till her first check it comes by
+  // itself, three times at most); after that Lucky puts half of the wrong ones aside, and it takes half of the points: only when she asks for
+  // it. The last wrong one stays: the choice is hers
+  let gone = 0, called = false;
+  const point = (aloud = true) => {
     const i = clues.findIndex((_, k) => free(k) && !checks.has(k));
-    if (i >= 0) { hand.to(chip(i), false); lucky.say(WHO_LINES.whoHint[0]); return; }
+    if (i < 0) return false;
+    hand.to(chip(i), false); if (aloud) lucky.say(WHO_LINES.whoHint[0]);
+    clearTimeout(gone); timers.push(gone = setTimeout(() => hand.hide(), 2500));
+    return true;
+  };
+  const idle = idleWatch(THINK[level], () => {
+    if (locked || flow.on || point()) return;
     const wrong = all.map((_, k) => k).filter((k) => !fits(all[k]) && !at(k).matches('.out, .wrong'));
     if (wrong.length < 2) { if (!wrong.length) hand.to(at(all.indexOf(target)), false); else lucky.say(WHO_LINES.whoRead[0]); return; }
     helped = true;
@@ -224,7 +299,11 @@ function runWho(ctx) {
     sfx.puff?.();
     marks();
     lucky.say(WHO_LINES.whoOut[0]);
-  }, lucky);
+  }, lucky, () => {
+    const c = ['call1', 'call2', 'call3'].find((k) => !ctx.knows(k)); // three times in her life, in words once a game; then the lamp only glows
+    if (!c || locked || flow.on || ctx.knows('check') || !point(!called)) return false;
+    called = true; ctx.learn(c); return true;
+  });
   lucky.onAsk(idle.now);
   // the demo: a grey bunny with a bow. On Easy Lucky taps both clues, on Normal the one he may, on Hard he only reads
   async function demo(on) {
@@ -232,7 +311,8 @@ function runWho(ctx) {
     const t = { ears: 'up', fur: 'grey', mark: 'plain', thing: 'bow' };
     const fakes = [{ fur: 'grey', thing: 'hat' }, { fur: 'white', thing: 'bow' }, { fur: 'ginger', thing: 'bow' }, { fur: 'grey', thing: 'none' }, { fur: 'brown', thing: 'glasses' },
       { fur: 'white', thing: 'none' }, { fur: 'grey', thing: 'glasses' }, { fur: 'ginger', thing: 'hat' }, { fur: 'brown', thing: 'bow' }];
-    newRound({ target: t, clues: [{ k: 'fur', how: 'is', v: ['grey'] }, { k: 'thing', how: 'is', v: ['bow'] }], others: fakes.slice(0, L.n - 1).map((f, i) => ({ ears: i % 2 ? 'lop' : 'up', mark: ['plain', 'spots', 'stripe'][i % 3], ...f })) });
+    L = DEMO[level]; shown = true;
+    newRound({ target: t, clues: [{ k: 'fur', how: 'is', v: ['grey'] }, { k: 'thing', how: 'is', v: ['bow'] }], all: shuffle([t, ...fakes.slice(0, L.n - 1).map((f, i) => ({ ears: i % 2 ? 'lop' : 'up', mark: ['plain', 'spots', 'stripe'][i % 3], ...f }))]) });
     const show = async (i, line) => { const can = free(i); await hand.to(chip(i), can); if (!on()) return; if (can) check(i); if (line) lucky.say(line, 'ok', true); };
     lucky.say((L.checks ? WHO_LINES.whoHow1 : WHO_LINES.whoHow5)[0], 'ok', true);
     await W(2600);
@@ -256,7 +336,7 @@ function runWho(ctx) {
     flow, demo, hand, demoT,
     play: (afterDemo) => { round = 0; points = 0; lucky.say(afterDemo ? TRICKY_LINES.yourTurn[0] : WHO_LINES.whoStart[0], afterDemo ? 'happy' : 'ok'); newRound(); },
   });
-  peek(() => ({ kind: 'bwho', round, points, target: all.indexOf(target), clues, all, out: cards.map((c) => c.matches('.out, .wrong')) }));
+  peek(() => ({ kind: 'bwho', round, points, target: all.indexOf(target), clues, all, hang, L, worth: worth(), out: cards.slice(0, all.length).map((c) => c.matches('.out, .wrong')) }));
   const cleanup = () => { for (const t of ['pointerup', 'pointercancel']) window.removeEventListener(t, away); away(); timers.forEach(clearTimeout); demoT.forEach(clearTimeout); idle.stop(); hand.stop(); lucky.stop(); };
   return { cleanup, stop: () => { cleanup(); return points; }, inDemo: () => flow.on };
 }
@@ -280,17 +360,23 @@ const WHO_CSS = `
 .who-chip.can { box-shadow: 0 4px 0 #0000002e, 0 6px 8px #3A1F0C80; } .who-chip.can:active { translate: 0 3px; box-shadow: 0 1px 0 #0000002e; }
 .who-chip.can::after { content: ""; position: absolute; right: -7px; bottom: -7px; width: 23px; height: 23px; border-radius: 50%; background: #fff url(img/icons/hand.webp) center / 76% no-repeat; box-shadow: 0 1px 4px #3A1F0C80; }
 .who-chip.miss { animation: shake .4s; box-shadow: 0 0 0 3px #E2313B, 0 3px 5px #3A1F0C80; }
+.who-chip.nod { animation: whoNod .28s ease-in-out; } @keyframes whoNod { 30% { transform: rotate(-2.5deg); } 70% { transform: rotate(2.5deg); } }
 .who-chip small { display: block; font-size: 11px; font-weight: 650; opacity: .74; }
 .who-chip.on { box-shadow: 0 0 0 3.5px #2FA35A, 0 3px 5px #3A1F0C80; }
 .who-chip.on::after { content: "✓"; position: absolute; right: -8px; bottom: -8px; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #2FA35A; color: #fff; font-size: 14px; font-weight: 900; }
 .who-ic { position: relative; flex: none; width: 41px; height: 41px; border-radius: 9px; overflow: hidden; background: linear-gradient(#86BCC6, #4F8E9E); } .who-ic + .who-ic { margin-left: -2px; }
 .who-ic canvas { display: block; width: 100%; height: 100%; }
+/* a clue of place: the other one's photo, and an empty place beside, under or above it */
+.who-pl { flex: none; display: flex; align-items: center; gap: 3px; } .who-pl.left { flex-direction: row-reverse; } .who-pl.under { flex-direction: column; } .who-pl.above { flex-direction: column-reverse; }
+.who-pl .who-ic { width: 32px; height: 32px; border-radius: 5px; box-shadow: 0 0 0 2px #FFFAEE; } .who-pl > i { display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 2.5px dashed #D81B60; border-radius: 6px; background: #ffffffb0; color: #D81B60; font-size: 21px; font-weight: 900; font-style: normal; line-height: 1; }
+.who-chip.see { animation: whoNod .5s ease-in-out 3; } .who-bunny.see { box-shadow: 0 0 0 4px #FFD23F, 0 4px 7px #3A1F0C8c; } .who-bunny.spot::after { content: "?"; position: absolute; inset: 0; border-radius: 4px; border: 4px dashed #FF4F93; background: radial-gradient(circle at 78% 80%, #fff 0 13px, #fff0 14px); padding: 0 9% 5% 0; display: grid; place-items: end; color: #D81B60; font-size: 24px; line-height: 1.1; font-weight: 900; }
 .who-no::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 5px; margin-top: -2px; border-radius: 3px; background: #E2313B; box-shadow: 0 0 0 1.5px #fff; transform: rotate(-42deg); }
 /* the photos: a frame, a wall with height lines, the bunny; each hangs on its pin a little its own way */
 .who-bunny { position: relative; display: block; aspect-ratio: 60 / 76; padding: 4px 4px 8px; border-radius: 4px; background: #FFFAEE; box-shadow: 0 4px 7px #3A1F0C8c; rotate: var(--t); transform-origin: 50% 0; transition: transform .25s, filter .25s; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.who-bunny[hidden] { display: none; }
 .who-bunny:nth-child(3n+2)::before { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #8FD0FF 22%, #2E7BD6 60%, #174A8C); } .who-bunny:nth-child(3n)::before { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #FFE58A 22%, #F2B01E 60%, #A87300); }
 .who-bunny canvas { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 2px; background: repeating-linear-gradient(#0000 0 15%, #ffffff40 15% 16.5%), linear-gradient(#86BCC6, #4A8797); }
-.bg-grid.who .who-bunny:nth-child(9) { grid-column: 2; } /* ten of them: the last two in the middle */
+.bg-grid.who.ten .who-bunny:nth-child(9) { grid-column: 2; } /* ten of them: the last two in the middle */
 .bg-grid.who.ten.flat { --cols: 5 !important; --rows: 2 !important; } .flat .who-bunny:nth-child(9) { grid-column: auto !important; } .flat .who-stamp { font-size: 12.5px; border-width: 2px; }
 .deal .who-bunny { animation: whoDeal .3s calc(var(--i) * 22ms) ease-out backwards; } @keyframes whoDeal { from { transform: translateY(-14px) scale(1.1); } }
 .who-bunny.out { filter: brightness(.5) saturate(.7); transform: scale(.93); }
@@ -315,12 +401,12 @@ const WHO_CSS = `
 .wc-p::before { content: ""; position: absolute; left: 50%; top: -5px; width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, #FF8A95 22%, #E2313B 60%, #A3141F); box-shadow: 0 2px 2px #3A1F0C99; }
 .wc-p.p0 { left: 11%; top: 15px; rotate: -5deg; } .wc-p.p1 { left: 38%; top: 24px; rotate: 3deg; } .wc-p.p2 { right: 9%; top: 34px; rotate: -3deg; } .gb-bwho .wc-g { font-size: 58px; left: 47%; top: 34px; line-height: 1; animation: wcG 4.5s ease-in-out infinite; } .gb-bwho .wc-g .em { width: 66px; height: 66px; filter: drop-shadow(0 4px 4px #3A1F0C80); }
 @keyframes wcG { 0%, 14%, 100% { transform: translate(-34px, -4px); } 36%, 58% { transform: none; } 80% { transform: translate(-14px, 10px); } }
-@media (max-height: 610px) { .who-board { gap: 5px; padding: 5px 5px 8px; border-width: 5px; } .who-chips { gap: 5px; margin-top: 1px; } .who-title { font-size: 14px; padding: 1px 9px; } .who-chip { font-size: 14px; padding-right: 8px; } .bg-grid.who { gap: 7px 6px; } .bg-grid.who.ten { --cols: 5 !important; --rows: 2 !important; } .bg-grid.who.ten .who-bunny:nth-child(9) { grid-column: auto; } .who-stamp { font-size: 12px; border-width: 2px; } }
+@media (max-height: 610px) { .who-board { gap: 5px; padding: 5px 5px 8px; border-width: 5px; } .who-chips { gap: 5px; margin-top: 1px; } .who-title { font-size: 14px; padding: 1px 9px; } .who-chip { font-size: 14px; padding-right: 8px; } .who-pl:is(.under, .above) > * { width: 22px; height: 22px; font-size: 15px; } .bg-grid.who { gap: 7px 6px; } .bg-grid.who.ten { --cols: 5 !important; --rows: 2 !important; } .bg-grid.who.ten .who-bunny:nth-child(9) { grid-column: auto; } .who-stamp { font-size: 12px; border-width: 2px; } }
 `;
 const wall = () => `${['ginger-up-plain', 'grey-lop-spots', 'white-up-stripe'].map((n, i) => `<i class="wc-p p${i}"><img src="img/who/${n}.webp" alt="" draggable="false"></i>`).join('')}<i class="wc-g">🔎</i>`;
 
 // target: three stars at it, two from 55 % of it; how: a "How to play" demo; heart: the points hearts are counted against
 export const DETECTIVE = {
-  id: 'bwho', emoji: '🔎', brain: true, how: true, energy: 2, great: 24, target: { easy: 1100, normal: 1100, hard: 1100 }, heart: { easy: 1000, normal: 1050, hard: 1100 },
+  id: 'bwho', emoji: '🔎', brain: true, how: true, energy: 2, great: 24, target: { easy: 1100, normal: 1100, hard: 1100 }, heart: { easy: 1000, normal: 1050, hard: 1100 }, place: (n) => ['gCase', n + 1],
   needs: WHO_PICS, card: wall, css: WHO_CSS, run: runWho,
 };

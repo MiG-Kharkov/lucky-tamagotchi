@@ -23,9 +23,10 @@ const HOG_END = [['Чур, мне огурец!', 'The cucumber is mine!'], ['Т
 export const SECS = 60;
 const RAIN = 5, SLOW = 1.5, SLEEP = 1;
 // n: how many come in a wave; gap: seconds between waves; hog: how often he is among them; rain: seconds between things;
-// g: how quick they fly up and down
+// g: how quick they fly up and down; fill: with nothing left to cut the next ones come after so many seconds (on Easy the air
+// was empty for a quarter of the time; the others need the breath between two groups)
 const LEVEL = {
-  easy: { n: [1, 3], gap: 1.6, hog: 0.08, rain: 0.2, g: 0.92 },
+  easy: { n: [1, 3], gap: 1.6, hog: 0.08, rain: 0.2, g: 0.92, fill: 0.3 },
   normal: { n: [2, 4], gap: 1.3, hog: 0.14, rain: 0.16, g: 1 },
   hard: { n: [3, 5], gap: 1.05, hog: 0.24, rain: 0.13, g: 1.25 },
 };
@@ -167,7 +168,7 @@ export function chopRules(level, box, kinds = 8) {
       if (!raining) { raining = true; say('rain'); }
       next -= dt;
       if (next <= 0 || next > 0.5) { rain(); next = lv.rain * rnd(0.7, 1.3); }
-    } else if ((next -= dt) <= 0) { launch(); next = lv.gap * (1.12 - 0.24 * (R.t / SECS)) * rnd(0.85, 1.15) + (wave < 3 ? 0.5 : 0); }
+    } else if ((next = lv.fill && wave > 1 && next > lv.fill && !R.things.some((t) => !t.done && !t.hog && !t.awake) ? lv.fill : next - dt) <= 0) { launch(); next = lv.gap * (1.12 - 0.24 * (R.t / SECS)) * rnd(0.85, 1.15) + (wave < 3 ? 0.5 : 0); }
     for (const t of R.things) {
       if (t.done) continue;
       if (t.wait > 0) { t.wait -= dt; continue; }
@@ -193,7 +194,7 @@ const VEG = [
   { e: '🍎', c: ['#F2453D', '#FFF0D0'], in: ['#D9302F', '#FFF4D6', '#FFF9E8', '#6B3A1E'] },
   { e: '🍓', c: ['#F0314A', '#FFB0B8'], in: ['#E2263B', '#FF8E93', '#FFE6E3'] },
 ];
-const seasonal = (skin) => skin.chop.map((x) => ({ e: x.e, c: x.c, in: [x.c[0], x.c[1] || '#FFF3DC', '#FFFFFF'], season: true }));
+const seasonal = (skin) => skin.chop.map((x) => ({ e: x.e, c: x.c, in: [x.c[0], x.c[1] || '#FFF3DC', '#FFFFFF'], season: true, sweet: x.sweet }));
 // the hidden numbers of ninja's sheet: Lucky from the side (img/games/ninja.webp), or the Big Run's till it is there
 const NINJA = SPRITES.games?.ninja
   ? { src: 'img/games/ninja.webp', cols: 4, f: { stance: 0, run: 1, slashR: 2, slashUp: 3, spin: 4, land: 5, oops: 6, cheer: 7 } }
@@ -213,7 +214,8 @@ function run(ctx) {
   const R = chopRules(ctx.level, box, 1000), what = (t) => (t.kind < 0 ? VEG[0] : t.kind % 100 < 34 && season ? KINDS[VEG.length + (Math.floor(t.kind / 100) % season)] : VEG[t.kind % VEG.length]);
   const sheet = image(NINJA.src), tali = image('img/run/tali.webp');
   const L = { x: 0, y: 0, vx: 0, vy: 0, mode: 'stand', path: null, face: 1, f: 'stance', t: 0, a: 0, size: 120, sad: 0, happy: 0, old: [] };
-  let halves = [], drops = [], splats = [], tail = [], banner = null, bubble = null, taps = 0, swings = 0, spoke = -99, said = '', flash = 0, done = null, finger = null, ended = false, hintT = 0, lastTick = 0, warm = 0;
+  let halves = [], drops = [], splats = [], tail = [], banner = null, bubble = null, taps = 0, swings = 0, spoke = -99, said = '', flash = 0, done = null, finger = null, ended = false, hintT = 0, helps = 0, struck = 0, lastTick = 0, warm = 0;
+  let knows = !!ctx.played || !!ctx.knows?.('swipe'); // she has cut something before: the hand doesn't wait for her at the start
   const speak = (key, gap = 9) => { if (A.t - spoke < gap || said === key) return; spoke = A.t; said = key; ctx.speak?.(CHOP_LINES[key]); };
 
   // ---- pictures made once: the golden carrot, slices, splashes, the bowl; and the canvases the halves are cut into
@@ -291,16 +293,16 @@ function run(ctx) {
   game.lead = (x, y) => { if (!finger) return; finger = { x, y }; R.up(); R.down(x, y); };
   game.up = () => { finger = null; R.up(); };
   const finish = () => { if (ended) return; ended = true; ctx.finish(R.points); };
-  peek(() => ({ kind: 'chop', A, R, L, box, skins: KINDS.filter((x) => x.season).map((x) => x.e), what, halves, done }));
+  peek(() => ({ kind: 'chop', A, R, L, box, skins: KINDS.filter((x) => x.season).map((x) => x.e), what, halves, done, bowl: done?.list.map((p) => KINDS[p.i]), helps, knows, hand: hintT > 0 || (!knows && swings === 0) }));
 
   // ---- what has happened, as pictures and sounds
   const ON = {
-    swing() { swings++; playSfx(ctx, 'zip'); },
+    swing() { swings++; struck = R.t; hintT = 0; playSfx(ctx, 'zip'); },
     // a tap isn't a stroke: the thing under it only jiggles, and after a few of them the hand shows how
-    tap(e) { taps++; const t = R.things.find((q) => !q.done && Math.hypot(q.x - e.x, q.y - e.y) < q.size * 0.6); playSfx(ctx, t ? 'bubble' : 'tap'); if (t) { t.jig = 0.4; } if (taps > 2 && taps % 3 === 0) hintT = 2.6; },
+    tap(e) { taps++; const t = R.things.find((q) => !q.done && Math.hypot(q.x - e.x, q.y - e.y) < q.size * 0.6); playSfx(ctx, t ? 'bubble' : 'tap'); if (t) { t.jig = 0.4; } if (taps > 2 && taps % 3 === 0) help(); },
     end(e) { taps = e.n ? 0 : taps; },
     cut({ thing: t, ang, off, n, got, mult, up, stroke }) {
-      split(t, ang, off, stroke);
+      split(t, ang, off, stroke); if (!knows) { knows = true; ctx.learn?.('swipe'); }
       playSfx(ctx, 'clap'); playSfx(ctx, 'note', 392 * [1, 1.26, 1.5, 2, 2.52, 3][Math.min(n, 6) - 1]);
       A.float(t.x, t.y - 26, `+${got}`, mult > 1 ? '#FFE27A' : '#fff', 23 + Math.min(n, 5) * 2);
       L.path = stroke; if (L.mode !== 'dash') { L.mode = 'dash'; L.t = 0; }
@@ -331,9 +333,10 @@ function run(ctx) {
   // ---- the end: everything is salad. The bowl fills by what she has earned; the hedgehog sleeps on (or is up already)
   function salad() {
     const share = clamp(R.points / CHOP.target[ctx.level], 0.12, 1.1), n = Math.round(6 + share * 24), w = bowlW();
+    const green = KINDS.map((x, i) => (x.sweet ? -1 : i)).filter((i) => i >= 0); // (the bowl is Lucky's: no biscuits, no ice cream)
     const heap = []; // where each piece comes to lie: rows from the bottom up, each shorter
     for (let row = 0; heap.length < n; row++) { const m = Math.max(1, 6 - Math.floor(row * 0.7) - (row < 1 ? 1 : 0)); for (let i = 0; i < m && heap.length < n; i++) heap.push([((i + 0.5) / m - 0.5) * w * (0.8 - row * 0.06) + rnd(-4, 4), -row * 12 * box.k]); }
-    done = { t: 0, list: heap.map(([x, y], i) => ({ x, y, d: 0.28 + (i / n) * 1.15, i: Math.floor(rnd(0, KINDS.length)), x0: rnd(-0.5, 0.5) * A.W, rot: rnd(-0.5, 0.5), in: false })), top: heap.at(-1)[1], share, hog: R.woke === 0, say: ctx.L(R.woke ? one(HOG_END) : ['Хр-р-р…', 'Zzzzz…']) };
+    done = { t: 0, list: heap.map(([x, y], i) => ({ x, y, d: 0.28 + (i / n) * 1.15, i: one(green), x0: rnd(-0.5, 0.5) * A.W, rot: rnd(-0.5, 0.5), in: false })), top: heap.at(-1)[1], share, hog: R.woke === 0, say: ctx.L(R.woke ? one(HOG_END) : ['Хр-р-р…', 'Zzzzz…']) };
     for (const t of R.things) if (!t.done && !t.awake && t.wait <= 0 && t.y < A.H) { if (t.hog) continue; split(t, rnd(-0.6, 0.6), 0); }
     R.things = [];
     playSfx(ctx, 'gong'); L.path = null; if (L.mode === 'dash') fall();
@@ -438,11 +441,14 @@ function run(ctx) {
     if (sheet.complete && sheet.naturalWidth) { g.save(); g.translate(lx, ly + s * 0.41); g.scale(1 - br, 1 + br); cell(L.f, 0, -s * 0.41, s, L.face < 0, L.a); g.restore(); }
     else { const im = bake(L.sad > 0 ? ctx.svgSad : L.mode === 'dash' || L.happy > 0 ? ctx.svgHappy : ctx.svgOk); if (im.complete) { g.save(); g.translate(lx, ly); g.rotate(L.a); paint(g, im, -s * 0.42, -s * 0.46, s * 0.84, s * 0.88); g.restore(); } }
   }
-  // the hand that shows how: a stroke through the first thing that is up there
+  // the hand that shows how: a stroke through the first thing that is up there. Till her first cut ever; after that only when
+  // she has tapped three times, or on Easy hasn't struck for six seconds, and three times a game at most
+  const help = () => { if (helps < 3) { helps++; struck = R.t; hintT = 2.6; } };
   function hint(dt) {
     hintT -= dt;
-    if (!(swings === 0 && R.t > 0.7) && hintT <= 0) return;
-    if (done || R.state === 'cut') return;
+    if ((!knows || ctx.level === 'easy') && R.t - struck > 6 && R.things.some((q) => q.wait <= 0 && !q.hog && !q.awake)) help();
+    if (!(!knows && swings === 0 && R.t > 0.7) && hintT <= 0) return;
+    if (done || finger || R.state === 'cut') return;
     const t = R.things.filter((q) => q.wait <= 0 && !q.hog && !q.awake && q.y < A.H * 0.86).sort((a, b) => a.y - b.y)[0], x = t ? clamp(t.x, 90, A.W - 90) : A.W / 2, y = t ? t.y : A.H * 0.5;
     const q = (A.t % 0.95) / 0.95, m = clamp(q / 0.55, 0, 1), sp = 84 * box.k, at = (u) => ({ x: x - sp + 2 * sp * u, y: y + 42 * box.k * (1 - 2 * u) });
     if (q < 0.8) blade(Array.from({ length: 6 }, (_, i) => ({ ...at(Math.max(0, m - (5 - i) * 0.11)), t: A.t })), A.t, BLADE[1]);
@@ -461,7 +467,8 @@ function run(ctx) {
     if (R.slow > 0) { g.fillStyle = `rgba(40, 24, 80, ${0.26 * clamp(R.slow * 3, 0, 1)})`; g.fillRect(-8, -8, W + 16, H + 16); }
     for (const s of splats) { s.l -= dt; put(splat(s.c, s.n), s.x, s.y + (1.3 - s.l) * 10, { rot: s.rot, s: s.s * k * Math.min(1, 0.6 + (1.3 - s.l) * 6), al: clamp(s.l / 0.9, 0, 1) * 0.5 }); }
     splats = splats.filter((s) => s.l > 0);
-    for (const h of halves) { h.vy += box.H * 1.55 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; g.save(); g.translate(h.x, h.y); g.rotate(h.rot); g.drawImage(h.c, -h.size / 2 - h.dx, -h.size / 2 - h.dy, h.size, h.size); g.restore(); if (h.y > H + h.size) { h.out = true; pool.push(h.c); } }
+    // the halves: in full colour for a moment, then paler, so that what is whole stands out
+    for (const h of halves) { h.l = (h.l || 0) + dt; h.vy += box.H * 1.55 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; g.save(); g.globalAlpha = clamp(1 - (h.l - 0.25) * 1.22, 0.45, 1); g.translate(h.x, h.y); g.rotate(h.rot); g.drawImage(h.c, -h.size / 2 - h.dx, -h.size / 2 - h.dy, h.size, h.size); g.restore(); if (h.y > H + h.size) { h.out = true; pool.push(h.c); } }
     if (halves.some((h) => h.out)) halves = halves.filter((h) => !h.out);
     if (done) drawSalad(real);
     lucky(R.freeze > 0 ? 0 : real);
@@ -504,7 +511,7 @@ const ninjaHtml = (cls, me, el = 'i') => `<${el} class="${cls}">${SPRITES.games?
 
 export const CHOP = {
   id: 'chop', emoji: '🥷', open: true, action: true, energy: 10, great: 24,
-  target: { easy: 2500, normal: 4600, hard: 9300 }, heart: { easy: 2100, normal: 3900, hard: 7900 },
+  target: { easy: 2800, normal: 4600, hard: 9300 }, heart: { easy: 2400, normal: 3900, hard: 7900 },
   needs: (ctx) => [...VEG.map((v) => v.e), ...ctx.skin.chop.map((x) => x.e), SLEEPER, WOKEN, NINJA.src, 'img/run/tali.webp', ...visitPics(ctx.skin)],
   card: (me, skin) => `<i class="gb-ray"></i><i class="gb-slash"></i><i class="gb-cut c0">${halves(VEG[2].e)}</i><i class="gb-cut c1">${halves(skin.chop[0].e)}</i>${ninjaHtml('gb-nin', me)}`,
   demo: (me, skin) => `<span class="cd-v v0">${halves('🥕')}</span><span class="cd-v v1">${halves(skin.chop[0].e)}</span><span class="cd-v v2">${halves('🥒')}</span><span class="cd-hog">${tag(SLEEPER)}</span>${ninjaHtml('cd-nin', me, 'span')}<span class="cd-blade"></span><span class="cd-pts">+60</span><span class="gd-hand">👆</span>`,

@@ -293,6 +293,8 @@ node tali.mjs         # his visit from the first step to the last
 node together.mjs     # the eight games with Tali, each played to the end
 node games.mjs        # the shell of the games, a bot plays the oldest: the card, the end, leaving, being tired, stars, a save with games that are gone
 node chop.mjs         # … and one file for each of the others: bubbles, tower, slide, thieves, cookies, who, race, dance
+node shelf.mjs        # the Play list on a slow phone: every picture there at once, only the cards on the screen move
+node run.mjs          # the Big Run and Up to the Moon: two thumbs, the slide, what is shown once, the sign of a record, the Moon
 node lag.mjs          # a slow phone: every picture of a game is there when it begins
 node digboards.mjs    # every board of Carrot Tunnels can be solved
 node saves.mjs        # games saved by earlier versions lose nothing

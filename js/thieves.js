@@ -1,7 +1,8 @@
 // Carrot Thieves: chicks in ninja masks. Some of them show a carrot and hide it under a wing, then all of them run about
 // and stop. Who has the carrots? No clock, only watching: they run smoothly, never through each other, and the thieves
 // don't keep together. A good round makes the next one a step harder (one more thief, or quicker feet), two mistakes one
-// step easier; the highest step she has reached is the thing to beat. Six rounds a game.
+// step easier; the highest step she has reached is the thing to beat. On Easy it stays easy: after the first good round one
+// more thief, and that is all. Six rounds a game.
 //   run(ctx) → { stop() → points, cleanup() }; Flock and STEPS have no screen in them (tools/e2e/thieves.mjs plays them)
 import { core, playSfx, clamp, rnd, peek, rrect } from './arcade.js';
 import { tag } from './gamekit.js';
@@ -22,8 +23,8 @@ export const THIEVES_LINES = {
 export const STEPS = [[2, 7, 75], [3, 7, 75], [3, 8, 90], [4, 8, 90], [4, 9, 105], [4, 9, 120], [5, 10, 120], [5, 10, 135], [5, 11, 150], [5, 11, 160]];
 export const FIRST = { easy: 0, normal: 2, hard: 4 }, ROUNDS = 6;
 // what a round brings: each thief found, all of them found, and every clean round in a row a little more
-export const pay = (step) => 20 + step * 2, ALL = 30, rowPay = (row) => Math.min(row, 6) * 10;
-export const nextStep = (step, misses, all) => (misses >= 2 ? Math.max(0, step - 1) : all ? Math.min(STEPS.length - 1, step + 1) : step);
+export const pay = (step, level) => (level === 'easy' ? 30 : 20) + step * 2, ALL = 30, rowPay = (row) => Math.min(row, 6) * 10;
+export const nextStep = (step, misses, all, level) => (misses >= 2 ? Math.max(0, step - 1) : all ? Math.min(level === 'easy' ? 1 : STEPS.length - 1, step + 1) : step);
 
 // ---------- how they run ----------
 // A field w × h (where their middles may be), chicks of a size. Everybody walks in soft curves, turns away from the walls and
@@ -95,7 +96,8 @@ const HEAP = []; for (let row = 0; row < 7; row++) for (let i = 0; i < 9 - row; 
 
 function run(ctx) {
   const game = { calm: true, taps: true }, A = core(ctx, game), lucky = luckyCorner(ctx), canvas = A.g.canvas;
-  const first = !ctx.at; // the very first game: rings show the thieves while they run in the first round
+  const first = !ctx.at && !ctx.knows('watch'); // the very first round of all: rings show the thieves while they run
+  const climbs = ctx.level !== 'easy';
   let step = FIRST[ctx.level] ?? 2, top = step, best = (ctx.at || 0) - 1, round = 0, points = 0, row = 0, found = 0, misses = 0, heap = 14, phase = 'show', t = 0, runT = 6, ended = false, rug = null, saidAt = -20, said = '', tricked = false, hands = 0, ask = 0, news = null, noted = 0, proud = false;
   const F = new Flock({ w: 300, h: 500, size: 54, k: 1 }), from = step;
   let X0 = 0, Y0 = 0, size = 54, safe = 0;
@@ -140,7 +142,7 @@ function run(ctx) {
   }
   const showT = () => 0.35 + STEPS[step][0] * 0.16 + 0.45 + 1.6; // the last carrot has landed, and 1.6 s to look
   function judge() { // the round is over: how it went
-    phase = 'end'; t = 0;
+    phase = 'end'; t = 0; if (first && !round) ctx.learn('watch');
     const all = found === STEPS[step][0], was = step;
     if (all) {
       points += ALL; row = misses ? 0 : row + 1; if (row) { points += rowPay(row); heap++; }
@@ -149,9 +151,9 @@ function run(ctx) {
       playSfx(ctx, 'fanfare'); for (const c of F.list) c.hop = rnd(0.5, 0.9); say('all', 'happy');
     } else { row = 0; say('away', 'sad'); playSfx(ctx, 'squeak'); }
     for (const c of thieves()) if (c.look !== 'oops') { c.look = 'carrot'; c.laugh = 1; } // these got away with it
-    step = nextStep(step, misses, all); top = Math.max(top, step);
+    step = nextStep(step, misses, all, ctx.level); top = Math.max(top, step);
     news = step === was ? null : { up: step > was, chicks: STEPS[step][1] - STEPS[was][1], thieves: STEPS[step][0] - STEPS[was][0], t: 0 };
-    if (step > best && step > was && best >= 0) { best = step; if (!proud) say('best', 'happy', true); proud = true; }
+    if (climbs && step > best && step > was && best >= 0) { best = step; if (!proud) say('best', 'happy', true); proud = true; }
     if (top + 1 > (ctx.at || 0)) ctx.keepAt?.(top + 1);
     if (++round >= ROUNDS) ctx.won = points;
     hud();
@@ -171,9 +173,9 @@ function run(ctx) {
     ask = 0;
     if (c.look !== 'chick') { c.hop = Math.max(c.hop, 0.35); playSfx(ctx, 'tap'); return; } // he has been asked already
     if (c.thief) {
-      c.look = 'oops'; c.has = false; c.hop = 0.45; found++; points += pay(step);
+      c.look = 'oops'; c.has = false; c.hop = 0.45; found++; points += pay(step, ctx.level);
       playSfx(ctx, 'note', 523 * [1, 1.189, 1.335, 1.498, 1.782][found - 1]); playSfx(ctx, 'pop');
-      A.burst(px(c), py(c) - size * 0.4, ['#FFA94D', '#8CE07A', '#FFFFFF'], 10, { speed: 170 }); A.float(px(c), py(c) - size * 0.8, `+${pay(step)}`, '#FFE27A', 26);
+      A.burst(px(c), py(c) - size * 0.4, ['#FFA94D', '#8CE07A', '#FFFFFF'], 10, { speed: 170 }); A.float(px(c), py(c) - size * 0.8, `+${pay(step, ctx.level)}`, '#FFE27A', 26);
       fly.push({ x: px(c), y: py(c) - size * 0.95, t: 0, dur: 0.75, to: heap, home: true });
       hud(); lucky.say(null, 'happy');
       if (found === STEPS[step][0]) { phase = 'got'; t = 0; }
@@ -211,6 +213,7 @@ function run(ctx) {
     const shown = phase === 'end' || phase === 'bye' ? 0 : n, dark = (x, w) => { g.fillStyle = '#2A1710B8'; rrect(g, x, y - 16, w, 32, 16); g.fill(); };
     if (shown) dark(x0, 4 + n * 24);
     for (let i = 0; i < shown; i++) { g.fillStyle = i < live ? '#FFF3C4' : '#FFFFFF59'; g.beginPath(); g.arc(x0 + 14 + i * 24, y, 11, 0, 7); g.fill(); A.emoji('🥕', x0 + 14 + i * 24, y, 19, { alpha: i < live ? 1 : 0.55 }); }
+    if (!climbs) return;
     const many = STEPS.length, s = Math.min(9, (W * 0.3) / many), x1 = W - x0 - many * s - 12;
     dark(x1 - 60, many * s + 72);
     for (let i = 0; i < many; i++) { const h = 6 + i * 1.4; g.fillStyle = i <= step ? '#FFD23F' : '#FFFFFF4D'; rrect(g, x1 + i * s, y + 9 - h, s - 2.5, h, 2); g.fill(); }
@@ -259,7 +262,11 @@ function run(ctx) {
     for (const f of fingers.values()) { g.strokeStyle = '#FFFFFF99'; g.lineWidth = 3; g.beginPath(); g.arc(f[0], f[1], size * 0.8, 0, 7); g.stroke(); }
     F.list.sort((a, b) => a.y - b.y); for (const c of F.list) chick(c);
     carrots(dt);
-    if (phase === 'ask' && first && round === 0 && !found && !misses && t > 1.2) { const c = thieves()[0]; if (t > 6) A.emoji('👆', px(c) + 8, py(c) + 24 + Math.sin(A.t * 6) * 5, 42 * A.k); }
+    // the very first time, and she waits: a finger passes over all of them, three times, and stops at none
+    if (phase === 'ask' && first && round === 0 && !found && !misses && t > 6 && !fingers.size) {
+      const all = [...F.list].sort((a, b) => a.x - b.x), k = (t - 6) / (0.5 * (all.length - 1)), i = Math.floor((k % 1) * (all.length - 1)), q = (k % 1) * (all.length - 1) - i, a = all[i], b = all[i + 1];
+      if (k < 3 && b) A.emoji('👆', px(a) + (px(b) - px(a)) * q + 8, py(a) + (py(b) - py(a)) * q + 24, 42 * A.k, { alpha: Math.min(1, (k % 1) * 8, (1 - k % 1) * 8) });
+    }
     // one step up: what is new, under the counter. A step down says nothing, the counter only winks
     if (phase === 'end' && news?.up && t > 0.35 && round < ROUNDS) {
       const list = [[news.chicks, PIC.chick], [news.thieves, '🥕']].filter(([v]) => v), w = list.length > 1 ? 178 : 118;
@@ -268,7 +275,7 @@ function run(ctx) {
         list.forEach(([v, e], i) => { const x = (i - (list.length - 1) / 2) * 88; word(q, `${v > 0 ? '+' : '−'}${Math.abs(v)}`, x - 20, 26, '#FFD23F'); A.emoji(e, x + 18, 0, 34, al); });
       }, w, W - X0 + size / 2 - w / 2 - 6, Y0 + 26);
     }
-    if (phase === 'bye') plate(t / 0.3, (q, al) => { const k = Math.round(STEPS[from][1] + (STEPS[top][1] - STEPS[from][1]) * soft((t - 0.4) / 0.7)); word(q, STEPS[from][1], -82, 26); A.emoji(PIC.chick, -54, 0, 32, al); word(q, '→', -14, 26, '#FFD23F'); word(q, k, 28, 34, '#FFD23F'); A.emoji(PIC.chick, 66, 0, 40, al); }, 230);
+    if (phase === 'bye' && climbs) plate(t / 0.3, (q, al) => { const k = Math.round(STEPS[from][1] + (STEPS[top][1] - STEPS[from][1]) * soft((t - 0.4) / 0.7)); word(q, STEPS[from][1], -82, 26); A.emoji(PIC.chick, -54, 0, 32, al); word(q, '→', -14, 26, '#FFD23F'); word(q, k, 28, 34, '#FFD23F'); A.emoji(PIC.chick, 66, 0, 40, al); }, 230);
   };
   A.start();
   const cleanup = () => { A.cleanup(); lucky.stop(); window.removeEventListener('pointerup', lift); window.removeEventListener('pointercancel', lift); };
@@ -295,7 +302,7 @@ const CSS = `
 `;
 
 export const THIEVES = {
-  id: 'thieves', emoji: '🐥', energy: 2, great: 24, target: { easy: 580, normal: 700, hard: 850 }, heart: { easy: 490, normal: 600, hard: 720 },
+  id: 'thieves', emoji: '🐥', energy: 2, great: 24, target: { easy: 560, normal: 700, hard: 850 }, heart: { easy: 620, normal: 600, hard: 720 },
   needs: [...Object.values(PIC), '🥕', '🔥', '🚩', '🚀', '🐢'],
   // three of them: one shows his carrot and hides it, they change places, a finger points him out
   demo: () => `<span class="td-c c0">${tag(PIC.chick)}</span><span class="td-c c1">${tag(PIC.chick, 'td-a')}${tag(PIC.carrot, 'td-b')}${tag(PIC.oops, 'td-o')}</span><span class="td-c c2">${tag(PIC.chick)}</span><span class="td-car">${tag('🥕')}</span><span class="gd-hand">👆</span>`,

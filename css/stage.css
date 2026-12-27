@@ -132,7 +132,7 @@ body { background: #BFE3F7; }
 .act.clicker { flex: 4 1 0; background: linear-gradient(180deg, #FFF0B8, #FFD23F); }
 .act.checkup-act { background: linear-gradient(180deg, #E4F6FF, #A8E6FF); }
 
-.act[data-id=tali] { animation: menuIn .4s cubic-bezier(.3, 1.5, .5, 1); background: rgba(139, 108, 255, .16); }
+.act[data-id=tali] { background: rgba(139, 108, 255, .16); } .act.came { animation: menuIn .4s cubic-bezier(.3, 1.5, .5, 1); }
 
 /* ---------- places next door ---------- */
 .loc-arrow { position: absolute; top: 28%; z-index: 9; width: 44px; height: 64px; border-radius: 17px; color: #fff; font-size: 34px; font-weight: 700; line-height: 1; display: grid; place-items: center; padding-bottom: 5px; text-shadow: 0 1px 6px rgba(40, 24, 60, .55); opacity: .82; }
@@ -177,7 +177,8 @@ body.editing .actions { display: none; }
 .game-item:active { transform: scale(.96); }
 .game-item::before { content: ""; position: absolute; left: 50%; top: 44%; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: radial-gradient(rgba(255, 255, 255, .75), transparent 68%); }
 .game-item:nth-child(4n+2) { --c1: #DDF3FF; --c2: #A9D9FB; } .game-item:nth-child(4n+3) { --c1: #EBE0FF; --c2: #C8B2FF; } .game-item:nth-child(4n+4) { --c1: #DDF7E2; --c2: #A6E3B4; }
-.gi-emoji { position: relative; font-size: 52px; line-height: 1.1; filter: drop-shadow(0 5px 5px rgba(60, 30, 80, .22)); } .gi-emoji img { width: 76px; height: 76px; object-fit: contain; display: block; }
+.gi-emoji { position: relative; font-size: 52px; line-height: 1.1; } .gi-emoji img { width: 76px; height: 76px; object-fit: contain; display: block; }
+.gi-emoji::after { content: ""; position: absolute; z-index: -1; left: 12%; right: 12%; bottom: -5px; height: 13px; border-radius: 50%; background: radial-gradient(closest-side, rgba(60, 30, 80, .26), transparent); } /* (a shadow made by a filter is painted late on a phone) */
 .gi-text { position: relative; } .gi-text b { font-size: 16px; font-weight: 850; color: #3E2350; } .gi-text small { display: none; }
 .game-item:disabled { filter: saturate(.35); opacity: .7; }
 

@@ -1,7 +1,8 @@
 // Cookie Code: a tray of nine cookies follows a rule, one place is empty, and she makes the cookie that belongs there:
 // a shape, an icing, sprinkles. It changes in its place with every tap, and nothing is judged until she says Bake! Then
-// the rule is shown as a picture and the cookie goes into the jar for the friends. No clock. Six trays a game; the trays
-// and what makes one fair are in js/cookierules.js.
+// the rule is shown as a picture and the cookie goes into the jar for the friends. No clock. Six trays a game: a jar. The
+// jars are counted; a full one with three stars makes the next one a little harder, and worth more. The trays and what
+// makes one fair are in js/cookierules.js.
 import { SPRITES } from './sprites.js';
 import { peek, playSfx } from './arcade.js';
 import { ready, tag } from './gamekit.js';
@@ -44,8 +45,8 @@ const LIT = ['#FFC93A', '#FF7DB2', '#4FC3A1'];
 function mark(f, v, [x, y]) {
   if (f === 'shape') return `<g transform="translate(${x} ${y}) scale(.25) translate(-50 -50)" fill="#D08A3E" stroke="#D08A3E">${OUT[v]}</g>`;
   if (f === 'icing') return `<circle cx="${x}" cy="${y}" r="10.5" fill="${COLOR[v][0]}" stroke="#5B3A2A" stroke-opacity=".35"/><path d="M${x - 6} ${y - 3}a7 7 0 0 1 6-4" fill="none" stroke="${COLOR[v][1]}" stroke-width="2.4" stroke-linecap="round"/>`;
-  const P = { 1: [[0, 0]], 2: [[-5, 0], [5, 0]], 3: [[0, -5], [-5.5, 4.5], [5.5, 4.5]] }[v];
-  return P.map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="4.3" fill="#fff" stroke="#6B3A5E" stroke-width="1.6"/>`).join('');
+  const P = { 1: [[0, 0]], 2: [[-5.9, 0], [5.9, 0]], 3: [[0, -5.6], [-6, 4.9], [6, 4.9]] }[v];
+  return P.map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="4.7" fill="#fff" stroke="#6B3A5E" stroke-width="1.6"/>`).join('');
 }
 export function rulePic(r, hole, ask = false) {
   const lines = shown(r), out = [];
@@ -70,11 +71,12 @@ export function rulePic(r, hole, ask = false) {
 // ---------- the game ----------
 function run(ctx) {
   const { stage, sfx, level } = ctx, timers = [], later = (ms, fn) => timers.push(setTimeout(fn, ms));
-  const trays = makeGame(level), TRIES = level === 'hard' ? 3 : 2; // three rules at once: one more try
-  let n = 0, points = 0, t = null, mine = null, wrong = 0, hints = 0, asked = new Set(), busy = true, over = false, sheet = null, last = [0, ''];
+  const step = ctx.step, trays = makeGame(level, step), W = 200 + step * 20, first = !ctx.at && !ctx.knows('bake');
+  ctx.more = W / 200;
+  let n = 0, points = 0, t = null, mine = null, wrong = 0, hints = 0, asked = new Set(), busy = true, over = false, sheet = null, last = [0, ''], got = [], grown = '';
   stage.innerHTML = `<div class="bg-wrap ck-wrap"><div class="ck-place"></div>
     <div class="ck-work"><div class="ck-rows"></div><button class="ck-bake"><span>${ctx.L(['Испечь!', 'Bake!'])}${ctx.sub(['Испечь!', 'Bake!']) ? `<small>${ctx.sub(['Испечь!', 'Bake!'])}</small>` : ''}</span><em></em></button><button class="ck-rule" hidden></button></div></div>
-    <div class="ck-jar${has('ck-jar') ? '' : ' drawn'}"><div class="ck-in"></div>${has('ck-jar') ? `<img src="${file('ck-jar')}" alt="" draggable="false">` : ''}</div><div class="ck-note" hidden></div>`;
+    <div class="ck-jar${has('ck-jar') ? '' : ' drawn'}"><div class="ck-in"></div>${has('ck-jar') ? `<img src="${file('ck-jar')}" alt="" draggable="false">` : ''}<b class="ck-no">${ctx.at + 1}</b></div><div class="ck-note" hidden></div>`;
   const $ = (s) => stage.querySelector(s), place = $('.ck-place'), rows = $('.ck-rows'), bake = $('.ck-bake'), rule = $('.ck-rule'), jar = $('.ck-jar'), inside = $('.ck-in'), note = $('.ck-note');
   const lucky = luckyCorner(ctx), hand = coach(ctx), nose = $('.bg-lucky');
   // he doesn't talk all the time, and not twice the same
@@ -82,10 +84,11 @@ function run(ctx) {
     const now = Date.now(), pool = list.filter((p) => p[1] !== last[1]), p = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length || list.length))];
     if (!must && now - last[0] < 9000) return lucky.say(null, face);
     last = [now, p[1]]; lucky.say(p, face);
+    if (!note.hidden) lucky.hush(); // the open rule stands where his bubble comes: she only hears him
   };
   const acts = (cls, ms) => { nose.classList.remove(cls); void nose.offsetWidth; nose.classList.add(cls); later(ms, () => nose.classList.remove(cls)); };
-  const worth = () => [200, 100, 50][Math.min(2, wrong + hints)];
-  const pill = () => ctx.info(`⭐ ${points} &nbsp;<span class="ck-dots">${trays.map((_, i) => `<i class="${i < n ? 'on' : i === n ? 'now' : ''}"></i>`).join('')}</span>`);
+  const worth = () => W / [1, 2, 4][Math.min(2, wrong + hints)];
+  const pill = () => ctx.info(`⭐ ${points} &nbsp;<span class="ck-dots">${trays.map((_, i) => `<i class="${i < n ? 'on' + (got[i] ? ' all' : '') : i === n ? 'now' : ''}"></i>`).join('')}</span>`);
   const cell = () => sheet.querySelector('.ck-cell.mine'), lacks = () => t.rules.map((r) => r.f).filter((f) => mine[f] === undefined);
 
   // ---- her cookie, as it is now: dough till it has a shape, bare till it has an icing
@@ -109,7 +112,7 @@ function run(ctx) {
     mine[f] = v;
     if (f === 'shape') sfx.pop(); else if (f === 'icing') sfx.bubble(); else playSfx(ctx, 'note', 560 + v * 130);
     show(true);
-    hand.hide(); if (!n && !ctx.at && !lacks().length) hand.to(bake, false); // the first time: now this button
+    hand.hide(); if (!lacks().length && first && !ctx.knows('bake')) hand.to(bake, false); // the first time: now this button
   }
 
   // ---- a tray slides in
@@ -126,20 +129,24 @@ function run(ctx) {
     rows.innerHTML = t.rules.map(({ f }) => `<div class="ck-row" data-f="${f}">${VALUES[f].map((v) => `<button class="ck-opt" data-f="${f}" data-v="${v}">${look[f](v)}</button>`).join('')}</div>`).join('');
     rows.querySelectorAll('.ck-opt').forEach((b) => { const f = b.dataset.f, v = f === 'dots' ? +b.dataset.v : b.dataset.v; b.onclick = () => choose(f, v, b); });
     rule.hidden = true; note.hidden = true; stage.classList.remove('ck-done'); busy = false;
-    show(); pill(); lucky.lamp(true); idle.reset();
-    // the very first tray: a finger goes along the first row and stops at the right one
-    if (!n && !ctx.at) later(1300, async () => {
-      const row = [...rows.querySelector('.ck-row').children], me = t, ok = () => me === t && !busy && lacks().length === t.rules.length, f = t.rules[0].f;
-      for (const [el, tap] of [[row[0], false], [row.at(-1), false], [row.find((b) => b.dataset.v === String(t.want[f])), true]]) if (ok()) await hand.to(el, tap);
+    show(); pill(); lucky.lamp(true); idle.reset(true);
+    // the very first tray: a finger shows the empty place, goes along the first row (it stops at none of them) and away
+    if (!n && first) later(1300, async () => {
+      const row = rows.querySelector('.ck-row').children, me = t, ok = () => me === t && !busy && lacks().length === t.rules.length;
+      for (const [el, tap] of [[cell(), true], [row[0], false], [row[row.length - 1], false]]) if (ok()) await hand.to(el, tap);
+      if (ok()) hand.hide();
     });
   }
 
   // ---- into the oven
+  // what is still to choose shakes: "Bake!" too early, or a tap on the empty place (the first finger taps it)
+  const urge = (miss) => { sfx.tap(); miss.forEach((f) => { const r = rows.querySelector(`[data-f="${f}"]`); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }); };
+  place.addEventListener('click', (e) => { if (!busy && e.target.closest('.ck-cell.mine') && lacks().length) { idle.reset(); urge(lacks()); } });
   function intoOven() {
     if (busy) return;
     const miss = lacks();
-    if (miss.length) { sfx.tap(); miss.forEach((f) => { const r = rows.querySelector(`[data-f="${f}"]`); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }); return; }
-    busy = true; hand.hide(); idle.reset(); lucky.lamp(false);
+    if (miss.length) { urge(miss); return; }
+    busy = true; hand.hide(); idle.reset(); lucky.lamp(false); if (!ctx.knows('bake')) ctx.learn('bake');
     const c = cell(); c.classList.add('baking'); playSfx(ctx, 'whirr');
     later(620, () => {
       c.classList.remove('baking'); c.classList.add('baked'); sfx.ding(); playSfx(ctx, 'puff'); steam(c);
@@ -149,7 +156,7 @@ function run(ctx) {
   }
   const steam = (c) => { for (let k = 0; k < 3; k++) { const s = document.createElement('i'); s.className = 'ck-steam'; s.style.setProperty('--k', k); c.appendChild(s); later(900, () => s.remove()); } };
   function right() {
-    points += worth(); sfx.levelup(); cell().classList.add('yes'); drool();
+    points += worth(); got[n] = worth() === W; sfx.levelup(); cell().classList.add('yes'); drool();
     tell(n % 2 ? COOKIES_LINES.ckDrool : COOKIES_LINES.ckYes, 'happy');
     done();
   }
@@ -158,7 +165,8 @@ function run(ctx) {
   function off(f) {
     wrong++; playSfx(ctx, 'sniff'); acts('sniffs', 900);
     const c = cell(), b = rows.querySelector(`.ck-opt[data-f="${f}"][data-v="${mine[f]}"]`), r = b.closest('.ck-row');
-    if (wrong >= TRIES) { tell(COOKIES_LINES.ckShow, 'ok', true); later(700, () => { mine = { ...t.want }; show(true); playSfx(ctx, 'magic'); c.classList.add('yes'); done(); }); return; }
+    if (wrong >= (t.rules.length > 2 ? 3 : 2)) { // three things at once: one more try
+      tell(COOKIES_LINES.ckShow, 'ok', true); later(700, () => { mine = { ...t.want }; show(true); playSfx(ctx, 'magic'); c.classList.add('yes'); done(); }); return; }
     tell(COOKIES_LINES.ckNo, 'sad');
     later(480, () => {
       sfx.bonk(); c.classList.remove('baked'); c.classList.add('oops'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); b.classList.add('no');
@@ -167,7 +175,7 @@ function run(ctx) {
   }
   // the rule as pictures in the place of the trays; it goes on by itself, or with a tap
   function done() {
-    ctx.keepAt?.(1); note.hidden = true; n++; if (n >= TRAYS) ctx.won = points; pill();
+    note.hidden = true; n++; if (n >= TRAYS) { ctx.won = points; grown = ctx.grow(points, 'gJar'); } pill();
     let gone = false;
     const go = () => {
       if (gone) return; gone = true;
@@ -189,22 +197,24 @@ function run(ctx) {
   }
   // the jar is full: six friends, a cookie for each
   function party() {
-    over = true; busy = true; ctx.won = points; stage.classList.add('ck-end'); tell(COOKIES_LINES.ckAll, 'happy', true); playSfx(ctx, 'fanfare');
+    over = true; busy = true; stage.classList.add('ck-end'); tell(COOKIES_LINES.ckAll, 'happy', true); playSfx(ctx, 'fanfare');
     const p = document.createElement('div'); p.className = 'ck-party';
     p.innerHTML = FRIENDS.map((f, i) => `<span style="--i:${i}"><i>${tag(has('fr-' + f) ? file('fr-' + f) : ['🐰', '🐱', '🐭', '🦔', '🐥', '🦆'][i])}</i>${whole(trays[i].want)}</span>`).join('');
     stage.appendChild(p);
     [...p.children].forEach((_, i) => later(500 + i * 170, () => { inside.children[0]?.remove(); playSfx(ctx, 'crunch'); }));
-    timers.push(ctx.finishSoon(points, 2700));
+    timers.push(ctx.finishSoon(points, 2700, { line: grown }));
   }
 
-  // ---- Lucky's hint: the rule about one of the things as a picture, her place in it a question. It takes half
-  const idle = idleWatch(THINK, () => {
+  // ---- Lucky's hint: the rule about one of the things as a picture, her place in it a question. It takes half, so it
+  // comes only when she asks for it. The picture is as large as the free place under Bake
+  const idle = idleWatch(THINK[level] || THINK.normal, () => {
     if (busy || over) return;
     const left = t.rules.filter((r) => mine[r.f] !== t.want[r.f]), r = left.find((x) => !asked.has(x.f)) || left[0];
     if (!r) return hand.to(bake, false);
     if (asked.has(r.f)) { hints = Math.max(hints, 2); show(); return hand.to(rows.querySelector(`[data-f="${r.f}"][data-v="${t.want[r.f]}"]`), false); }
     asked.add(r.f); hints = Math.max(1, hints); playSfx(ctx, 'magic');
-    note.innerHTML = rulePic(r, t.hole, true); note.hidden = false; show(); lucky.say(null, 'ok'); ctx.speak?.(COOKIES_LINES.ckHint[0]);
+    note.innerHTML = rulePic(r, t.hole, true); note.hidden = false; show(); lucky.say(null, 'ok'); lucky.hush(); ctx.speak?.(COOKIES_LINES.ckHint[0]);
+    note.style.width = Math.max(78, Math.min(136, stage.getBoundingClientRect().bottom - parseFloat(getComputedStyle(note).bottom) - bake.getBoundingClientRect().bottom - 9)) + 'px';
     const row = rows.querySelector(`[data-f="${r.f}"]`); row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
   }, lucky);
   lucky.onAsk(idle.now);
@@ -279,13 +289,15 @@ const CSS = `
 .ck-gr { opacity: 0; transform-origin: 50px 50px; animation: ckGr .36s calc(var(--i) * .3s + .15s) ease-out forwards; } @keyframes ckGr { from { transform: scale(.85); } to { opacity: .55; } }
 .ck-sg { font: 900 11px/1 ui-rounded, system-ui; fill: #7A3A62; text-anchor: middle; dominant-baseline: central; opacity: 0; animation: ckSg .2s calc(var(--i) * .3s + .4s) forwards; paint-order: stroke; stroke: #FFFBEF; stroke-width: 3px; } @keyframes ckSg { to { opacity: 1; } }
 .ck-me { fill: none; stroke: #E23D86; stroke-width: 2.6; stroke-dasharray: 5 4; } .ck-q { font: 900 21px/1 ui-rounded, system-ui; fill: #E23D86; text-anchor: middle; dominant-baseline: central; }
-.ck-note { position: absolute; z-index: 9; left: 104px; bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); width: clamp(94px, 27vw, 108px); aspect-ratio: 1; padding: 5px; border-radius: 20px 20px 20px 6px; background: #FFFBEF; box-shadow: 0 6px 18px #1D0F08a6; animation: ckPaper .3s cubic-bezier(.3, 1.5, .5, 1); } .ck-note[hidden] { display: none; } .ck-note .ck-rp { width: 100%; max-width: none; }
+.ck-note { position: absolute; z-index: 10; left: 104px; right: 88px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); aspect-ratio: 1; padding: 5px; border-radius: 20px 20px 20px 6px; background: #FFFBEF; box-shadow: 0 6px 18px #1D0F08a6; animation: ckPaper .3s cubic-bezier(.3, 1.5, .5, 1); } .ck-note[hidden] { display: none; } .ck-note .ck-rp { width: 100%; max-width: none; }
 
 /* the jar, and those it is for */
 .ck-jar { position: absolute; z-index: 7; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); width: 74px; aspect-ratio: 300 / 363; filter: drop-shadow(0 5px 6px #1D0F0880); pointer-events: none; } .ck-jar > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* its number, on a tag at its neck */
+.ck-no { position: absolute; left: -9px; top: 19%; min-width: 22px; padding: 1px 6px; border-radius: 5px; rotate: -9deg; background: #FFFBEF; color: #7A3A62; font-size: 14px; line-height: 1.25; text-align: center; box-shadow: 0 1px 3px #1D0F0866; }
 .ck-jar.drawn { border-radius: 14px 14px 20px 20px; background: #D7F1FF40; box-shadow: inset 0 0 0 3px #E8F8FFb3; } .ck-jar.got { animation: ckGot .35s ease-out; } @keyframes ckGot { 40% { transform: scale(1.1, .92); } }
 .ck-in { position: absolute; left: 12%; right: 12%; top: 26%; bottom: 7%; } .ck-j { position: absolute; width: 52%; margin: -26% 0 0 -26%; }
-.game-hud .ck-dots { display: inline-flex; gap: 4px; vertical-align: middle; padding: 0; background: none; box-shadow: none; } .ck-dots i { width: 11px; height: 11px; border-radius: 50%; background: #DFC9A6; } .ck-dots .on { background: #D58A35; box-shadow: inset 0 0 0 2.5px #FF7DB2; } .ck-dots .now { background: #fff; box-shadow: inset 0 0 0 3px #D58A35; }
+.game-hud .ck-dots { display: inline-flex; gap: 4px; vertical-align: middle; padding: 0; background: none; box-shadow: none; } .ck-dots i { width: 11px; height: 11px; border-radius: 50%; background: #DFC9A6; } .ck-dots .on { background: #E8C9A0; box-shadow: inset 0 0 0 2.5px #D58A35; } .ck-dots .all { background: #FFC93A; box-shadow: inset 0 0 0 2.5px #E8890C, 0 0 5px #FFC93A; } .ck-dots .now { background: #fff; box-shadow: inset 0 0 0 3px #D58A35; }
 .ck-end .ck-wrap { opacity: 0; transition: opacity .25s; }
 .ck-party { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 90px) 12px 130px; display: grid; grid-template-columns: repeat(3, minmax(0, 120px)); align-content: center; justify-content: center; gap: 24px 8px; }
 .ck-party > span { position: relative; display: grid; place-items: end center; animation: ckHop .5s calc(var(--i) * .1s) cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes ckHop { from { transform: translateY(60vh); } }
@@ -312,7 +324,7 @@ const CSS = `
 
 export const COOKIES = {
   id: 'cookies', emoji: '🍪', energy: 2, great: 24,
-  target: { easy: 1100, normal: 1100, hard: 1100 }, heart: { easy: 1000, normal: 1000, hard: 900 },
+  target: { easy: 1100, normal: 1100, hard: 1100 }, heart: { easy: 1000, normal: 1000, hard: 900 }, place: (n) => ['gJar', n + 1],
   needs: () => [...SHAPES.flatMap((s) => ICINGS.map((i) => cookie(s, i))), PEARL, ...['ck-tray', 'ck-jar', ...FRIENDS.map((f) => 'fr-' + f)].filter(has).map(file)].filter((f) => f.endsWith('.webp')),
   demo: film, card: button, css: CSS, run,
 };

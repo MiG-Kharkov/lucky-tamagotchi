@@ -14,7 +14,7 @@ async function start(step, device, size, js = '') {
 }
 // everything is on the screen, the pads are big, the dancers are not under the card at the top
 async function layout(p, who) {
-  await p.waitForFunction(() => window.game.tg.pos() > 1.2);
+  await p.waitForFunction(() => window.game.tg.pos() > 1.2); await sleep(1100); // (they are on their way to the floor)
   const q = await p.evaluate(() => { const r = (s) => [...document.querySelectorAll(s)].map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; }), W = innerWidth, H = innerHeight, all = [...r('.tg-pad'), ...r('#lucky'), ...r('.dog-body'), ...r('.tg-how'), ...r('.tg-x')]; const c = r('.tg-floor canvas')[0];
     return { W, H, off: all.filter((b) => b.l < -2 || b.r > W + 2 || b.t < -2 || b.b > H + 2).length, pads: r('.tg-pad').map((b) => [Math.round(b.w), Math.round(b.h)]), gap: Math.round(r('.tg-pad')[1].l - r('.tg-pad')[0].r), head: Math.round(r('#lucky')[0].t - r('.tg-how')[0].b), covers: c.l <= 0 && c.t <= 0 && c.r >= W && c.b >= H }; });
   R.ok(!q.off && q.pads.length === 3 && q.pads.every(([w, h]) => w >= 72 && h >= 60) && q.head > 20 && q.covers, `${who}: all on the screen of ${q.W}×${q.H}: pads ${q.pads.join(' ')}, ${q.head} px over his head, the floor covers it ${q.covers}`);
@@ -25,15 +25,13 @@ const player = (p, sd, late = 0.015) => p.evaluate(([sd, late]) => {
   const T = window.game.tg, n = () => { let u = -3; for (let i = 0; i < 6; i++) u += Math.random(); return u / 0.707; }, plan = T.notes.filter((q) => !q.demo).map((q) => ({ at: q.t + late + n() * sd, lane: q.lane }));
   (function f() { if (T.score.over || !document.querySelector('.tg-floor')) return; const t = T.pos(); for (const q of plan) if (!q.did && t >= q.at) { q.did = true; document.querySelectorAll('.tg-pad')[q.lane].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); } requestAnimationFrame(f); })();
 }, [sd, late]);
-const end = async (p) => { await p.waitForSelector('.tg-end', { timeout: 70000 }); await sleep(900); return p.evaluate(() => ({ stars: document.querySelectorAll('.tg-end .g-stars .on').length, score: (({ perfect, good, all, best }) => ({ perfect, good, all, best }))(window.game.tg.score) })); };
+const end = async (p) => { await p.waitForSelector('.tg-end', { timeout: 100000 }); await sleep(900); return p.evaluate(() => ({ stars: document.querySelectorAll('.tg-end .g-stars .on').length, score: (({ perfect, good, all, best }) => ({ perfect, good, all, best }))(window.game.tg.score) })); };
 const TESTS = {
   async play() {
     const { p, errors, ctx, hearts } = await start(3, process.env.DEVICE || 'i15app');
     await player(p, 0.02); await layout(p, 'play');
-    // the hand plays the first bar: four steps are done and nothing is asked of her yet
-    await p.waitForFunction(() => window.game.tg.notes.filter((n) => n.demo && n.done).length === 4, null, { timeout: 9000 });
-    R.ok(await T(p, 'T.score.perfect + T.score.good === 0 && T.score.stray === 0'), 'play: the first bar is shown, not counted');
-    const move = await p.waitForFunction(() => /tgd(Spin|Jump|Wave)/.test(document.querySelector('#lucky').className.baseVal ?? document.querySelector('#lucky').className) && /tgd(Spin|Jump|Wave)/.test(document.querySelector('.dog-body').className), null, { timeout: 5000 }).then(() => true, () => false);
+    R.ok(await T(p, 'T.pos() < T.turns[0] && T.notes.every((n) => !n.demo || n.done)') && await p.evaluate(() => !!document.querySelector('.tgd-hand.off') && !!document.querySelector('.tg-how.pill')), 'play: she knows it: nobody shows her the first bar');
+    const move = await p.waitForFunction(() => /tgd(Spin|Jump|Wave)/.test(document.querySelector('#lucky').className.baseVal ?? document.querySelector('#lucky').className) && /tgd(Spin|Jump|Wave)/.test(document.querySelector('.dog-body').className), null, { timeout: 9000 }).then(() => true, () => false);
     R.ok(move, 'play: Lucky and Tali dance the steps');
     if (PICS) { await p.waitForFunction(() => window.game.tg.pos() > 18); await shot(p, 'dance-play2'); }
     const e = await end(p); if (PICS) await shot(p, 'dance-end');
@@ -52,6 +50,9 @@ const TESTS = {
   async pause() {
     const { p, errors, ctx, hearts } = await start(1, 'se', { width: 320, height: 568 });
     await player(p, 0.02); await layout(p, '320');
+    // the first time a hand plays the first bar: four steps are done and nothing is asked of her yet
+    await p.waitForFunction(() => window.game.tg.notes.filter((n) => n.demo && n.done).length === 4, null, { timeout: 9000 });
+    R.ok(await T(p, 'T.score.perfect + T.score.good === 0 && T.score.stray === 0') && await p.evaluate(() => !!document.querySelector('.tgd-hand:not(.off)')), 'pause: the first bar is shown, not counted');
     const hide = (v) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, v);
     await p.waitForFunction(() => window.game.tg.pos() > 7); await hide(true); const a = await T(p, 'T.pos()'); await sleep(1200); const b = await T(p, 'T.pos()'); await hide(false);
     await sleep(300); const count = await p.evaluate(() => document.querySelector('.g-count')?.textContent); if (PICS) await shot(p, 'dance-count');

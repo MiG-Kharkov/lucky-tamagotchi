@@ -1,7 +1,8 @@
 // Cake Tower: a cake layer swings on a hook, a tap lets it go. What hangs over the edge is cut off and tumbles down to Tali,
 // who never does the same thing with it twice. Right in the middle: it snaps into place, the chime climbs with every one in
-// a row, and from the third on the tower grows wide again. Every fifth layer is a special one. It ends by itself, when the
-// tower has become too thin (or a layer missed it for the second time): a cherry on top, and a look at the whole of it.
+// a row, and from the third on the tower grows wide again. Every fifth layer (on Hard every fourth) is a special one. It
+// ends by itself, when the tower has become too thin (or a layer missed it for the second time): a cherry on top, and a
+// look at the whole of it.
 //   the rules (newTower, step, drop) know nothing of the screen, so they can be played by a machine; run(ctx) draws them
 import { core, playSfx, clamp, rnd, one, peek } from './arcade.js';
 import { image, bake, paint } from './gamekit.js';
@@ -23,26 +24,30 @@ export const TOWER_LINES = {
 
 // ---------- the rules, free of the screen ----------
 // lengths in px of a phone 390 wide, times in seconds, x from the middle of the plate. perfect: how near the middle counts
-// as perfect; period: how long the first swing takes, times quick for every layer, never less than least
+// as perfect; period: how long the first swing takes, times quick for every layer, never less than least; every: which
+// layers are special (the fifth, the tenth…); sleepy: the hook that nods off is among them
 export const WIDE = 190, STEP = 33, PLATE = 224, AMP = 95, FALL = 0.25, THIN = 28;
 export const RULES = {
   easy: { perfect: 11, period: 3.5, least: 1.9, quick: 0.976 },
   normal: { perfect: 8, period: 3.2, least: 1.5, quick: 0.972 },
-  hard: { perfect: 6, period: 2.8, least: 1.2, quick: 0.966 },
+  hard: { perfect: 6, period: 2.8, least: 1.2, quick: 0.966, every: 4, sleepy: true },
 };
 export const PERFECT_PTS = (row) => 20 + 5 * Math.min(row - 1, 6), PTS = 10;
 // quick: swings quicker; wind: gusts push it aside; small: a little one, it puffs up when all of it lands on the tower;
-// giant: covers everything, and the tower grows. Twice the points for all of them
+// giant: covers everything, and the tower grows; sleepy (Hard): at each end of its swing the hook falls asleep, never over
+// the tower and never on the way in, so one can't tap to a beat and has to look. Twice the points for all of them
+// (NAP: how long it sleeps, at least and more by chance; WAKE: so long before it goes on it opens its eyes and shakes itself)
+export const NAP = [0.45, 0.6], WAKE = 0.22;
 const KINDS = ['quick', 'wind', 'small', 'giant'], SIZE = { giant: 1.35, small: 0.62 };
 
 export function newTower(level, rand = Math.random, tune = {}) {
-  return { lv: { ...(RULES[level] || RULES.normal), ...tune }, rand, n: 0, list: [], top: { x: 0, w: PLATE, plate: true }, high: 0, ph: -Math.PI / 2, per: 3, cx: 0, gust: 0, blow: 0, way: 1, row: 0, best: 0, misses: 0, tossed: false, points: 0, over: '', hang: null, fall: null, wait: 0.35, t: 0, ev: [], bag: null };
+  return { lv: { ...(RULES[level] || RULES.normal), ...tune }, rand, n: 0, list: [], top: { x: 0, w: PLATE, plate: true }, high: 0, ph: -Math.PI / 2, per: 3, cx: 0, nap: 0, gust: 0, blow: 0, way: 1, row: 0, best: 0, misses: 0, tossed: false, points: 0, over: '', hang: null, fall: null, wait: 0.35, t: 0, ev: [], bag: null };
 }
 function kindOf(T, n) {
-  if (n % 5) return '';
-  const mix = (a) => a.map((k) => [T.rand(), k]).sort((p, q) => p[0] - q[0]).map((q) => q[1]);
-  if (!T.bag) T.bag = [...mix(['quick', 'wind', 'small']), 'giant']; // the big one comes first, for a laugh
-  else if (!T.bag.length) T.bag = mix(KINDS);
+  if (n % (T.lv.every || 5)) return '';
+  const kinds = T.lv.sleepy ? [...KINDS, 'sleepy'] : KINDS, mix = (a) => a.map((k) => [T.rand(), k]).sort((p, q) => p[0] - q[0]).map((q) => q[1]);
+  if (!T.bag) T.bag = [...mix(kinds.filter((k) => k !== 'giant')), 'giant']; // the big one comes first, for a laugh
+  else if (!T.bag.length) T.bag = mix(kinds);
   return T.bag.pop();
 }
 export function drop(T) {
@@ -56,7 +61,9 @@ export function step(T, dt) {
   // far up it goes on getting quicker, so that every tower has an end
   const goal = Math.max(lv.least * 0.985 ** Math.max(0, T.n - 40), lv.period * lv.quick ** T.n) * (kind === 'quick' ? 0.66 : 1);
   T.per += (goal - T.per) * Math.min(1, dt * 5);
-  T.ph += (Math.PI * 2 / T.per) * dt; // the swing never jumps: only its pace changes
+  // the swing never jumps: only its pace changes; the sleepy hook stops where it turns back anyway
+  const half = (ph) => Math.floor(ph / Math.PI - 0.5), was = half(T.ph);
+  if (kind === 'sleepy' && T.hang && T.nap > 0) T.nap -= dt; else { T.ph += (Math.PI * 2 / T.per) * dt; T.nap = kind === 'sleepy' && T.hang?.in >= 1 && half(T.ph) !== was ? NAP[0] + T.rand() * NAP[1] : 0; }
   T.cx += (T.top.x - T.cx) * Math.min(1, dt * 3);
   T.blow = kind === 'wind' ? T.blow + dt : 0;
   T.gust += ((kind === 'wind' ? 34 * Math.max(0, Math.sin(T.blow * 2.4)) * T.way : 0) - T.gust) * Math.min(1, dt * 6);
@@ -137,7 +144,8 @@ export function run(ctx) {
   const cloud = image('img/run/pad-cloud.webp'), [f0, f1, f2, moon, p0, p1, p2, nebula] = SKYPICS.map((f) => image(f)), far = [f0, f1, f2], planets = [p0, p1, p2];
   const stars = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), r: rnd(0.6, 1.9), d: rnd(0.05, 0.2), ph: rnd(0, 6) }));
   const record = ctx.at || 0, mark = record || FIRST; // the flag beside the tower: her tallest one, or Tali's
-  let S = 0, k = 1, gy = 0, zoom = 1, cx = 0, idle = 0, ended = false, passed = false, zone = 0, lastSaid = -20, saidKey = '', sign = null, ripple = null, hatSaid = false, nextId = null, wind = 0;
+  let S = 0, k = 1, gy = 0, zoom = 1, cx = 0, idle = 0, ended = false, passed = false, zone = 0, lastSaid = -20, saidKey = '', sign = null, ripple = null, hatSaid = false, nextId = null, wind = 0, taps = 0, pressed = false, sag = 0, dozing = false;
+  if (record) ctx.learn('tap'); // she has built towers before
   let deck = [], end = null, beat = 0;
   const rings = [], glow = { t: 9 }, pieces = [], pile = [], streaks = Array.from({ length: 9 }, () => ({ x: Math.random(), y: Math.random(), v: rnd(0.9, 1.5), l: rnd(40, 90) }));
   const L = { jump: 0, high: 0, face: 'ok', faceT: 0 };
@@ -158,7 +166,7 @@ export function run(ctx) {
     if (end) { if (end.t > 1.2) end.skip = true; return; }
     if (drop(T)) { idle = 0; playSfx(ctx, 'whoosh'); } else playSfx(ctx, 'tap');
   };
-  peek(() => ({ kind: 'tower', A, T, tap: () => game.down(A.W / 2, A.H * 0.7), points: T.points, dog: D, end, over: T.over, S, record, seen: D.seen, hang: hangAt(), feet: feet() }));
+  peek(() => ({ kind: 'tower', A, T, tap: () => game.down(A.W / 2, A.H * 0.7), points: T.points, dog: D, end, over: T.over, S, record, taps, asleep: dozing, seen: D.seen, hang: hangAt(), feet: feet() }));
 
   // ---- a layer (or a piece of one): x its middle, y its bottom, in px
   function slab(q, x, y, { rot = 0, sq = 0, w = q.w, sc = q.sc, s0 = q.s0, light = 0, scale = 1 } = {}) {
@@ -318,7 +326,7 @@ export function run(ctx) {
   function happen(e) {
     if (e.t === 'new') {
       T.hang.id = layerId();
-      if (e.kind) { sign = { kind: e.kind, t: 0 }; playSfx(ctx, { quick: 'zip', wind: 'whoosh', small: 'squeak', giant: 'grow' }[e.kind]); }
+      if (e.kind) { sign = { kind: e.kind, t: 0 }; playSfx(ctx, { quick: 'zip', wind: 'whoosh', small: 'squeak', giant: 'grow', sleepy: 'yawn' }[e.kind]); }
       return;
     }
     if (e.t === 'miss') {
@@ -328,7 +336,8 @@ export function run(ctx) {
       if (e.last) finale(); else { say('caught'); }
       return;
     }
-    const { q } = e, x = X(q.x), y = Y(q.y), c = colors(q.id);
+    const { q } = e, x = X(q.x), y = Y(q.y), c = colors(q.id), pink = q.kind && '#FF9ACB'; // (a special one counts twice: its number is pink)
+    ctx.learn('tap');
     // the part of its picture that has stayed
     q.s0 = q.kind === 'small' ? 200 - q.w : 200 - q.was.w / q.sc + (e.left * 2 - e.grow) / q.sc;
     sign = null; q.t = 0; q.perfect = e.perfect; q.grown = e.grow;
@@ -346,9 +355,9 @@ export function run(ctx) {
       playSfx(ctx, 'note', 523.25 * 2 ** (SCALE[Math.min(r, SCALE.length) - 1] / 12)); playSfx(ctx, 'pop'); if (r % 3 === 0) playSfx(ctx, 'sparkle');
       rings.push({ q, t: 0, r }); glow.t = 0; glow.r = r;
       L.jump = 1; L.high = Math.min(1, 0.4 + r * 0.12); smile('happy', 0.9);
-      A.float(x, y - 60 * k, `+${e.pts}`, '#FFE27A', Math.min(38, 24 + r * 2)); if (r > 2) { A.float(48 * k, y - 20 * k, `×${r}!`, '#FFE27A', Math.min(50, 34 + r * 2)); say('row'); }
+      A.float(x, y - 60 * k, `+${e.pts}`, pink || '#FFE27A', Math.min(38, (pink ? 28 : 24) + r * 2)); if (r > 2) { A.float(48 * k, y - 20 * k, `×${r}!`, '#FFE27A', Math.min(50, 34 + r * 2)); say('row'); }
       for (const s of [-1, 1]) A.burst(x + s * q.w * k / 2, y - 14 * k, r > 2 ? ['⭐', '#FFE27A', '#FFFFFF'] : ['#FFE27A', '#FFFFFF', c[0]], 5 + Math.min(r, 6), { speed: (150 + r * 14) * k });
-    } else { if (!e.cut) playSfx(ctx, 'stomp'); A.float(x, y - 56 * k, `+${e.pts}`, '#fff', 22); }
+    } else { if (!e.cut) playSfx(ctx, 'stomp'); A.float(x, y - 56 * k, `+${e.pts}`, pink || '#fff', pink ? 28 : 22); }
     if (q.kind === 'small') playSfx(ctx, 'grow');
     if (T.n === mark + 1 && !passed) { // over the flag
       passed = true; playSfx(ctx, 'fanfare'); show('🏆', A.W / 2, A.H * 0.36, 84 * k); A.burst(A.W / 2 + 118 * k, Y(T.high), ['🎉', '⭐', '✨', '#FF9EC8', '#9BD7FF'], 26, { speed: 330 * k, life: 1.3 }); lastSaid = -20; say('record'); L.jump = 1; L.high = 1; if (!D.act) act('glad');
@@ -426,30 +435,43 @@ export function run(ctx) {
     tali(dt);
     for (const p of pieces) if (!(p.act === 'gone' && p.vy > 0)) slab(p, p.x, p.y, { rot: p.rot, scale: p.scale || 1 });
     if (ripple) { ripple.t += dt; const u = ripple.t / 0.3; if (u > 1) ripple = null; else { g.strokeStyle = `rgba(255, 255, 255, ${0.8 * (1 - u)})`; g.lineWidth = 4; g.beginPath(); g.arc(ripple.x, ripple.y, 14 + u * 26, 0, 7); g.stroke(); } }
-    // how it goes: a hand that taps when the layer is over the tower; again after a long wait
-    if (!end && ((!T.n && !T.fall) || idle > 6) && A.t > 0.6) { const near = T.hang ? Math.abs(T.hang.x - T.top.x) : 90, press = near < 20, x = W / 2 + 8 * k, y = H * 0.735; g.strokeStyle = '#FFFFFFD9'; if (press) { g.lineWidth = 5; g.beginPath(); g.arc(x - 8 * k, y - 16 * k, (30 - near * 0.5) * k, 0, 7); g.stroke(); } A.emoji('👆', x, y + (press ? 0 : 10 * k), (press ? 46 : 54) * k); }
+    // how it goes: a hand that taps when the layer is over the tower, till the first layer of her life has landed; later only
+    // on Easy, after a long wait, three taps
+    const near = T.hang ? Math.abs(T.hang.x - T.top.x) : 90, press = near < 20, hand = !end && !T.fall && A.t > 0.6 && (!ctx.knows('tap') || (ctx.level === 'easy' && idle > 10 && taps < 3));
+    if (idle < 0.1) taps = 0; else if (pressed && !press && idle > 10) taps++;
+    pressed = press && hand;
+    if (hand) { const x = W / 2 + 8 * k, y = H * 0.735; if (press) { g.strokeStyle = '#FFFFFFD9'; g.lineWidth = 5; g.beginPath(); g.arc(x - 8 * k, y - 16 * k, (30 - near * 0.5) * k, 0, 7); g.stroke(); } A.emoji('👆', x, y + (press ? 0 : 10 * k), (press ? 46 : 54) * k); }
     const html = `⭐ ${T.points} &nbsp;🎂 ${T.n}${T.row > 1 ? ` <b class="g-mult">✨${T.row}</b>` : ''}`;
     if (html !== ctx.hudNow) { ctx.hudNow = html; ctx.info(html); }
   };
   // the hook with its layer; a special one has a sign on its rope
+  // The sleepy one: its cap has a face. Asleep it sags, eyes shut; just before it goes on it opens them wide and shakes itself
+  function face(x, y, asleep, awake) {
+    const { g } = A; g.strokeStyle = g.fillStyle = '#5B3A52'; g.lineWidth = 2 * k; g.lineCap = 'round';
+    for (const s of [-1, 1]) { g.beginPath(); if (asleep) { g.arc(x + s * 6.5 * k, y - 1.5 * k, 3.2 * k, 0.35, Math.PI - 0.35); g.stroke(); } else { g.arc(x + s * 6.5 * k, y, (awake ? 3 : 2.2) * k, 0, 7); g.fill(); } }
+  }
   function hook(dt) {
     const { g, W } = A, q = T.hang || T.fall, im = pics['tower-hook'], y0 = hangAt();
-    const hx = T.hang ? T.hang.x : T.cx + AMP * Math.sin(T.ph) + T.gust, come = T.hang ? 1 - soft(T.hang.in) : 0, tilt = T.hang ? clamp(-(hx - T.cx) / 1100 - T.gust / 260, -0.16, 0.16) : 0;
-    const base = y0 - come * 130 * k, x = X(hx), top = base - (T.hang ? (TALL - 7) * T.hang.sc : TALL - 7) * k - (T.hang ? 0 : 14 * k), hw = 44 * k, hh = hw * 1.68, px = W / 2 + (x - W / 2) * 0.35;
+    const hx = T.hang ? T.hang.x : T.cx + AMP * Math.sin(T.ph) + T.gust, come = T.hang ? 1 - soft(T.hang.in) : 0, tilt = T.hang ? clamp(-(hx - T.cx) / 1100 - T.gust / 260, -0.16, 0.16) * (1 + sag * 0.7) : 0;
+    const sleepy = T.hang?.kind === 'sleepy', asleep = sleepy && T.nap > WAKE, awake = sleepy && T.nap > 0 && !asleep; sag += ((asleep ? 1 : 0) - sag) * Math.min(1, dt * (asleep ? 9 : 22));
+    if (asleep !== dozing) { dozing = asleep; if (asleep) A.parts.push({ e: '💤', x: X(hx) - 34 * k, y: y0 - 92 * k, vx: -12, vy: -30, size: 24 * k, life: 1.1, max: 0.7, gravity: 0, rot: 0.2 }); else if (awake) playSfx(ctx, 'tick'); }
+    const base = y0 - come * 130 * k + sag * 8 * k, x = X(hx) + (awake ? Math.sin(A.t * 60) * 2.5 * k : 0), top = base - (T.hang ? (TALL - 7) * T.hang.sc : TALL - 7) * k - (T.hang ? 0 : 14 * k), hw = 44 * k, hh = hw * 1.68, px = W / 2 + (x - W / 2) * 0.35;
     g.strokeStyle = '#8A5A3A'; g.lineWidth = 4 * k; g.beginPath(); g.moveTo(px, -10); g.lineTo(x, top - hh * 0.86); g.stroke(); g.strokeStyle = '#D9A873'; g.lineWidth = 1.6 * k; g.beginPath(); g.moveTo(px - k, -10); g.lineTo(x - k, top - hh * 0.86); g.stroke();
     if (T.hang) slab(T.hang, x, base, { rot: tilt });
     if (T.fall) { const u = clamp(T.fall.t / FALL, 0, 1); slab(T.fall, X(T.fall.x), y0 + (Y(T.high) - y0) * u * u, { sq: -0.06 * u }); }
-    if (im?.complete && im.naturalWidth) { g.save(); g.translate(x, top + 8 * k); g.rotate(tilt); g.drawImage(im, -hw / 2, -hh, hw, hh); g.restore(); } else { g.fillStyle = '#FFC93A'; g.beginPath(); g.arc(x, top - 8 * k, 12 * k, 0, 7); g.fill(); }
+    if (im?.complete && im.naturalWidth) { g.save(); g.translate(x, top + 8 * k); g.rotate(tilt); g.drawImage(im, -hw / 2, -hh, hw, hh); if (sleepy) face(0, -hh * 0.79, asleep, awake); g.restore(); } else { g.fillStyle = '#FFC93A'; g.beginPath(); g.arc(x, top - 8 * k, 12 * k, 0, 7); g.fill(); }
     if (sign && q) {
       sign.t += dt;
       const s = 1 + 0.7 * Math.max(0, 1 - sign.t * 2.2), r = 23 * k * s, sy = Math.max(A.top + 14 + 23 * k, top - hh - 12 * k), sx = px + (x - px) * clamp((sy + 10) / Math.max(20, top - hh * 0.86 + 10), 0, 1);
       g.fillStyle = '#FFFFFF'; g.strokeStyle = '#FF5FA2'; g.lineWidth = 4 * k; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill(); g.stroke();
       if (sign.kind === 'quick') A.emoji('⚡', sx, sy, r * 1.25, { rot: Math.sin(A.t * 14) * 0.2 });
       else if (sign.kind === 'wind') A.emoji('🍃', sx + Math.sin(A.t * 5) * 3 * k, sy, r * 1.15, { rot: Math.sin(A.t * 4) * 0.4, sx: T.way });
+      else if (sign.kind === 'sleepy') A.emoji('💤', sx, sy + Math.sin(A.t * 2.4) * 2 * k, r * 1.25);
       else { // big or small: a tiny layer that grows
         const big = sign.kind === 'giant', u = (Math.sin(A.t * 6) + 1) / 2, w = r * (big ? 1.05 + u * 0.45 : 0.5 + u * 0.35), h1 = r * (big ? 0.5 + u * 0.22 : 0.24 + u * 0.3); g.fillStyle = '#FFC1D3'; g.fillRect(sx - w / 2, sy - h1 / 2, w, h1); g.fillStyle = '#FF7AA5'; g.fillRect(sx - w / 2, sy - h1 / 2, w, h1 * 0.4);
         g.fillStyle = '#7C2C9A'; for (const s1 of big ? [-1, 1] : [-1, 1]) { const ax = sx + s1 * r * 0.84, d = big ? s1 : -s1; if (big) { g.beginPath(); g.moveTo(ax + d * 4 * k, sy); g.lineTo(ax - d * 3 * k, sy - 5 * k); g.lineTo(ax - d * 3 * k, sy + 5 * k); g.fill(); } else { const ay = sy + s1 * r * 0.62; g.beginPath(); g.moveTo(sx, ay + s1 * 4 * k); g.lineTo(sx - 5 * k, ay - s1 * 3 * k); g.lineTo(sx + 5 * k, ay - s1 * 3 * k); g.fill(); } }
       }
+      const bx = sx + r * 0.86, by = sy + r * 0.74; g.fillStyle = '#FF5FA2'; g.beginPath(); g.arc(bx, by, 10.5 * k, 0, 7); g.fill(); g.lineWidth = 2 * k; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `900 ${11.5 * k}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×2', bx, by + 0.5 * k); // it counts twice
     }
   }
   A.start();
@@ -467,7 +489,7 @@ const SKYPICS = [...[0, 1, 2].map((i) => `img/garden-day/cloud${i}.webp`), 'img/
 
 export const TOWER = {
   id: 'tower', emoji: '🎂', place: (n) => ['gLayers', n], open: true, action: true, energy: 8, great: 24,
-  target: { easy: 420, normal: 490, hard: 460 }, heart: { easy: 360, normal: 420, hard: 390 },
+  target: { easy: 420, normal: 490, hard: 490 }, heart: { easy: 360, normal: 420, hard: 400 },
   needs: (ctx) => { taliPics(); return [...[...LAYERS, ...ctx.skin.layers, 'tower-plate', 'tower-hook', 'tower-cherry'].map(FILE), 'img/run/pad-cloud.webp', ...SKYPICS, '🐶', ...visitPics(ctx.skin)].filter(Boolean); },
   // the first tap is a little late and a piece falls down to Tali, the second one is right in the middle
   demo: (me, skin) => `${lay('b0', 'lay-choco')}${lay('b1', 'lay-sponge')}${lay('t1', skin?.layers?.[0] || 'lay-straw')}${lay('p1', skin?.layers?.[0] || 'lay-straw')}${lay('t2', 'lay-mint')}<span class="tw-ring"></span><span class="tw-star">⭐</span><span class="tw-me">${me}</span><span class="tw-dog">🐶</span><span class="gd-ring"></span><span class="gd-hand">👆</span>`,

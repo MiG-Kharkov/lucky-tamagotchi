@@ -1,5 +1,5 @@
 // Ninja Chop: played by a finger that draws strokes, to its end card; what is cut really splits; the hedgehog, a pause,
-// a second finger, leaving in the middle, small screens, the season.   node tools/e2e/chop.mjs   (BROWSER=webkit)
+// a second finger, leaving in the middle, small screens, the season, the hand that shows how.   node tools/e2e/chop.mjs   (BROWSER=webkit)
 import { chopRules } from '../../js/chop.js';
 import { phone, setup, sleep, shot, idle, tap, report, few, PHONES } from './lib.mjs';
 
@@ -7,8 +7,8 @@ const R = report('chop'), pic = async (p, n) => process.env.PICS && shot(p, 'cho
 PHONES.w320 = { ...PHONES.se, viewport: { width: 320, height: 568 } };
 const till = async (f, ms = 15000) => { for (let t = 0; t < ms; t += 120) { const v = await f(); if (v) return v; await sleep(120); } return false; };
 const over = (p) => p.evaluate(() => { const c = document.querySelector('.game-card.over:not([hidden])'); return c && { stars: c.querySelectorAll('.g-stars i.on').length, text: c.querySelector('h2')?.textContent }; });
-async function start(o, level = 'normal') {
-  const { page: p, errors, ctx } = await phone(o); await setup(p, { level: 36, js: `S.settings.gamesPerRound=99; S.pet.energy=100; S.games.level={chop:'${level}'};` }); await idle(p);
+async function start(o, level = 'normal', js = '') {
+  const { page: p, errors, ctx } = await phone(o); await setup(p, { level: 36, js: `S.settings.gamesPerRound=99; S.pet.energy=100; S.games.level={chop:'${level}'}; ${js}` }); await idle(p);
   await p.evaluate(() => window.game.game('chop')); await sleep(400); await p.evaluate(() => document.querySelector('.g-start').scrollIntoView({ block: 'center' })); await tap(p, '.g-start'); // (on the smallest phone the card scrolls)
   R.ok(await till(() => p.evaluate(() => window.game.arcade?.()?.kind === 'chop' && window.game.arcade().A.t > 0)), `${level}: it starts`);
   return { p, errors, ctx };
@@ -40,6 +40,7 @@ const RUN = {
     await p.evaluate(() => { window.game.arcade().R.t = 48; }); // (the middle of it is more of the same)
     R.ok(await till(() => p.evaluate(() => window.game.arcade().done?.t > 1.6), 25000), 'everything becomes salad'); await pic(p, 'salad');
     const pts = await p.evaluate(() => window.game.arcade().R.points), end = await till(() => over(p), 12000);
+    const bowl = await p.evaluate(() => window.game.arcade().bowl), sweet = bowl.filter((x) => x.sweet); R.ok(bowl.length > 5 && !sweet.length, `no sweets in Lucky's salad (${bowl.length} pieces, ${sweet.length} of them sweet)`);
     R.ok(end && end.stars >= 1 && end.text.replace(/\D/g, '') === String(pts), `the end card: ${end?.text}, ${end?.stars} stars`);
     const see = await p.evaluate(() => ({ seen: [...window.__seen], skins: window.game.arcade().skins, out: window.__out, best: window.game.S().games.best['chop:normal'] }));
     R.ok(see.skins.length >= 2 && see.skins.every((s) => see.seen.includes(s)), `the season's things fly among the rest (${see.skins.map((s) => s.split('/').pop()).join(', ')})`);
@@ -77,6 +78,20 @@ const RUN = {
     const h = await p.evaluate(() => { const S = window.game.S(); window.game.arcade().R.points = 6000; return S.level * 1000 + S.hearts; }); await tap(p, '.g-exit'); await sleep(700);
     R.ok(await p.evaluate((b) => { const S = window.game.S(); return window.game.now().mode === 'main' && S.level * 1000 + S.hearts > b; }, h), 'left in the middle: back to Lucky, with hearts for it');
     R.ok(!errors.length, `no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
+  },
+  // the hand: for somebody new till the first cut; with a record not at the start, only on Easy after six seconds without a stroke
+  async hand() {
+    { const { p, errors, ctx } = await start({}, 'easy', 'S.games.best={}; S.howSeen=[];'); const now = () => p.evaluate(() => { const a = window.game.arcade(); return { hand: a.hand, knows: a.knows, cut: a.R.cut }; });
+      R.ok((await now()).hand, 'nobody has played it here: the hand is there'); await p.evaluate(BOT); await till(async () => (await now()).cut > 0); await sleep(200); const s = await now();
+      R.ok(!s.hand && s.knows && await p.evaluate(() => window.game.S().howSeen.includes('chop:swipe')), 'after the first cut it is learned for good'); R.ok(!errors.length, `no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close(); }
+    const { p, errors, ctx } = await start({}, 'easy', "S.games.best={'chop:easy':900}; S.howSeen=[];"); const now = () => p.evaluate(() => { const a = window.game.arcade(); return { t: a.R.t, hand: a.hand, helps: a.helps }; }); let early = false, first = 0;
+    await p.evaluate(() => { window.game.arcade().A.turbo = 3; }); await till(async () => { const s = await now(); if (s.t < 6) early ||= s.hand; else if (s.hand) first ||= s.t; return s.t > 40; }, 30000); const s = await now();
+    R.ok(!early && first > 6 && first < 9 && s.helps === 3, `she has a record: no hand at the start, the first after ${first.toFixed(1)} s without a stroke, ${s.helps} in the whole game`); R.ok(!errors.length, `no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
+  },
+  // whoever cuts everything at its highest point: how long the air is empty (plain node)
+  async empty() {
+    const share = (lv) => { let gone = 0, all = 0; for (let g = 0; g < 12; g++) { const Q = chopRules(lv, { W: 393, H: 852, k: 1, top: 57 }, 8); for (let i = 0; i < 60 * 52; i++) { Q.step(1 / 60); for (const t of Q.things) if (t.wait <= 0 && t.vy > -40) t.done = true; if (i > 300) { all++; if (!Q.things.some((t) => !t.done && !t.hog)) gone++; } } } return gone / all; };
+    const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(share); R.ok(easy < 0.25, `the air is empty for ${Math.round(easy * 100)}% of the time on Easy (${Math.round(normal * 100)}% on Normal, ${Math.round(hard * 100)}% on Hard)`);
   },
   // nobody cuts: how high things fly and how near the sides, on every screen (plain node)
   async flight() {

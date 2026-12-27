@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { serve, ROOT, phone, sleep, closeModals, idle, shot, report } from './lib.mjs';
 
 const want = process.argv.slice(2);
-const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1', 'v2.2.0', 'v2.3.0', 'v2.4.0'];
+const TAGS = want.length ? want : ['v1.7.0', 'v1.10.1', 'v1.14.1', 'v1.19.0', 'v1.21.1', 'v2.2.0', 'v2.3.0', 'v2.4.0', 'v2.4.1'];
 const R = report('saves');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lucky-saves-'));
 
@@ -24,7 +24,10 @@ const fill = async (page) => page.evaluate(async () => {
   S.stats = { ...S.stats, feed: 211, pet: 1040, games: 88, washes: 40 };
   S.days = Array.from({ length: 60 }, (_, k) => new Date(Date.now() - (60 - k) * 864e5).toISOString().slice(0, 10));
   if (S.ninja) S.ninja.skills = { speed: 9, balance: 4 }; S.dog = { ...S.dog, name: 'Tali', met: true, jokes: 12 };
-  if (S.games?.best) S.games.best = { 'hw_zapper:easy': 21, 'catch:normal': 1500, 'catch:hard': 1200, 'bmem:easy': 1500, 'bwho:hard': 700, 'xm_sleigh:easy': 900, 'hop:hard': 3000, 'run:easy': 3400 }; S.today.greeted = true; S.surpriseAt = Date.now();
+  if (S.games?.best) S.games.best = { 'hw_zapper:easy': 21, 'catch:normal': 1500, 'catch:hard': 1200, 'bmem:easy': 1500, 'bwho:hard': 700, 'xm_sleigh:easy': 900, 'hop:hard': 3000, 'run:easy': 3400 };
+  if (S.games?.stars && S.v >= 5) S.games.stars = { 'hop:hard': 2, 'run:easy': 3 }; // from here on a game keeps its stars itself
+  if (S.v >= 6) for (const k in S.games.best) if (!/^(hop|run):/.test(k)) delete S.games.best[k]; // 2.4.1 has already let the old games go
+  S.today.greeted = true; S.surpriseAt = Date.now();
   if (S.dreams) S.dreams = ['cloud']; if (S.fluff !== undefined && typeof S.fluff === 'number') S.fluff = 7;
   window.game.save();
 });
@@ -75,7 +78,7 @@ async function check(tag) {
   const b = await read(page), bad = lost(a, b);
   // the records and stars of the games that are still played are hers; Bunny Detective began a new record, and the games
   // that are gone have left nothing
-  if (a.games?.best) { const g = b.games, k = Object.keys(a.games.best).filter((x) => !GONE.test(x) && !/^bwho/.test(x)); R.ok(k.length > 0 && k.every((x) => g.best[x] >= a.games.best[x]) && !g.was && !Object.keys({ ...g.best, ...g.stars, ...g.level }).some((x) => GONE.test(x)) && (/^v2\.[34]/.test(tag) || (g.stars['bwho:hard'] === 2 && g.stars['hop:hard'] === 2 && g.stars['run:easy'] === 3)), `${tag}: her stars and records are hers: ${JSON.stringify(g.stars)} ${JSON.stringify(g.best)}`); }
+  if (a.games?.best) { const g = b.games, k = Object.keys(a.games.best).filter((x) => !GONE.test(x) && !/^bwho/.test(x)); R.ok(k.length > 0 && k.every((x) => g.best[x] >= a.games.best[x]) && !g.was && !Object.keys({ ...g.best, ...g.stars, ...g.level }).some((x) => GONE.test(x)) && g.stars['hop:hard'] === 2 && g.stars['run:easy'] === 3 && (/^v2\.[34]/.test(tag) || g.stars['bwho:hard'] === 2), `${tag}: her stars and records are hers: ${JSON.stringify(g.stars)} ${JSON.stringify(g.best)}`); }
   R.ok(!bad.length, `${tag}: nothing is lost (${Object.keys(a).length} parts, level ${a.level} → ${b.level}, hearts ${a.hearts} → ${b.hearts})${bad.length ? '\n      ' + bad.join('\n      ') : ''}`);
   if (/^v1/.test(tag)) R.ok(kept, `${tag}: the save from before 2.0 is kept beside the new one`);
   // through the worlds she had: each opens with her things in it

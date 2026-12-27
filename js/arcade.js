@@ -123,7 +123,8 @@ export function core(ctx, game) {
     g.fillStyle = color; g.fillText(text, x, y);
   };
   // touch: where the finger is (x, y), and taps. Lucky follows the first finger only (another thumb resting on the
-  // screen doesn't pull him away); in the tapping games (game.taps) every finger's tap counts. A finished game is deaf.
+  // screen doesn't pull him away); in the tapping games (game.taps) every finger counts for itself: down, move and up say
+  // which one it is (id), so a thumb that rests isn't taken for the one that taps. A finished game is deaf.
   let raf = 0, last = 0, running = true, paused = false, finger = null;
   const held = new Map(); // every finger on the picture and where it is: when the one he follows goes, the next one leads
   const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -135,14 +136,14 @@ export function core(ctx, game) {
     // in a pause the finger only takes its place: the game goes on under it
     if (paused) { if (finger === null) { finger = e.pointerId; A.down = true; game.move?.(...pos(e)); } return; }
     if (finger === null) { finger = e.pointerId; A.down = true; } else if (!game.taps) return;
-    game.down?.(...pos(e));
+    game.down?.(...pos(e), e.pointerId);
   });
-  canvas.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) held.set(e.pointerId, pos(e)); if (running && ((A.down && e.pointerId === finger) || e.pointerType === 'mouse')) game.move?.(...pos(e)); });
+  canvas.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) held.set(e.pointerId, pos(e)); if (running && ((game.taps ? held.has(e.pointerId) : A.down && e.pointerId === finger) || e.pointerType === 'mouse')) game.move?.(...pos(e), e.pointerId); });
   const up = (e) => {
-    held.delete(e.pointerId);
+    const was = held.delete(e.pointerId), next = [...held.keys()].pop();
+    if (game.taps) { if (!was) return; finger = next ?? null; A.down = held.size > 0; if (running) game.up?.(...pos(e), e.pointerId); return; }
     if (e.pointerId !== finger) return;
-    const next = [...held.keys()].pop();
-    if (next !== undefined && !game.taps) { finger = next; if (running && !paused) (game.lead || game.move)?.(...held.get(next)); return; } // (lead: the jump to the other finger is not a stroke)
+    if (next !== undefined) { finger = next; if (running && !paused) (game.lead || game.move)?.(...held.get(next)); return; } // (lead: the jump to the other finger is not a stroke)
     finger = null; A.down = false; if (running) game.up?.(...(e.type === 'pointercancel' ? [0, 0] : pos(e))); // (taken away by the phone: not a shot, not a swipe)
   };
   window.addEventListener('pointerup', up);
@@ -183,6 +184,8 @@ export function core(ctx, game) {
     } else if (stale && !watch.away) { stale = false; g.save(); game.frame(0); drawParts(0); g.restore(); }
   };
   window.addEventListener('resize', resize);
+  // the best she has had here is passed: said once, while she plays (hud)
+  ctx.cheer = () => { A.float(A.W / 2, A.H * 0.22, ctx.tr('gNewBest'), '#FFE27A', 32); A.texts.at(-1).life = 1.8; A.burst(A.W / 2, A.H * 0.22, ['#FFE27A', '#FF9EC8', '#9BD7FF', '#FFFFFF'], 22, { speed: 260, life: 1.1 }); playSfx(ctx, 'fanfare'); };
   A.start = () => { resize(); paused = watch.away; last = performance.now(); raf = requestAnimationFrame(frame); };
   A.cleanup = () => {
     running = false;
@@ -201,14 +204,17 @@ export const peek = (get) => { if (typeof window !== 'undefined' && window.game)
 export const mmss = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const POWER_ICON = { magnet: '🧲' };
 
-// HUD in the game's info pill: points, the combo multiplier, time left and the powers that are on
+// HUD in the game's info pill: points, the combo multiplier, time left and the powers that are on. Twenty points past her
+// best (ctx.best; a bump takes ten back) it is a record: the star becomes a cup for the rest of the game
 export function hud(ctx, points, mult, left, powers) {
+  if (ctx.best && !ctx.beaten && points >= ctx.best + 20) { ctx.beaten = true; ctx.cheer?.(); }
   const on = Object.entries(powers).filter(([, v]) => v > 0).map(([k]) => POWER_ICON[k] || '').join(' ');
-  const html = `⭐ ${points}${mult > 1 ? ` <b class="g-mult">×${mult}</b>` : ''} &nbsp;⏱ ${mmss(left)}${on ? ' &nbsp;' + on : ''}`;
+  const html = `${ctx.beaten ? '🏆' : '⭐'} ${points}${mult > 1 ? ` <b class="g-mult">×${mult}</b>` : ''} &nbsp;⏱ ${mmss(left)}${on ? ' &nbsp;' + on : ''}`;
   if (html !== ctx.hudNow) { ctx.hudNow = html; ctx.info(html); }
 }
-// combo → multiplier: ×2 from 6 in a row, ×3 from 14, ×4 from 25
-export const multOf = (combo) => (combo >= 25 ? 4 : combo >= 14 ? 3 : combo >= 6 ? 2 : 1);
+// combo → multiplier (the Big Run and the Moon): ×2 from 10 in a row, ×3 from 25, ×4 from 45, ×5 from 70: something to win
+// till the end of a round
+export const multOf = (combo) => (combo >= 70 ? 5 : combo >= 45 ? 4 : combo >= 25 ? 3 : combo >= 10 ? 2 : 1);
 // the row is broken: when there was something to lose, a small ×1 says so. Gives the new combo
 export const broken = (A, combo, x, y) => { if (multOf(combo) > 1) A.float(x, y, '×1', '#D5DEEC', 24); return 0; };
 // a hand that slides to and fro: how the games led by a finger are played

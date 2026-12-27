@@ -3,8 +3,8 @@
 //
 // How to play: the first time she opens a game (and any time with "How to play" on its card, ctx.demo), Lucky plays a
 // round himself, slowly: a finger shows each step and he says it out loud. In the game Lucky has a 💡: a tap on him
-// gives a hint, and he offers one when she has been still for a while. What a hint gave away is worth less, and
-// what the next answer is worth can always be seen. English first, the Russian small under it.
+// gives a hint, and the 💡 glows when she has been still for a while. What a hint gave away is worth less, so it never
+// comes by itself, and what the next answer is worth can always be seen. English first, the Russian small under it.
 
 import { watchAway } from './gamekit.js';
 
@@ -16,7 +16,7 @@ export const TRICKY_LINES = {
   yay: [['Отлично!', 'Brilliant!'], ['Вот это да!', 'Wow!'], ['Точно!', 'Spot on!'], ['Ого. Неплохо.', 'Ooh. Not bad.'], ['Ну ты даёшь!', "You're good at this!"]],
   oops: [['Почти!', 'Almost!'], ['Ой. Почти.', 'Ooh. Close.'], ['Мимо. Тали не скажем.', "Nope. We won't tell Tali."], ['Я бы тоже ошибся!', "I'd have got that wrong too!"]],
   yourTurn: [['Вот так! Теперь ты!', "That's how! Now it's your turn!"]],
-  offer: [['Застряла? Нажми на меня, подскажу.', 'Stuck? Tap me for a hint.'], ['Не спеши. Я тут, если что.', "Take your time. I'm here if you need me."]],
+  offer: [['Застряла? Нажми на меня, подскажу.', 'Stuck? Tap me for a hint.']],
 };
 const BL = TRICKY_LINES;
 
@@ -32,12 +32,14 @@ export function luckyCorner(ctx) {
   const btn = box.querySelector('.bgl-btn'), pic = box.querySelector('.bgl-pic'), bubble = box.querySelector('.bgl-say');
   let t = 0, ask = null;
   const hop = () => { pic.classList.remove('hop'); void pic.offsetWidth; pic.classList.add('hop'); };
-  btn.onclick = () => { ctx.sfx.tap(); hop(); if (btn.classList.contains('on')) ask?.(); }; // no hint now: he only hops
+  btn.onclick = () => { ctx.sfx.tap(); hop(); if (btn.classList.contains('on')) { if (!ctx.knows?.('lamp')) ctx.learn?.('lamp'); ask?.(); } }; // no hint now: he only hops
   return {
     onAsk(fn) { ask = fn; },
     lamp(on) { btn.classList.toggle('on', on); btn.classList.remove('offer'); },
-    // she has been still for a while: he offers, and it costs nothing until she takes it. False: there is no hint now
-    offer() { if (!btn.classList.contains('on')) return false; btn.classList.add('offer'); this.say(pick(BL.offer)); hop(); return true; },
+    // she has been still for a while: his 💡 glows (aloud: with a word too, till she has asked him once). False: there is no
+    // hint now
+    get asked() { return !!ctx.knows?.('lamp'); },
+    offer(aloud) { if (!btn.classList.contains('on')) return false; btn.classList.add('offer'); if (aloud && !this.asked) this.say(BL.offer[0]); hop(); return true; },
     calm() { btn.classList.remove('offer'); },
     // pair: [ru, en]; hold: stays until the next word (the demo)
     say(pair, face = 'ok', hold = false) {
@@ -53,6 +55,7 @@ export function luckyCorner(ctx) {
       clearTimeout(t);
       if (!hold) t = setTimeout(() => { bubble.hidden = true; }, 3200);
     },
+    hush() { clearTimeout(t); bubble.hidden = true; }, // his bubble goes: something has to be seen there
     stop() { clearTimeout(t); },
   };
 }
@@ -104,16 +107,23 @@ function demoShield(ctx, onSkip) {
   return sh;
 }
 
-// How long she can think before a hint comes (ms): long enough to work it out herself
-export const THINK = 16000;
+// How long she can think before he offers a hint (ms): long enough to work it out herself
+export const THINK = { easy: 20000, normal: 20000, hard: 30000 };
 
-// Stuck for a while: Lucky offers a hint, and only when she has been still twice as long it comes by itself, once (again
-// after the next move). Thinking is no mistake: until then nothing is worth less. now(): she asked for it herself
-export function idleWatch(ms, hint, lucky) {
-  let idle = 0, given = false, offered = false;
-  const give = () => { given = offered = true; lucky.calm(); hint(); };
-  const id = everySec(() => { idle += 500; if (!offered && idle > ms) offered = lucky.offer(); if (!given && idle > ms * 2) give(); }, 500);
-  return { reset() { idle = 0; given = offered = false; lucky.calm(); }, now: give, stop: id.stop };
+// Still for a while: his 💡 glows for five seconds, three times at most on one board (once, when she knows it), then he leaves
+// her to it. In words he says it once a game, till she has asked him for the first time. What a hint takes, it takes only when she asks for it (now: a tap on him). free: a way to show
+// something that costs nothing, instead of the offer; true when it did
+export function idleWatch(ms, hint, lucky, free) {
+  let idle = 0, gap = ms, glows = 0, said = false;
+  const id = everySec(() => {
+    idle += 500;
+    if (idle === 5000) lucky.calm();
+    if (glows >= (lucky.asked ? 1 : 3) || idle < gap) return;
+    glows++; idle = 0; gap = 25000;
+    if (!free?.() && lucky.offer(!said)) said = true;
+  }, 500);
+  const reset = (anew) => { idle = 0; gap = ms; if (anew) glows = 0; lucky.calm(); }; // anew: another board
+  return { reset, now: () => { reset(); said = true; hint(); }, stop: id.stop };
 }
 // A clock that stands still while the game is covered (another app, the phone turned sideways)
 export function everySec(fn, ms = 1000) {

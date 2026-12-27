@@ -28,7 +28,8 @@ await few(want.length ? want : ALL, async (id) => {
   await p.evaluate(() => { window.__lag.tap = performance.now(); document.querySelector('.g-start').click(); });
   await p.waitForFunction(() => window.__lag.frames > 60, null, { timeout: 15000 }).catch(() => {});
   const r = await p.evaluate(() => { const W = window.__lag, all = performance.getEntriesByType('resource').filter((e) => /\.(webp|png|svg)/.test(e.name)), had = new Set(all.filter((e) => e.responseEnd <= W.began + 30).map((e) => e.name)); // (one that was here before is only asked for again by this server)
-    const late = all.filter((e) => W.began && !had.has(e.name)).map((e) => e.name.replace(/.*\/img\//, '')); return { wait: Math.round(W.began - W.tap), began: !!W.began, empty: [...W.empty], late, long: Math.round(W.long) }; });
+    const card = new Set([...document.querySelectorAll('.game-card img')].map((im) => im.src)); // (the start card's own, closed by now)
+    const late = all.filter((e) => W.began && !had.has(e.name) && !card.has(e.name)).map((e) => e.name.replace(/.*\/img\//, '')); return { wait: Math.round(W.began - W.tap), began: !!W.began, empty: [...W.empty], late, long: Math.round(W.long) }; });
   if (id === 'run') r.late = r.late.filter((f) => !/^(?!garden)\w+-(day|dusk|night|snow|snownight)\//.test(f)); // the next worlds come while he runs
   if (process.env.PICS) await shot(p, 'lag-' + id);
   R.ok(r.began && r.wait < 2500, `${id}: begins ${r.wait} ms after Start`);

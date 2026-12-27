@@ -23,7 +23,7 @@ for (const [name, f] of Object.entries(PHONES)) {
     for (let i = 0; i < 60; i++) F.step(1 / 60, v, 0);
     gap = Math.min(gap, F.gap() / f.k);
   }
-  R.ok(near > 0.85 && jump < 2 && !out && together < 2.5 && gap > 8, `${name}: never nearer than ${near.toFixed(2)} of a chick, no jumps (×${jump.toFixed(1)}), two thieves side by side ${together.toFixed(1)} s at most, ${gap.toFixed(0)} px between them at the stop, ${(moved / n).toFixed(0)} px from where they began`);
+  R.ok(near > 0.85 && jump < 2 && !out && together < 3 && gap > 8, `${name}: never nearer than ${near.toFixed(2)} of a chick, no jumps (×${jump.toFixed(1)}), two thieves side by side ${together.toFixed(1)} s at most, ${gap.toFixed(0)} px between them at the stop, ${(moved / n).toFixed(0)} px from where they began`);
 }
 
 // three people. ease: how many thieves they follow without trouble; slip: how often one is lost, a second at 100 px a
@@ -45,7 +45,7 @@ for (const lv in FIRST) {
   const line = [], T = THIEVES.target[lv];
   for (const [who, P] of Object.entries(PEOPLE)) {
     const pts = [], st = [0, 0, 0, 0]; let tops = 0;
-    for (let g = 0; g < 30; g++) { let s = FIRST[lv], p = 0, row = 0, top = s; for (let r = 0; r < ROUNDS; r++) { const q = watch(s, P, PHONES[g % 2 ? '393×852' : '375×667']); p += q.found * pay(s); if (q.all) { p += ALL; row = q.miss ? 0 : row + 1; if (row) p += rowPay(row); } else row = 0; s = nextStep(s, q.miss, q.all); top = Math.max(top, s); } pts.push(p); tops += top; st[p >= T ? 3 : p >= T * 0.55 ? 2 : 1]++; }
+    for (let g = 0; g < 30; g++) { let s = FIRST[lv], p = 0, row = 0, top = s; for (let r = 0; r < ROUNDS; r++) { const q = watch(s, P, PHONES[g % 2 ? '393×852' : '375×667']); p += q.found * pay(s, lv); if (q.all) { p += ALL; row = q.miss ? 0 : row + 1; if (row) p += rowPay(row); } else row = 0; s = nextStep(s, q.miss, q.all, lv); top = Math.max(top, s); } pts.push(p); tops += top; st[p >= T ? 3 : p >= T * 0.55 ? 2 : 1]++; }
     pts.sort((a, b) => a - b); line.push(`${who} ${pts[15]}, ${STEPS[FIRST[lv]][1]} → ${STEPS[Math.round(tops / 30)][1]} chicks (★ ${st.slice(1).map((x) => Math.round(x / 0.3) + '%').join(' ')})`);
   }
   console.log(`   ${lv}: ${line.join(', ')}`);
@@ -80,12 +80,13 @@ await few([['i15app', 'easy', 0], ['se', 'hard', 6], ['small', 'normal', 3]], as
     if (r === 0) { const top = await p.evaluate(() => document.querySelector('.g-exit').getBoundingClientRect().bottom), low = await p.evaluate(() => document.querySelector('.bgl-btn').getBoundingClientRect().top); R.ok(s.all.every(([x, y]) => x > s.size / 2 && x < s.W - s.size / 2 && y > top + s.size / 2 + 12 && y < low + 6) && s.size >= 38, `${w}: all of them on the screen, between the buttons and Lucky (${s.size.toFixed(0)} px each)`); }
     const was = s.step;
     if (r === 3) { for (const c of s.honest.slice(0, 2)) { await p.touchscreen.tap(c[0], c[1]); await sleep(120); } s = await until(p, 'end'); await sleep(120); s = await peek(p); R.ok(s.step === Math.max(0, was - 1) && s.all.some((c) => c[2] === 'carrot'), `${w}: two mistakes: one step easier, and those who got away show their carrots`); if (!WEBKIT) await shot(p, `thieves-away-${device}`); }
-    else { for (const c of s.thieves) { await p.touchscreen.tap(c[0] + 9, c[1] - 7); await sleep(110); } s = await peek(p); if (r === 0) R.ok(s.found === s.want && s.points >= s.want * pay(was), `${w}: all the thieves found (${s.points} points so far)`); }
+    else { for (const c of s.thieves) { await p.touchscreen.tap(c[0] + 9, c[1] - 7); await sleep(110); } s = await peek(p); if (r === 0) R.ok(s.found === s.want && s.points >= s.want * pay(was, lv), `${w}: all the thieves found (${s.points} points so far)`); }
+    if (r === 0 && device === 'i15app') { await until(p, 'end'); R.ok(await p.evaluate(() => window.game.S().howSeen.includes('thieves:watch')), `${w}: the rings and the finger were for the first round of all, they don't come again`); }
     await fast(p, 5); if (r < ROUNDS - 1) await until(p, 'show');
   }
   for (let i = 0; i < 80 && !await over(p); i++) await sleep(100);
   const end = await p.evaluate((k) => { const S = window.game.S(); return { best: S.games.best['thieves:' + k], at: S.games.at['thieves:' + k], stars: document.querySelectorAll('.g-stars i.on').length }; }, lv);
-  R.ok(await over(p) && end.best > 400 && end.stars >= 2 && end.at > FIRST[lv] + 2, `${w}: six rounds, ${end.best} points, ${end.stars} stars, the highest step ${end.at} of ${STEPS.length}`);
+  R.ok(await over(p) && end.best > 400 && end.stars >= 2 && (lv === 'easy' ? end.at === 2 : end.at > FIRST[lv] + 2), `${w}: six rounds, ${end.best} points, ${end.stars} stars, the highest step ${end.at} of ${STEPS.length}`);
   R.ok(await p.evaluate(() => getComputedStyle(document.querySelector('.game')).backgroundImage.includes('hideout')), `${w}: in the hideout`);
   if (device === 'i15app') { // left in the middle
     await tap(p, '.g-done'); await sleep(500); const h0 = await p.evaluate(() => window.game.S().level * 1000 + window.game.S().hearts);

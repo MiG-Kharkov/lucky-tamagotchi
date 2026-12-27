@@ -30,13 +30,15 @@ function run(ctx) {
   const atlas = image(SKATE), floor = image(FLOOR);
   const bar = document.createElement('div');
   bar.className = 'sl-bar';
-  bar.innerHTML = `<button class="sl-b sl-hint" aria-label="${ctx.tr('bgHint')}">${tag('💡')}</button><p class="sl-say" hidden></p><button class="sl-b sl-back" aria-label="one step back">${ICON.back}</button><button class="sl-b sl-again" aria-label="start this board again">${ICON.again}</button>`;
+  bar.innerHTML = `<button class="sl-b sl-hint" aria-label="${ctx.tr('bgHint')}">${tag('💡')}<i>−${tag('⭐')}</i></button><p class="sl-say" hidden></p><button class="sl-b sl-back" aria-label="one step back">${ICON.back}</button><button class="sl-b sl-again" aria-label="start this board again">${ICON.again}</button>`;
   stage.appendChild(bar);
   const [bHint, bBack, bAgain] = ['hint', 'back', 'again'].map((c) => bar.querySelector('.sl-' + c)), bubble = bar.querySelector('.sl-say');
 
   let n = ctx.at || 0, played = 0, points = 0, b = null, u = 50, X0 = 0, Y0 = 0, rim = 15, ground = null, ended = false;
-  let at = 0, gone = 0, moves = 0, hist = [], trail = [], hinted = false, clean = true, trapped = 0, warned = false, idle = 0, phase = 'in', t = 0, stars = 0, got = [];
-  let mv = null, next = null, tip = null, hand = null, best = null, rung = 0, saidAt = -20, said = '', quiet = 0, swam = 0, extra = false, point = null;
+  let at = 0, gone = 0, moves = 0, hist = [], trail = [], lamps = new Set(), glows = 0, clean = true, trapped = 0, warned = false, idle = 0, phase = 'in', t = 0, stars = 0, got = [];
+  let mv = null, next = null, tip = null, hand = null, best = null, rung = 0, saidAt = -20, said = '', quiet = 0, swam = 0, extra = false, point = null, glowing = false;
+  // what the board is worth now; lamps: where he has shown her the way (asked again in the same place, it is the same lamp)
+  const worthNow = (m = moves) => starsFor(b.len, Math.max(m, 1), lamps.size), here = () => at + '|' + gone;
   const L = { x: 0, y: 0, pose: 'sit', flip: 1, sx: 1, sy: 1, rot: 0, up: 0, hide: false };
   const wob = new Map(); // what was hit still shakes: cell → seconds
   const X = (x) => X0 + (x + 0.5) * u, Y = (y) => Y0 + (y + 0.5) * u, cx = (i) => i % b.w, cy = (i) => Math.floor(i / b.w);
@@ -52,16 +54,17 @@ function run(ctx) {
   // ---- a board
   function load() {
     b = board(ctx.level, n);
-    at = b.start; gone = 0; moves = 0; hist = []; trail = []; hinted = false; clean = true; trapped = 0; warned = false; idle = 0; stars = 0; mv = null; tip = null; best = null; wob.clear();
+    at = b.start; gone = 0; moves = 0; hist = []; trail = []; lamps.clear(); glows = 0; clean = true; trapped = 0; warned = false; idle = 0; stars = 0; mv = null; tip = null; best = null; wob.clear();
     Object.assign(L, { x: cx(at), y: cy(at), pose: 'sit', sx: 1, sy: 1, rot: 0, up: 0, hide: false });
-    hand = n === 0 ? solve(b)[0] : null; // the very first board: a finger shows the first swipe
+    hand = n === 0 && !ctx.knows('swipe') ? solve(b)[0] : null; // the very first board of all: a finger shows the first swipe
     phase = 'in'; t = 0;
     layout(); buttons(); hud();
   }
   const buttons = () => {
     bBack.disabled = bAgain.disabled = !hist.length || phase !== 'play';
     bBack.classList.toggle('stuck', warned);
-    bHint.classList.toggle('used', hinted);
+    // what the next tap on the lamp takes: a star, or nothing (then it says nothing)
+    bHint.classList.toggle('costs', phase === 'play' && !trapped && !lamps.has(here()) && starsFor(b.len, Math.max(moves, 1), lamps.size + 1) < worthNow());
   };
   function layout() {
     const { W, H } = A, top = A.top + 8, low = bar.offsetTop || H - 80, strip = 34;
@@ -140,16 +143,17 @@ function run(ctx) {
     const run = r.hit === 'water' ? r.n - 0.45 : r.n; // over the edge of the ice
     if (!isMove(r)) { mv = { kind: 'lean', d, t: 0, dur: 0.22 }; if (r.thing !== undefined) wob.set(r.thing, 0.2); playSfx(ctx, 'tap'); return; }
     tip = null;
+    if (!ctx.knows('swipe')) ctx.learn('swipe');
     hist.push({ at, gone, moves, trail: trail.length });
     moves++;
     trail.push({ from: at, d, n: run });
     mv = { kind: 'slide', d, r, t: 0, dur: 0.12 + 0.05 * r.n, x0: L.x, y0: L.y, x1: L.x + dx * run, y1: L.y + dy * run, puff: 0 };
     if (r.n > 1) playSfx(ctx, 'whoosh');
-    if (starsFor(b.len, moves, hinted) < starsFor(b.len, moves - 1, hinted)) lost();
+    if (worthNow() < worthNow(moves - 1)) lost();
     buttons();
   }
   // one of the stars over the board goes out
-  const lost = () => { const s = starsFor(b.len, moves, hinted), [x, y] = starAt(s); A.burst(x, y, ['#FFE27A', '#FFFFFF'], 7, { speed: 70, size: 14, life: 0.5 }); };
+  const lost = () => { const s = worthNow(), [x, y] = starAt(s); A.burst(x, y, ['#FFE27A', '#FFFFFF'], 7, { speed: 70, size: 14, life: 0.5 }); };
   function arrive() {
     const { r, d } = mv, x = X(L.x), y = Y(L.y), [dx, dy] = DIRS[WAYS[d]];
     if (r.hit === 'carrot') return won();
@@ -184,13 +188,14 @@ function run(ctx) {
   }
   bBack.onclick = () => back(false);
   bAgain.onclick = () => back(true);
-  // the lamp: his next move, and the board is worth two stars at most. In a trap it only says so, for nothing
+  // the lamp: his next move. The board is worth two stars at most then, and one when he has shown her more than half of the
+  // way. In a trap it only says so, for nothing
   bHint.onclick = () => {
-    ctx.sfx.tap(); idle = 0; bHint.classList.remove('offer');
+    ctx.sfx.tap(); idle = 0; bHint.classList.remove('offer'); if (!ctx.knows('lamp')) ctx.learn('lamp');
     if (phase !== 'play' || (mv && mv.kind !== 'bump' && mv.kind !== 'hop')) return;
     const way = solve(b, at, gone);
     if (!way) { say('trap', true); warned = true; buttons(); return; }
-    if (!hinted) { hinted = true; if (starsFor(b.len, moves, false) === 3) lost(); }
+    if (!lamps.has(here())) { const was = worthNow(); lamps.add(here()); if (worthNow() < was) lost(); }
     tip = { d: way[0], r: slide(b, at, gone, way[0]), t: 0 }; hand = null;
     playSfx(ctx, 'ding'); say('hint'); buttons();
   };
@@ -198,8 +203,8 @@ function run(ctx) {
   function won() {
     phase = 'won'; t = 0; rung = 0; mv = null; next = null; at = b.goal; trapped = 0; warned = false;
     L.x = cx(at); L.y = cy(at); L.pose = 'cheer';
-    stars = starsFor(b.len, moves, hinted);
-    clean = clean && !hinted;
+    stars = worthNow();
+    clean = clean && !lamps.size;
     const w = WORTH[stars] + (clean ? CLEAN : 0);
     points += w; got.push(stars); played++;
     best = moves > b.len ? pathOf(solve(b)) : null;
@@ -215,7 +220,7 @@ function run(ctx) {
   // the cells' middles along a way, from the start
   function pathOf(way) { const out = [[cx(b.start), cy(b.start)]]; let p = b.start, m = 0; for (const d of way) { const r = slide(b, p, m, d), [dx, dy] = DIRS[WAYS[d]]; out.push([cx(p) + dx * r.n, cy(p) + dy * r.n]); p = r.to; m = r.gone; } return out; }
 
-  peek(() => ({ kind: 'slide', A, b, at, gone, moves, n, phase, t, points, played, hinted, clean, trapped: !!trapped, warned, L, u, X, Y, busy: !!mv && !['bump', 'hop', 'lean'].includes(mv.kind), go, way: () => solve(b, at, gone), back }));
+  peek(() => ({ kind: 'slide', A, b, at, gone, moves, n, phase, t, points, played, hinted: lamps.size > 0, lamps: lamps.size, clean, trapped: !!trapped, warned, L, u, X, Y, busy: !!mv && !['bump', 'hop', 'lean'].includes(mv.kind), go, way: () => solve(b, at, gone), back }));
 
   // ---- him: what he is doing now
   function act(dt) {
@@ -278,7 +283,7 @@ function run(ctx) {
   }
   // over the board: the boards of this game as little ponds, the stars it is worth now, the swipes made
   function strip() {
-    const { g } = A, y = starAt(0)[1], now = phase === 'won' ? stars : starsFor(b.len, Math.max(moves, 1), hinted);
+    const { g } = A, y = starAt(0)[1], now = phase === 'won' ? stars : worthNow();
     const w = Math.min(A.W - 16, 7 * u + 2 * rim), x0 = (A.W - w) / 2, right = x0 + w - 12, par = now === 3 ? b.len + 1 : b.len * 2;
     g.fillStyle = '#2A1710B8'; rrect(g, x0, y - 16, w, 32, 16); g.fill();
     for (let i = 0; i < ROUNDS; i++) {
@@ -288,7 +293,7 @@ function run(ctx) {
       else if (i === got.length) A.emoji('🥕', x + 12, y + 0.5, 14);
     }
     for (let i = 0; i < 3; i++) { const [x] = starAt(i), pop = phase === 'won' && i < stars ? clamp((t - 0.15 - i * 0.18) / 0.22, 0, 1) : 0; A.emoji('⭐', x, y - Math.sin(pop * 3.14) * 9, 23 * (1 + Math.sin(pop * 3.14) * 0.45), { alpha: i < now ? 1 : 0.22 }); }
-    A.emoji('✨', starAt(3)[0] - 3, y, 17, { alpha: clean && !hinted ? 1 : 0.2 }); // in one go so far: 20 points more
+    A.emoji('✨', starAt(3)[0] - 3, y, 17, { alpha: clean && !lamps.size ? 1 : 0.2 }); // in one go so far: 20 points more
     g.font = '900 17px ui-rounded, system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
     const txt = now > 1 ? `${moves}/${par}` : `${moves}`, tw = g.measureText(txt).width;
     g.lineWidth = 4; g.strokeStyle = '#00000059'; g.strokeText(txt, right, y + 1); g.fillStyle = '#FFFFFF'; g.fillText(txt, right, y + 1);
@@ -312,14 +317,19 @@ function run(ctx) {
     if (quiet > 0 && (quiet -= dt) <= 0) bubble.hidden = true;
     for (const [i, k] of wob) if (k - dt <= 0) wob.delete(i); else wob.set(i, k - dt);
     if (phase === 'in' && t > 0.3) { phase = 'play'; t = 0; buttons(); if (n === 0) say('start', true); turn(); }
-    if (phase === 'play') { act(dt); if (trapped && !warned && (trapped > 2 || idle > 4)) { warned = true; say('trap', true); buttons(); } if (idle > 20 && !bHint.classList.contains('offer') && !trapped) bHint.classList.add('offer'); else if (idle < 1) bHint.classList.remove('offer'); }
+    if (phase === 'play') { act(dt); if (trapped && !warned && (trapped > 2 || idle > 4)) { warned = true; say('trap', true); buttons(); } }
+    { // still for long: the lamp glows for five seconds, three times at most on one board (once, when she has used it before)
+      const wait = ctx.level === 'hard' ? 30 : 20, on = phase === 'play' && !trapped && idle > wait && (idle - wait) % 25 < 5;
+      if (on && !glowing) glows++;
+      if (on !== glowing) { glowing = on; bHint.classList.toggle('offer', on && glows <= (ctx.knows('lamp') ? 1 : 3)); }
+    }
     if (phase === 'won') {
       L.up = Math.abs(Math.sin(t * 7)) * 0.22 * Math.max(0, 1 - t / 1.3); L.pose = 'cheer'; L.rot = 0; L.sx = L.sy = 1;
       while (rung < stars && t > 0.15 + rung * 0.18) { playSfx(ctx, 'note', [659, 784, 1047][rung]); const [x, y] = starAt(rung++); A.burst(x, y, ['#FFE27A', '#FFFFFF'], 5, { speed: 90, size: 13, life: 0.5 }); }
       if (extra && t > 0.6) { extra = false; A.float(X(L.x), Y(L.y) - u * 1.2, `✨ +${CLEAN}`, '#FFFFFF', 27); playSfx(ctx, 'sparkle'); }
       if (t > (best ? 2.3 : 1.35)) { if (played >= ROUNDS) { phase = 'bye'; t = 0; } else { n++; load(); } }
     }
-    if (phase === 'bye' && t > 1.1 && !ended) { ended = true; bubble.hidden = true; ctx.finish(points); return; }
+    if (phase === 'bye' && t > 1.1 && !ended) { ended = true; bubble.hidden = true; ctx.finish(points, { line: `✓ ${[...got.keys()].map((i) => n + 2 - ROUNDS + i).join(' · ')} &nbsp;→ 🧊 ${ctx.tr('gPond', { n: n + 2 })}` }); return; }
 
     g.clearRect(0, 0, W, H);
     strip();
@@ -363,8 +373,10 @@ const CSS = `
 .sl-b { flex: none; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border-radius: 50%; background: #fffffff0; box-shadow: 0 4px 0 #00000026, 0 6px 14px #1B0D0659; color: #2F6F96; pointer-events: auto; -webkit-tap-highlight-color: transparent; transition: opacity .2s; }
 .sl-b svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; } .sl-b .em, .sl-b .em-l { width: 32px; height: 32px; font-size: 28px; }
 .sl-b:active { transform: translateY(2px) scale(.96); } .sl-b:disabled { opacity: .5; }
-.sl-hint { background: #FFF6CF; box-shadow: 0 0 0 2px #FFD23F, 0 6px 14px #1B0D0659; margin-right: auto; } .sl-hint.used { opacity: .8; }
+.sl-hint { background: #FFF6CF; box-shadow: 0 0 0 2px #FFD23F, 0 6px 14px #1B0D0659; margin-right: auto; }
 .sl-hint.offer { animation: bglLamp 1s ease-in-out infinite; }
+.sl-hint { position: relative; } .sl-hint > i { position: absolute; right: -9px; bottom: -5px; display: none; align-items: center; padding: 0 4px 0 5px; height: 20px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1.5px #E3C15A; color: #6B4A00; font-size: 14px; font-weight: 900; font-style: normal; line-height: 1; } .sl-hint > i .em { width: 15px; height: 15px; }
+.sl-hint.costs > i { display: flex; }
 .sl-back.stuck { color: #fff; background: var(--pink); animation: slStuck .9s ease-in-out infinite; }
 @keyframes slStuck { 50% { transform: scale(1.14); } }
 .sl-say { position: absolute; left: 66px; right: 132px; bottom: 4px; margin: 0; width: fit-content; background: #fff; border-radius: 14px; padding: 6px 10px; font-weight: 800; font-size: 13.5px; line-height: 1.2; color: var(--ink); box-shadow: var(--shadow); } .sl-say small { display: block; font-weight: 600; font-size: 11px; color: var(--muted); } .sl-say[hidden] { display: none; }

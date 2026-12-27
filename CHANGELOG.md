@@ -3,6 +3,70 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.5.0] – 2026-12-27
+
+Every game played again on every level: the balance first, then how hard it is, what it shows and for how long.
+
+### Added
+- **Carrot Tunnels: 28 new boards**, fourteen for Normal and fourteen for Hard, each with an idea of its own. On some of them one
+  tunnel can't pass all the gems, and two from the same pocket can. Digging has a sound at last, and a stone strikes sparks.
+- **Cookie Code: jars, Bunny Detective: cases.** Every finished game has a number, and on Normal and Hard three stars make the next ones
+  harder, in five steps, and worth more: there is a record to beat again. New in the Detective on Normal and Hard: clues of place, "next
+  to a white bunny", "under a ginger bunny".
+- **Cake Tower, Hard**: a hook that falls asleep at the end of its swing. Tapping to a beat doesn't work there, looking does.
+- **Ninja Memory, Hard: ninja tricks.** Two closed cards rise and change places before her eyes, three times a game at most.
+- **Copy Lucky, Hard: six pads.** The start card says how long her longest tune was.
+- **The Big Run**, from Normal on: somebody also flies at the height of a jump. Stay down, and there is food under him.
+- **A new record is said while she plays**, in the Big Run, on the Moon and in Ninja Chop.
+- **Something left to beat in Tali's games**: on the hardest step six of the eight have a finer number of their own, with a 🏆 (⏱️: less is better). Football
+  goes on after five of five, till one doesn't go in. The end card shows in pictures what the next step brings.
+
+### Changed
+- **Easy stays easy.** Nothing there grows harder from game to game any more, that is what Normal and Hard are for. Carrot Thieves on Easy
+  adds one thief after the first good round and stops there; Copy Lucky on Easy keeps its tempo however long the tune is, and the
+  Big Run on Easy hardly gets quicker towards the end.
+- **A hint is a picture, and it goes.** A hand shows a gesture till she has done it once in her life, a new thing is shown the first time
+  she meets it, at most one a game, and never again. After that a hand comes by itself only on Easy, after a long pause; on Normal and
+  Hard she is left to it. The big card at the top of Tali's games folds to a small sign that opens at a tap.
+- **Carrot Tunnels: a 💡 when a board doesn't give in** (begun again twice, or a minute old). She asks, and the hand digs the beginning of a
+  way.
+- **Hints that cost wait to be asked.** The lamp glows now and then, but nothing takes points or a star by itself any more. On the ice the
+  lamp says so before it costs a star.
+- **The Big Run**: the slide works from the top of a jump too, more of the way can be seen on a tall phone, Tali runs beside Lucky with
+  his whole face to be seen, and tapping without looking doesn't pay any more. A row goes up to ×5, on the Moon too.
+- **Up to the Moon**: the way is longer, the stars over a mushroom lead aside and want to be followed, the time that is left is worth
+  points, and the Moon is round.
+- **Bubble Rescue**: a bubble that is left over is worth 60, not 30, so freeing the friends quickly pays best.
+- **Ninja Memory**: meeting a new card is no mistake, only a slip breaks the row of pairs, and a perfect memory always gets three stars.
+  The row stands on the board.
+- **Copy Lucky** begins with two, three or four notes and plays a new tune every time, in December too; the holiday's song comes once.
+- **Tali's games**: rings really near or really far, and a ball that flies along the line her finger drew
+  (a very quick flick can hit too, and a 🏆 is only for a throw into the ring); bushes a hand taps once in her life, if she only looks; a goalie who learns how she
+  shoots; a wink in the tug of war that costs something when she falls for it, and a flag that shows who is winning; a tail that can be
+  counted; mud and wind that have to be read in the race; a photo tapped a blink too late still gets the faces she meant. The medal in
+  the list stays at the highest step she has been on.
+- **Ninja Chop** on Easy leaves the air empty for less long, and what is cut goes paler, so that what is whole stands out.
+- New targets for three stars where a game gives other points: the Big Run 5400 / 7800 on Normal and Hard, the Moon 3900 on Normal, Ninja
+  Chop 2800 on Easy, the tunnels 385 on Hard, the bubbles 2050 / 2950 / 3600, the tower 490 on Hard, Memory 940 / 1360 / 1750, Copy
+  Lucky 360 / 650 / 650, Carrot Thieves 560 on Easy. Every star and every record she has stays.
+
+### Fixed
+- **Pictures that came late.** The end of the Play list (Games with Tali, Lucky's comics) and Tali's row in the bar (Joke, Twister, Play
+  together) filled in after the others: their pictures were ordered only when they opened. All of them are fetched beforehand now, and
+  only the cards on the screen move. Tali's tab pops up when he comes, not each time the bar is drawn; and he never comes as a face
+  without a dog.
+- The Big Run: a thumb that rested on the glass turned the other one's jump into a slide, and a tap of the other thumb ended the glide. The
+  burrow cut the picture into black splinters. The lines behind a flyer couldn't be seen on sand and snow.
+- After a new record Lucky could say "Well done for trying!". In winter slices of a biscuit fell into his salad.
+- Carrot Tunnels: the hand led into a stone on more than half of the boards; now it goes round, well away from it. And ↺ beat while she was only thinking.
+- ✕ in the closing scene of a game with Tali threw the stars, the hearts and the number away. They are hers as soon as the result stands.
+- Photo time: the hand tapped the shutter before there was anything to catch. The race's hand said "hold" in the mud, and following its tip
+  on the hardest step was slower than not. In fetch the hand's own flick missed the ring.
+- Up to the Moon: rain could stop Lucky in the middle of a throw, a broken biscuit was never seen, planets looked like something to
+  land on, and under the Moon hung a grey sheet.
+- Cookie Code: the picture of the rule lay under Lucky's words. Bunny Detective: "nothing on" and "no hat" had the same picture.
+- Copy Lucky was deaf for a moment after his last note. Ninja Memory swallowed a card tapped too soon after two that don't match.
+
 ## [2.4.1] – 2026-12-26
 
 The bath thought through again, and no more old records.

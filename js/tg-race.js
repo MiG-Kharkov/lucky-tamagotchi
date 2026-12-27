@@ -15,15 +15,16 @@ export const LEN = 9000, TROT = 250, DASH = 400, CRAWL = 105, FULL = 3, BACK = 2
 // trot, dash: how the ground or the wind changes the pace; cost: of a sprint; back: how quickly the breath returns
 export const LAND = {
   flat: { trot: 1, dash: 1, cost: 1, back: 1 },
-  mud: { trot: 0.84, dash: 0.7, cost: 2, back: 0.9 },
-  head: { trot: 0.86, dash: 0.8, cost: 2, back: 0.9 },
+  mud: { trot: 0.84, dash: 0.55, cost: 3, back: 0.9 },
+  head: { trot: 0.86, dash: 0.6, cost: 3, back: 0.9 },
   tail: { trot: 1.1, dash: 1.42, cost: 0.55, back: 1 },
 };
-// what lies on the way, by the step: every step a stretch more
-const WAY = [['mud', 'tail', 'head', 'tail'], ['mud', 'tail', 'head', 'tail', 'mud'], ['head', 'tail', 'mud', 'tail', 'head', 'tail']];
+// what lies on the way, by the step: every step a stretch more, and on the last one it is mixed anew for each race
+const WAY = [['mud', 'tail', 'head', 'tail'], ['mud', 'tail', 'head', 'tail', 'mud']];
+const mixed = (rand) => ['mud', 'head', rand() < 0.5 ? 'mud' : 'head'].map((k) => [rand(), k]).sort((a, b) => a[0] - b[0]).flatMap(([, k]) => [k, 'tail']);
 
 export function newRace(step = 1, rand = Math.random) {
-  const kinds = WAY[step - 1].slice(), zones = [], room = (LEN - 900 - 1100) / kinds.length; // the start and the last stretch are free
+  const kinds = step > 2 ? mixed(rand) : WAY[step - 1].slice(), zones = [], room = (LEN - 900 - 1100) / kinds.length; // the start and the last stretch are free
   if (rand() < 0.5 && step < 3) kinds.push(kinds.shift()), kinds.reverse();
   if (kinds[0] === 'tail') [kinds[0], kinds[1]] = [kinds[1], kinds[0]]; // no gift before she knows how it goes
   kinds.forEach((kind, i) => { const w = room * (0.5 + rand() * 0.16), from = 900 + room * i + rand() * (room - w - 160); zones.push({ kind, from, to: from + w }); });
@@ -61,7 +62,7 @@ function plan(R) {
   return !T.rest;
 }
 // k: how good he is; near, far: how much he waits when he leads and hurries when he is behind (a race for two)
-export const TALI = [{ k: 0.97, wait: 0.1, hurry: 0.05 }, { k: 1.03, wait: 0.075, hurry: 0.06 }, { k: 1.07, wait: 0.05, hurry: 0.07 }];
+export const TALI = [{ k: 0.96, wait: 0.1, hurry: 0.05 }, { k: 1.03, wait: 0.075, hurry: 0.06 }, { k: 1.055, wait: 0.05, hurry: 0.07 }];
 export function run(R, hold, dt) {
   const { L, T } = R, his = TALI[R.step - 1], gap = L.d - T.d;
   R.t += dt;
@@ -79,7 +80,8 @@ const CHEEK = [[216, 196], [228, 172], [240, 160], [244, 170], [236, 194], [224,
 const EARTH = ['#5B361C', '#6F4526', '#8C5C37'], DARK = ['#33243A', '#443044', '#64495A'], COL = { mud: '#7A4A28', head: '#6D9BE8', tail: '#FFC22E' };
 
 export const race = {
-  id: 'race', e: '🏁', name: ['Гонка', 'Race'], hint: ['Держи, и я мчусь! Отпусти, и я отдыхаю!', 'Hold: sprint! Let go: rest!'], tip: ['Отдыхай в грязи и против ветра, а мчись, когда ветер в спину!', 'Rest in the mud and against the wind. Sprint when the wind is behind you!'],
+  id: 'race', e: '🏁', num: 'sec', name: ['Гонка', 'Race'], hint: ['Держи, и я мчусь! Отпусти, и я отдыхаю!', 'Hold: sprint! Let go: rest!'], tip: ['Отдыхай в грязи и против ветра, а мчись, когда ветер в спину!', 'Rest in the mud and against the wind. Sprint when the wind is behind you!'],
+  up: [['🐶 💨', 'Тали теперь бережёт силы в грязи.', 'Now Tali saves his breath in the mud.'], ['🐶 💨 💨', 'Тали знает все хитрости, а дорога каждый раз новая.', 'Tali knows every trick, and the way is new each time.']],
   run(g) {
     g.stage('lane');
     const R = newRace(g.step), { L, T, zones } = R;
@@ -91,12 +93,12 @@ export const race = {
     const em = {}, put = (e, px, py, s, rot = 0, al = 1) => { const k = e + Math.round(s), c = (em[k] ||= sprite(e, s, dpr)), w = c.width / dpr; x.save(); x.globalAlpha = al; x.translate(px, py); if (rot) x.rotate(rot); x.drawImage(c, -w / 2, -w / 2, w, w); x.restore(); };
     const back = 42 * u, parts = [], wind = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), l: rnd(34, 90), v: rnd(0.8, 1.4) }));
     Object.assign(L, { step: 0, lean: 0, cheek: 0 }); Object.assign(T, { step: 0, lean: 0, puff: 0 });
-    let go = false, hold = false, at = null, end = 0, lx = VW * 0.3, time = 0, blow = 0, slow = 1, warm = 0, coach = { held: 0, lifts: 0, need: '' }, lead = -1, told = 0, scene = '', flash = 0, ribbon = 0, snail = null, was = 'flat', still = 0;
+    let go = false, hold = false, at = null, end = 0, lx = VW * 0.3, time = 0, blow = 0, slow = 1, warm = 0, coach = { held: 0, lifts: g.known ? 2 : 0, need: '', show: '', t: 0, late: 0 }, part = { kind: 'flat', t: 0, held: 0, wrong: 0, out: false }, lead = -1, told = 0, scene = '', flash = 0, ribbon = 0, snail = null, was = 'flat', still = 0;
 
     // ---- her finger: anywhere on the picture; the ring round it is his breath
     let who = null; // the finger that holds: another one that comes and goes doesn't end the sprint
     const press = (e) => { e.stopPropagation(); if (hold && who !== null && e.pointerId !== who) return; who = e.pointerId; hold = true; at = [e.offsetX || W / 2, e.offsetY || H * 0.6]; if (go && !end && L.out <= 0) { g.sfx.whoosh(); dust(L, 7, gy); } else if (L.out > 0) g.sfx.puff(); else g.sfx.tap(); };
-    const lift = (e) => { if (!hold || (e && who !== null && e.pointerId !== who)) return; hold = false; who = null; if (go && !end && L.b < 0.75) coach.lifts++; };
+    const lift = (e) => { if (!hold || (e && who !== null && e.pointerId !== who)) return; hold = false; who = null; if (go && !end && L.b < 0.75 && ++coach.lifts === 2) g.learn(); };
     box.addEventListener('pointerdown', press); box.addEventListener('pointermove', (e) => { if (hold && at && e.pointerId === who && e.target === box) at = [e.offsetX, e.offsetY]; });
     box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('pointerleave', lift);
     // another app, the phone put away: the finger is gone
@@ -109,8 +111,8 @@ export const race = {
     const dust = (r, n, y, c = ['#ffffff', '#EADFCB']) => { for (let i = 0; i < n; i++) spark({ d: r.d - rnd(20, 60), y: y - rnd(0, 14) * u, vx: r.v * 0.3 - rnd(20, 120), vy: -rnd(20, 90), g: 120, r: rnd(3, 8), c: pick(c), l: rnd(0.3, 0.6), m: 0.6 }); };
     const cough = (r, y, up) => { spark({ d: r.d + 62, y: y - up * u, vx: r.v + rnd(40, 80), vy: -rnd(8, 34), e: '💨', r: rnd(20, 28), l: 0.7, m: 0.7 }); };
 
-    // ---- before the start: he warms up on the spot, and a hand shows how: hold and he sprints, lift and he breathes
-    g.say('lucky', 'tgRaceGo');
+    // ---- before the start: he warms up on the spot, and a hand shows how, till she knows: hold and he sprints, lift and he breathes
+    if (!g.known) g.say('lucky', 'tgRaceGo');
     ['3', '2', '1'].forEach((n, i) => g.at(900 + i * 700, () => { g.count(n); g.sfx.beep(false); }));
     g.at(3000, () => { g.count('GO!'); g.sfx.beep(true); g.say('dog', 'tgRaceGo'); go = true; L.b = 1; warm = 0; L.v = T.v = 190; dust(T, 12, gy - back); });
 
@@ -124,10 +126,30 @@ export const race = {
       // who leads: the moment of passing
       const now = L.d > T.d + 30 ? 1 : L.d < T.d - 30 ? -1 : 0;
       if (now && now !== lead) { lead = now; if (R.t > 2) { if (now > 0) { g.sfx.happy(); for (let i = 0; i < 9; i++) spark({ d: L.d, y: gy - 80 * u, vx: L.v + rnd(-160, 160), vy: -rnd(60, 220), g: 330, e: '⭐', r: rnd(14, 24), l: 0.8, m: 0.8 }); } else g.sfx.bark(); } }
-      // what the hand has to say: nobody has held yet; it's time to let go; he can't get his breath while he is held
       if (hold) coach.held += dt;
-      coach.need = L.out > 0 ? (hold ? 'lift' : '') : !coach.held && R.t > 0.7 ? 'hold' : coach.lifts < 2 && hold && L.b < 0.3 ? 'lift' : coach.lifts < 2 && !hold && L.b > 0.93 && L.kind !== 'mud' && L.kind !== 'head' ? 'hold' : '';
+      coach.need = says(dt);
       if (R.first && !end) { end = 0.01; finish(); }
+    }
+    // What the hand has to say. In the first race: hold now; it's time to let go. Later two things, each once in her life, one a
+    // race and only when she does the opposite: rest in the mud and against the wind; sprint when it blows from behind. It never
+    // says "hold" where a sprint costs much
+    const dear = (kind) => LAND[kind].cost > 1.5, shows = (need, s) => { coach.show = need; coach.t = s; return need; };
+    function says(dt) {
+      const kind = zoneAt(R, L.d);
+      if (part.kind !== kind) { // mud or headwind is behind her, and she rested by herself: nothing to show there any more
+        if (part.t > 1 && !part.out && coach.lifts && dear(part.kind) && part.held < 0.4) g.learn('rest');
+        Object.assign(part, { kind, t: 0, held: 0, wrong: 0, out: false });
+      }
+      const out = L.out > 0, slow = dear(part.kind), key = slow ? 'rest' : 'tail';
+      part.t += dt; if (hold) part.held += dt; if (out) part.out = true;
+      part.wrong = !out && (slow ? hold : part.kind === 'tail' && !hold && L.b > 0.5) ? part.wrong + dt : 0;
+      coach.late = out && hold ? coach.late + dt : 0;
+      if (coach.t > 0) { coach.t -= dt; if (hold !== (coach.show === 'hold') && !(slow && coach.show === 'hold')) return coach.show; coach.t = 0; }
+      if (!g.known) return out ? (hold ? 'lift' : '') : !coach.held && R.t > 0.7 && !slow ? 'hold' : coach.lifts < 2 && hold && L.b < 0.3 ? 'lift' : coach.lifts < 2 && !hold && L.b > 0.93 && !slow ? 'hold' : '';
+      if (part.wrong > 0.3 && !g.knows(key) && g.once()) { g.learn(key); return shows(slow ? 'lift' : 'hold', 1.2); }
+      if (coach.late > 1 && g.once()) return shows('lift', 3);
+      const next = nextZone(R, L.d); if (!coach.held && R.t > 4 && !slow && !(next && dear(next.kind) && next.from - L.d < 700) && g.once()) return shows('hold', 5);
+      return '';
     }
     g.tick((dt0) => {
       // the last steps of a close race are in slow motion
@@ -143,7 +165,7 @@ export const race = {
 
     // ---- the finish and what comes after it
     function finish() {
-      const [px, py] = [W / 2, H * 0.3];
+      const [px, py] = [W / 2, H * 0.3]; g.keep(starsFor(R), R.first === 'tali' ? null : R.t);
       ribbon = 0.01; hold = false;
       if (R.first === 'both') { still = 1.15; flash = 1; g.sfx.tick(); g.popUp('📸', px, py, 1700, 62, 'pop-stay'); }
       g.sfx[R.first === 'tali' ? 'bark' : 'fanfare']();
@@ -154,7 +176,7 @@ export const race = {
       g.at(R.first === 'both' ? 1500 : 900, () => {
         if (R.first === 'both') { g.sfx.chime(); g.say('lucky', 'tgRacePhoto'); } else if (R.first === 'lucky') g.say('lucky', 'tgRaceWin'); else { g.say('dog', 'tgRaceWin'); g.at(2000, () => g.say('lucky', 'tgRaceLose')); }
       });
-      g.at(R.first === 'tali' ? (scene === 'ride' ? 5200 : 4500) : R.first === 'both' ? 4000 : 3300, () => g.done(starsFor(R)));
+      g.at(R.first === 'tali' ? (scene === 'ride' ? 5200 : 4500) : R.first === 'both' ? 4000 : 3300, g.done);
     }
     // a cheek full of air: the same piece of his own picture, blown up, with a soft edge
     const puffs = []; const puffed = (f) => {
@@ -251,10 +273,11 @@ export const race = {
         r.puff = (r.puff || 0) - dt; if (spent && r.puff < 0) { r.puff = 0.42; cough(r, y, w / u * 0.36); if (lucky) { g.sfx.sniff(); } spark({ d: r.d - 6, y: y - w * 0.72, vx: r.v - rnd(30, 90), vy: -rnd(60, 120), g: 420, e: '💧', r: 15, l: 0.6, m: 0.6 }); }
       }
     }
-    // his breath, over his head: blue, and red and trembling when little is left; the same ring lies round her finger
+    // his breath, over his head: blue; orange where a sprint costs much, and trembling when little is left; red when it is
+    // gone. The same ring lies round her finger
     function breath(cam) {
       if (end) return;
-      const w = 104 * u, h = 15 * u, q = clamp(sx(L.d, cam) + 8 * u, w / 2 + 8, W - w / 2 - 8), low = L.b < 0.26 || L.out > 0, y = gy - 158 * u + (low ? Math.sin(time * 40) * 1.6 * u : 0), c = L.out > 0 ? '#FF6B5E' : low ? '#FF8A3C' : '#3FA9F5';
+      const w = 104 * u, h = 15 * u, q = clamp(sx(L.d, cam) + 8 * u, w / 2 + 8, W - w / 2 - 8), low = L.b < 0.26 || L.out > 0, y = gy - 158 * u + (low ? Math.sin(time * 40) * 1.6 * u : 0), c = L.out > 0 ? '#FF6B5E' : low || (L.dash && dear(L.kind)) ? '#FF8A3C' : '#3FA9F5';
       const bar = (a, b, ww, hh) => { const r = Math.min(hh / 2, ww / 2); x.beginPath(); x.arc(a + r, b + hh / 2, r, Math.PI / 2, Math.PI * 1.5); x.arc(a + ww - r, b + hh / 2, r, -Math.PI / 2, Math.PI / 2); x.closePath(); };
       x.fillStyle = '#ffffff'; bar(q - w / 2 - 3.5 * u, y - 3.5 * u, w + 7 * u, h + 7 * u); x.fill(); x.fillStyle = '#C9D8E8'; bar(q - w / 2, y, w, h); x.fill();
       if (L.b > 0.02) { x.fillStyle = c; bar(q - w / 2, y, Math.max(h * 0.8, w * L.b), h); x.fill(); x.fillStyle = '#ffffff66'; bar(q - w / 2 + 4 * u, y + 2.5 * u, Math.max(3, w * L.b - 8 * u), h * 0.28); x.fill(); }
@@ -262,7 +285,7 @@ export const race = {
       if (hold && at) { x.lineCap = 'round'; x.strokeStyle = '#ffffff99'; x.lineWidth = 11; x.beginPath(); x.arc(at[0], at[1], 47, 0, 7); x.stroke(); x.strokeStyle = c; x.lineWidth = 7; x.beginPath(); x.arc(at[0], at[1], 47, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, L.b)); x.stroke(); }
     }
     function hand() { // the hand: down and it stays down, with rings; or up and away
-      const need = go ? coach.need : warm > 0 ? 'hold' : warm < 0 ? 'lift' : ''; if (!need || end || (!go && hold)) return;
+      const need = go ? coach.need : g.known ? '' : warm > 0 ? 'hold' : warm < 0 ? 'lift' : ''; if (!need || end || (!go && hold)) return;
       const hx = W * 0.66, hy = H * 0.6, s = 74 * u;
       if (need === 'hold') { for (const i of [0, 0.5]) { const p = (time * 0.9 + i) % 1; x.globalAlpha = 1 - p; x.strokeStyle = '#3FA9F5'; x.lineWidth = 6 * u; x.beginPath(); x.arc(hx - 13 * u, hy - 26 * u, (18 + p * 34) * u, 0, 7); x.stroke(); } x.globalAlpha = 0.9; x.fillStyle = '#ffffff'; x.beginPath(); x.arc(hx - 13 * u, hy - 26 * u, 19 * u, 0, 7); x.fill(); x.globalAlpha = 1; put('👆', hx, hy, s * 0.88); } else {
         const p = go ? (time * 1.6) % 1 : clamp(((time - 0.7) % 2.6 - 1.35) / 0.3, 0, 1), up = p * 30 * u; x.strokeStyle = '#ffffff'; x.globalAlpha = 0.8; x.lineWidth = 4 * u; x.setLineDash([7 * u, 7 * u]); x.beginPath(); x.arc(hx - 13 * u, hy - 26 * u, 22 * u, 0, 7); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; put('👆', hx + 5 * u, hy - up, s);

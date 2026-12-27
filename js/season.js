@@ -18,7 +18,9 @@ const CUT = {
   mushroom: [G('it-mushroom', '🍄'), ['#FFF3DC', '#FF6B6B']], snowball: [G('it-snowball', '❄️'), ['#FFFFFF', '#BFE4FF']], cherry: [G('it-cherry', '🍒'), ['#E2263B', '#FF8A9A']],
   icecream: [G('it-icecream', '🍦'), ['#FFE9F2', '#FFC9DD']], melon: [G('it-melon', '🍉'), ['#FF5C6C', '#8CE07A']], lemon: [G('it-lemon', '🍋'), ['#FFE14D', '#FFF6B0']],
 };
-const cut = (...ids) => ids.map((id) => ({ e: CUT[id][0], c: CUT[id][1] }));
+// (what never lands in Lucky's salad: sweets, he doesn't eat them; a dumpling and a snowball aren't salad either)
+const SWEET = ['candy', 'ginger', 'cane', 'cupcake', 'egg', 'icecream', 'varenyk', 'snowball'];
+const cut = (...ids) => ids.map((id) => ({ e: CUT[id][0], c: CUT[id][1], sweet: SWEET.includes(id) }));
 
 const SKINS = {
   // ---- the holidays
@@ -32,7 +34,7 @@ const SKINS = {
   songkran: { icon: '💦', item: G('it-mango', '🥭'), gem: G('it-coconut', '🥥'), chop: cut('mango', 'coconut', 'melon'), bub: { orange: G('it-mango', '🥭'), blue: '💧' }, air: { c: ['#9BE1FF', '#FFFFFF'], move: 'rise', n: 10 }, visit: 'elephant' },
   ukraine: { icon: '🌻', item: G('it-sunflower', '🌻'), gem: G('it-sunflower', '🌻'), chop: cut('melon', 'varenyk', 'cherry'), bub: { yellow: G('it-sunflower', '🌻'), pink: G('it-cherry', '🍒') }, air: { c: ['#FFE066', '#FFFFFF'], move: 'drift', n: 10 }, visit: 'bluegold' },
   // ---- and the four times of the year between them
-  winter: { icon: '❄️', item: '❄️', chop: cut('snowball', 'tangerine'), bub: { blue: '❄️', orange: G('it-tangerine', '🍊') }, air: { c: ['#FFFFFF'], move: 'fall', n: 10 } },
+  winter: { icon: '❄️', item: '❄️', chop: cut('ginger', 'tangerine'), bub: { blue: '❄️', orange: G('it-tangerine', '🍊') }, air: { c: ['#FFFFFF'], move: 'fall', n: 10 } },
   spring: { icon: '🌸', item: '🌸', chop: cut('cherry', 'lemon'), bub: { pink: '🌸' }, air: { c: ['#FFC9DD', '#FFFFFF'], move: 'drift', n: 8 } },
   summer: { icon: '☀️', item: G('it-cherry', '🍒'), chop: cut('melon', 'icecream', 'lemon'), bub: { yellow: G('it-lemon', '🍋'), pink: G('it-cherry', '🍒') }, air: { c: ['#FFFFFF', '#FFF6C9'], move: 'drift', n: 6 } },
   autumn: { icon: '🍂', item: G('it-leaf', '🍁'), chop: cut('pumpkin', 'mushroom'), bub: { orange: G('it-leaf', '🍁') }, air: { c: ['#F2A03D', '#D9652B', '#E8C04A'], move: 'drift', n: 9 } },

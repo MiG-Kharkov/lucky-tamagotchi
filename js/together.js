@@ -138,12 +138,23 @@ export const TALI_CSS = `
 .tg-end .game-card { position: relative; left: auto; top: auto; transform: none; margin: 0; text-align: center; }
 .tg-step { display: inline-block; padding: 4px 12px; border-radius: 12px; background: #F4ECF7; color: var(--ink); font-size: 14px; font-weight: 800; }
 .game-card .tg-next { margin: 4px 0 6px; font-size: 15.5px; font-weight: 700; color: var(--ink); text-wrap: balance; } .tg-next small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 550; color: var(--muted); }
+.tg-next i { display: block; margin-bottom: 3px; font-style: normal; font-size: 21px; line-height: 1.25; }
+.game-card .tg-rec { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; margin: 0; font-size: 14.5px; font-weight: 700; color: var(--muted); } .tg-rec b { font-size: 23px; font-weight: 900; color: var(--ink); } .tg-rec .new { color: var(--pink-d); }
 .tg-end .game-card .btn { min-height: 48px; }
-/* from step two the button never says when: always lit, and the puffs are drawn on white too */
-.tg-tug.watch { background: linear-gradient(#FFF3B0, #FFC93A); box-shadow: 0 8px 0 #DB9E12, 0 16px 26px #2814324d; } .tg-tug.watch i { opacity: 1; }
+/* what to do: once she knows it, only a small sign with the rounds on it; it opens at a tap */
+.tg-how { pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; } .tg-dots .pale { background: #CDBCD8; } .tg-dots .now.half { background: #FFC93A; }
+.tg-how.pill { right: auto; max-width: calc(100% - 78px); height: 44px; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 13px; } .tg-how.pill > span, .tg-how.pill > small { display: none; } .tg-how.pill .tg-dots { position: static; } .tg-how.pill .tg-dots:empty { display: none; }
+.tg-slim .tg-wish { top: calc(var(--safe-t) + 66px - var(--above)); }
+/* the button that doesn't say when: she watches Tali. The puffs are drawn on white too */
+.tg-tug.plain { width: 128px; background: linear-gradient(#FFFFFF, #E4EEFB); box-shadow: 0 8px 0 #A9BCD8, 0 16px 26px #2814324d; } .tg-tug.plain i { opacity: 1; }
+.tg-tug.point::after { animation-duration: .4s; }
+.tg-next .em { filter: drop-shadow(0 0 1px #5B4A78) drop-shadow(0 0 1px #5B4A78); }
 .tg-how .em { filter: drop-shadow(0 0 1px #5B4A78) drop-shadow(0 0 1px #5B4A78); }
 /* the name stays in the middle: the stars are up in the corner */
 .game-item:not(.game-big):has(.gi-best) .gi-text { padding-right: 0; }
+.gi-best u { display: block; text-decoration: none; text-align: right; }
+/* with a number the corner has two lines: the picture stands under them */
+.game-item:has(.gi-best u) .gi-emoji { margin-top: 34px; }
 .gi-eased { position: relative; font-size: 12px; font-weight: 700; color: #3E2350; opacity: .85; }
 .dog-wear { position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%); font-size: calc(var(--dw, 120px) * .32); pointer-events: none; animation: popIn .4s cubic-bezier(.3, 1.6, .5, 1); }
 `;

@@ -1,7 +1,9 @@
 // Cake Tower in a browser: it starts, is played by a finger to its end card, two total misses end it, Tali catches in more
 // than one way, the season's layer is in it, leaving keeps the points and her tallest tower, a pause holds everything,
-// and on small phones all of it is on the screen.
-//   node tower.mjs [play leave pause small season]   PICS=1 pictures, BROWSER=webkit
+// and on small phones all of it is on the screen; on Hard every fourth layer is a special one and a hook falls asleep, only at
+// the ends of its swing; the hand that taps is there till her first layer has landed.
+//   node tower.mjs [rules hard hand play leave pause small season]   PICS=1 pictures, BROWSER=webkit
+import { newTower, step, drop, NAP, WAKE } from '../../js/tower.js';
 import { few, phone, setup, sleep, shot, tapAt, report } from './lib.mjs';
 const R = report('tower'), PICS = process.env.PICS;
 const G = (p, fn, arg) => p.evaluate(fn, arg);
@@ -19,7 +21,7 @@ const bot = (p, { off = 5, till = 99 } = {}) => G(p, ([m, n]) => {
   (function f() {
     const a = window.game.arcade?.(); if (!a || a.kind !== 'tower' || a.end || !document.querySelector('canvas.arcade')) return;
     const h = a.T.hang;
-    if (h && h.in >= 1) {
+    if (h && h.in >= 1 && window.__hold !== h.kind) {
       if (h.at === undefined) { h.at = (Math.random() < 0.5 ? -1 : 1) * m * Math.random(); was = 0; }
       if (a.T.n >= n) { a.T.top.w = Math.min(a.T.top.w, 40); h.w = Math.min(h.w, 40); if (Math.abs(h.x - a.T.top.x) > 60) { tap(); up(); } } else { const d = h.x - a.T.top.x - h.at; if (was && Math.sign(d) !== Math.sign(was)) { tap(); up(); } was = d; }
     }
@@ -28,6 +30,42 @@ const bot = (p, { off = 5, till = 99 } = {}) => G(p, ([m, n]) => {
 }, [off, till]);
 const wait = async (p, fn, ms = 30000, arg) => { try { await p.waitForFunction(fn, arg, { timeout: ms, polling: 100 }); return true; } catch { return false; } };
 const RUN = {
+  // in plain node: a player who always hits the middle builds sixty layers of every level
+  async rules() {
+    for (const level of ['easy', 'normal', 'hard']) {
+      const T = newTower(level), every = level === 'hard' ? 4 : 5, kinds = {}; let wrong = 0, odd = 0, naps = 0, long = 0, last = 0, over = 0;
+      for (let t = 0; T.n < 60 && t < 60 * 900; t++) {
+        const x = T.hang?.x, was = T.nap, n = T.hang?.n; step(T, 1 / 60); const h = T.hang;
+        if (h && h.n !== last) { last = h.n; kinds[h.kind] = (kinds[h.kind] || 0) + 1; if (!!h.kind !== (h.n % every === 0)) wrong++; }
+        if (h && T.nap > 0) { if (!was) { naps++; long = Math.max(long, T.nap); if (Math.abs(Math.sin(T.ph)) < 0.97 || h.kind !== 'sleepy') odd++; } }
+        if (h && h.n === n && x !== undefined && h.in >= 1) over = Math.max(over, Math.abs(h.x - x) / (95 * Math.PI * 2 / T.per / 60 + 2));
+        if (h && h.in >= 1 && T.nap <= 0 && Math.abs(h.x - T.top.x) < 4 && (h.kind !== 'sleepy' || h.slept)) drop(T); if (h && T.nap > 0) h.slept = true;
+      }
+      R.ok(T.n === 60 && !wrong, `rules: ${level}: ${T.n} layers, every ${every}th a special one ${JSON.stringify(kinds)}`);
+      R.ok(level === 'hard' ? kinds.sleepy >= 2 && naps && !odd && long <= NAP[0] + NAP[1] && NAP[0] > WAKE : !kinds.sleepy && !naps, `rules: ${level}: ${level === 'hard' ? `the hook sleeps ${naps} times, only at the ends of its swing, ${long.toFixed(2)} s at most` : 'no hook sleeps'}`);
+      R.ok(over < 1.05, `rules: ${level}: the swing never jumps (${Math.round(over * 100)}% of its own quickest step at most)`);
+    }
+  },
+  // the sleepy hook on Hard: it sleeps, it wakes, she can drop it at any moment; it brings twice the points
+  async hard() {
+    const { page: p, errors, ctx } = await phone({ scale: 1 }); await start(p, { level: 'hard', js: "S.howSeen=['tower:tap'];" });
+    await G(p, () => { window.game.arcade().T.bag = ['quick', 'sleepy']; window.__hold = 'sleepy'; }); await bot(p, { off: 3 });
+    R.ok(await wait(p, () => window.game.arcade().T.hang?.kind === 'sleepy', 30000), 'hard: the fourth layer hangs on the sleepy hook');
+    const r = await G(p, () => new Promise((ok) => { let slept = 0, woke = 0, from = null, moved = 0; const t0 = performance.now(); (function f() { const a = window.game.arcade(), h = a.T.hang; if (!h || h.kind !== 'sleepy' || performance.now() - t0 > 6000) return ok({ slept, woke, moved, pts: a.points }); if (a.asleep) { if (from === null) { slept++; from = h.x; } moved = Math.max(moved, Math.abs(h.x - from)); } else { if (from !== null) woke++; from = null; } requestAnimationFrame(f); }()); }));
+    R.ok(r.slept >= 2 && r.woke >= 2 && r.moved < 1.5, `hard: it was seen asleep, and still ${JSON.stringify(r)}`); await G(p, () => { window.__hold = null; });
+    await wait(p, () => window.game.arcade().T.list.some((q) => q.kind === 'sleepy'), 9000); R.ok(await G(p, () => window.game.arcade().T.list.length === 4 && !window.game.arcade().end), 'hard: and the layer lies on the tower');
+    R.ok(!errors.length, `hard: no errors ${errors.slice(0, 2)}`); await ctx.close();
+  },
+  // the hand: till the first layer of her life has landed; then only on Easy, after a long wait, three taps
+  async hand() {
+    const { page: p, errors, ctx } = await phone({ scale: 1 }); await start(p, { js: 'S.howSeen=[];' }); await sleep(1500); if (PICS) await shot(p, 'tower-hand');
+    const knows = () => G(p, () => (window.game.S().howSeen || []).includes('tower:tap')); R.ok(!await knows(), 'hand: before the first layer');
+    await bot(p, { off: 3 }); R.ok(await wait(p, () => window.game.arcade().T.n >= 1, 9000) && await knows(), 'hand: the first one has landed: she knows it'); await ctx.close();
+    const { page: q, errors: more, ctx: two } = await phone({ scale: 1 }); await start(q, { level: 'easy', js: "S.howSeen=['tower:tap'];", turbo: 4 }); await sleep(1000); R.ok(await G(q, () => window.game.arcade().taps === 0), 'hand: not at once');
+    R.ok(await wait(q, () => window.game.arcade().taps === 3, 12000), 'hand: after a long wait it taps three times'); await sleep(1500); R.ok(await G(q, () => window.game.arcade().taps === 3 && !window.game.arcade().end), 'hand: and leaves her alone');
+    const { page: h, ctx: three } = await phone({ scale: 1 }); await start(h, { js: "S.howSeen=['tower:tap'];", turbo: 4 }); await sleep(6000); R.ok(await G(h, () => window.game.arcade().taps === 0), 'hand: on Normal it does not come back'); await three.close();
+    R.ok(!errors.length && !more.length, `hand: no errors ${[...errors, ...more].slice(0, 2)}`); await two.close();
+  },
   async play() {
     const { page: p, errors, ctx } = await phone({ scale: 1 }); await start(p, { turbo: 2 });
     R.ok(await wait(p, () => /0/.test(document.querySelector('.g-info').textContent), 4000), 'play: it starts');
@@ -56,7 +94,7 @@ const RUN = {
     const hide = (v) => G(p, (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, v), at = () => G(p, () => { const a = window.game.arcade(); return [a.T.ph, a.T.t]; });
     await hide(true); await sleep(200); const a = await at(); await sleep(900); const b = await at();
     R.ok(a[0] === b[0], 'pause: nothing swings while the app is hidden');
-    await hide(false); await sleep(300); R.ok(await G(p, () => !!document.querySelector('.g-count')), 'pause: 3, 2, 1 when she is back'); await sleep(2300);
+    await hide(false); await sleep(300); R.ok(await G(p, () => !!document.querySelector('.g-count')), 'pause: 3, 2, 1 when she is back'); await wait(p, (ph) => window.game.arcade().T.ph !== ph, 6000, b[0]);
     const c = await at(); R.ok(c[0] > b[0] && c[0] - b[0] < 3, `pause: the swing goes on from where it was (${(c[0] - b[0]).toFixed(2)} rad)`);
     R.ok(!errors.length, `pause: no errors ${errors.slice(0, 2)}`); await ctx.close();
   },

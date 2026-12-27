@@ -22,7 +22,7 @@ export const LEVEL = {
   normal: { cols: 9, colours: 5, rows: 7, friends: 4, need: [9, 13], spare: 0.6, help: 0.55 },
   hard: { cols: 9, colours: 6, rows: 9, friends: 5, need: [13, 19], spare: 0.45, help: 0.45 },
 };
-export const PTS = { pop: 10, more: 5, fall: 15, friend: 100, left: 30, row: 10 };
+export const PTS = { pop: 10, more: 5, fall: 15, friend: 100, left: 60, row: 10 }; // (a bubble that is left is worth more than what it would pop: to free them quickly pays best)
 const ROW = Math.sqrt(3), MAX = 22, FRIEND = 10; // a cell is -1 (empty), a colour, or FRIEND + who
 // where each cell is, and its neighbours. Every second row is one bubble shorter and half a bubble to the right
 const grids = {};
@@ -209,7 +209,7 @@ function run(ctx) {
   const me = { ok: bake(ctx.svgOk), happy: bake(ctx.svgHappy), sad: bake(ctx.svgSad) }, leaf = image('img/run/pad-leaf.webp'), cloud = image('img/run/pad-cloud.webp'), tali = image('img/run/tali.webp');
   const order = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
   // the places on the screen: R a bubble's radius, (X0, Y0) the corner of the board, (LX, LY) where Lucky holds the next one
-  let R = 20, X0 = 0, Y0 = 70, LX = 195, LY = 600, NX = 270, NY = 640, FLOOR = 800, maxRow = 14, size = 96;
+  let R = 20, X0 = 0, Y0 = 70, LX = 195, LY = 600, NX = 270, NY = 640, FLOOR = 800, maxRow = 14, size = 96, near = 220;
   const px = (i) => X0 + G.x[i] * R, py = (i) => Y0 + G.y[i] * R + slide;
   // S: the board now; next: the one that is being made; mode: make, drop, play, won, rest, over
   let S = null, ahead = null, made = null, n = 0, mode = 'make', T = 0, slide = 0, points = 0, shown = 0, row = 0, shots = 0, cur = -1, nxt = -1, spoke = -99, said = '', idle = 0, ended = false, endId = 0, reload = 0, swapT = 0, freed = 0;
@@ -222,6 +222,7 @@ function run(ctx) {
   game.resize = () => {
     const w = Math.min(A.W, A.H * 0.62); R = w / (2 * N); X0 = (A.W - w) / 2; Y0 = A.top + 18; size = 100 * A.k;
     LX = A.W / 2; LY = A.H - Math.max(110, 122 * A.k); FLOOR = A.H - 12 * A.k; NX = LX + 80 * A.k; NY = A.H - 40 * A.k; maxRow = floorOf(); balls.clear();
+    near = Math.min(220 * A.k, 0.75 * (LY - Y0 - (1 + (lv.rows - 1) * ROW + TOUCH) * R)); // how far she sees on Hard: on a new board never to its end, on a small phone neither
   };
   // ---- a bubble with its picture inside, drawn once for each size
   const balls = new Map(), awaited = new Set();
@@ -282,20 +283,22 @@ function run(ctx) {
   const canShoot = () => mode === 'play' && !shot && reload <= 0 && shots > 0 && cur >= 0;
   function fire(a) {
     if (!canShoot()) { if (mode === 'play' || mode === 'drop') queued = a; return; }
+    const w = turn(); if (w.swap) wasted.swap++; if (w.wall !== null) wasted.wall++; // (she shoots though a swap or the wall would have been the thing)
+    ctx.learn('aim'); fired++;
     const t = trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, a), pts = t.pts.map(([x, y]) => [X0 + x * R, Y0 + y * R]), len = []; let sum = 0;
     for (let i = 1; i < pts.length; i++) len.push(sum += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     shot = { pts, len, at: 0, v: cur, cell: t.cell, x: LX, y: LY }; shots--; cur = -1; jump = 1; lean = (a - Math.PI / 2) * -0.24; queued = null; idle = 0;
     playSfx(ctx, 'puff'); playSfx(ctx, 'bubble');
   }
   function land() {
-    const { cell, v, x, y } = shot; shot = null; reload = 0.13;
+    const { cell, v, x, y } = shot, bank = shot.pts.length > 2; shot = null; reload = 0.13;
     if (cell < 0 || G.row[cell] > maxRow) { drip(x, y, INK[v], 12); playSfx(ctx, 'pop'); row = 0; } // no room down here: it only bursts
     else {
       snap = { i: cell, x, y, t: 0 };
       for (let i = 0; i < S.b.length; i++) if (S.b[i] >= 0) { const dx = px(i) - x, dy = py(i) - y, d = Math.hypot(dx, dy); if (d < R * 4.6 && d > 1) nudge.push({ i, x: dx / d, y: dy / d, m: 5.5 * A.k * (1 - d / (R * 4.6)), t: 0 }); }
       const e = settle(G, S.b, cell, v), last = e.pop.reduce((m, p) => Math.max(m, p.d), 0) * 0.036;
       if (e.pop.length) {
-        row++;
+        row++; if (bank) ctx.learn('wall');
         const got = e.pop.length * PTS.pop + (e.pop.length - 3) * PTS.more + Math.min(5, row - 1) * PTS.row;
         points += got + e.fall.length * PTS.fall + e.free.length * PTS.friend;
         for (const p of e.pop) pops.push({ x: p.d ? px(p.i) : x, y: p.d ? py(p.i) : y, v: p.v, d: 0.03 + p.d * 0.036, t: 0, k: p.d });
@@ -311,7 +314,7 @@ function run(ctx) {
     if (shots > 0 && !S.done) { cur = nxt >= 0 && S.b.includes(nxt) ? nxt : deal(G, S.b, lv.help); nxt = shots > 1 ? deal(G, S.b, lv.help, cur) : -1; if (cur < 0) cur = 0; } else { cur = nxt = -1; }
     look.cell = -1;
   }
-  function swap() { if (mode !== 'play' || shot || nxt < 0 || cur < 0) return; [cur, nxt] = [nxt, cur]; swapT = 1; look.cell = -1; playSfx(ctx, 'boing'); }
+  function swap() { if (mode !== 'play' || shot || nxt < 0 || cur < 0) return; [cur, nxt] = [nxt, cur]; swapT = 1; look.cell = -1; playSfx(ctx, 'boing'); ctx.learn('swap'); }
   const nearNext = (x, y) => nxt >= 0 && Math.hypot(x - NX, y - NY) < Math.max(30, R * 1.7);
   game.down = (x, y) => {
     idle = 0;
@@ -324,16 +327,16 @@ function run(ctx) {
   game.lead = () => { if (aiming) game.up(...at); };
   game.move = (x, y) => { if (!aiming || !A.down) return; at = [x, y]; idle = 0; aim = angleTo(x, y); };
   game.up = (x, y) => { if (!aiming) return; aiming = false; const a = aim; aim = null; if (a !== null && (x || y)) fire(a); }; // (0, 0): the app was covered, not a shot
-  peek(() => ({ kind: 'bubbles', A, G, level, get S() { return S; }, mode, n, points, shots, cur, nxt, shot, falls: falls.length, pops: pops.length, pals, freed, LX, LY, NX, NY, R, X0, Y0, busy: !!shot || reload > 0, top: Y0, fire, swap, at: (i) => [px(i), py(i)], best: (how) => best(G, S.b, cur, nxt, (LX - X0) / R, (LY - Y0) / R, how), trace: (a) => trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, a), skins: Object.values(ctx.skin.bub), friendsIn: () => (S ? friendsIn(S.b) : 0) }));
+  peek(() => ({ kind: 'bubbles', A, G, level, get S() { return S; }, mode, n, points, shots, cur, nxt, shot, falls: falls.length, pops: pops.length, pals, freed, LX, LY, NX, NY, R, X0, Y0, busy: !!shot || reload > 0, top: Y0, fire, swap, at: (i) => [px(i), py(i)], best: (how) => best(G, S.b, cur, nxt, (LX - X0) / R, (LY - Y0) / R, how), trace: (a) => trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, a), show, tip, turn, near, idle, skins: Object.values(ctx.skin.bub), friendsIn: () => (S ? friendsIn(S.b) : 0) }));
 
   // ---- the aim: dots along the way, and the bubble's shadow where it will sit. How far it can be seen: all of it on
-  // Easy, up to the wall on Normal, a little way on Hard
-  const reach = { easy: 1e9, normal: 0, hard: 220 }[level];
-  function drawAim(a, al = 1) {
+  // Easy, up to the wall on Normal, a little way on Hard. how: 'all' of it (a wall shot is shown), or only the 'line' (the
+  // gesture is shown, not where it would land)
+  function drawAim(a, al = 1, how = '') {
     if (cur < 0) return;
     const { g } = A, t = trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, a), pts = t.pts.map(([x, y]) => [X0 + x * R, Y0 + y * R]);
     let far = 0, total = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (i === 1) far = d; total += d; }
-    const see = level === 'normal' ? far : reach * (level === 'hard' ? A.k : 1), whole = total <= see + 1, gap = 17 * A.k;
+    const see = how === 'line' ? near : how === 'all' || level === 'easy' ? total : level === 'normal' ? far : near, whole = how !== 'line' && total <= see + 1, gap = 17 * A.k;
     if (whole && t.cell >= 0 && G.row[t.cell] <= maxRow) {
       if (look.cell !== t.cell || look.colour !== cur) { const c = S.b.slice(), e = settle(G, c, t.cell, cur); look = { cell: t.cell, colour: cur, set: e.pop.length ? e : null }; }
       const x = px(t.cell), y = py(t.cell);
@@ -423,7 +426,7 @@ function run(ctx) {
     // ---- the bubble to shoot, and the next one with how many are left
     const play = mode === 'play' || mode === 'drop', come = clamp(1 - reload / 0.13, 0, 1), sw = swapT * swapT;
     if (nxt >= 0) {
-      const can = play && !shot && idle > 2.5 && level !== 'hard' && hintSwap(), s = 0.82 * (can ? 1 + Math.sin(A.t * 7) * 0.09 : 1), x = NX + (LX - NX) * sw, y = NY + (LY - NY) * sw;
+      const can = play && !shot && !show && idle > 2.5 && level !== 'hard' && !ctx.knows('swap') && turn().swap, s = 0.82 * (can ? 1 + Math.sin(A.t * 7) * 0.09 : 1), x = NX + (LX - NX) * sw, y = NY + (LY - NY) * sw;
       g.fillStyle = '#FFFFFF9E'; g.beginPath(); g.arc(NX, NY, R * 1.28, 0, 7); g.fill();
       put(ball(nxt), x, y, s);
       g.strokeStyle = '#7A5AA8'; g.lineWidth = 2.4 * k; g.lineCap = 'round'; // the two arrows: a tap changes them over
@@ -455,20 +458,61 @@ function run(ctx) {
       g.globalAlpha = clamp(p.t * 6, 0, 1) * clamp((1 - p.t) * 5, 0, 1); g.font = `900 ${17 * k}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = '#4A3B78'; const name = ctx.L(FRIENDS[p.who].name), hw = name.length * 5 * k + 8; g.strokeText(name, clamp(p.x, hw, W - hw), p.y - s * 0.72); g.fillStyle = '#fff'; g.fillText(name, clamp(p.x, hw, W - hw), p.y - s * 0.72); g.globalAlpha = 1;
     }
     for (const d of drops) { g.globalAlpha = clamp(d.l * 5, 0, 1); g.fillStyle = d.c; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); } g.globalAlpha = 1;
-    hint();
+    hint(dt);
     ctx.info(`⭐ ${Math.round(shown)} &nbsp;🫧 ${shots}`);
   };
-  // this one fits nowhere and the next one does: it wriggles a little
-  let hs = { b: 0, v: false };
-  function hintSwap() { const key = shots * 100 + cur * 10 + nxt; if (hs.b !== key) { const can = (v) => { for (let n = 0; n < 40; n++) { const t = trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, 0.2 + n * 0.07); if (t.cell >= 0 && settle(G, S.b.slice(), t.cell, v).pop.length) return true; } return false; }; hs = { b: key, v: !can(cur) && can(nxt) }; } return hs.v; }
-  // the hand: how to aim, at the very start and when she has been still for a long while
-  let tip = null;
-  function hint() {
-    if (mode !== 'play' || shot || aiming || cur < 0 || !(idle > (A.touched ? 12 : 0.5))) { tip = null; return; }
-    if (!tip) { const b = best(G, S.b, cur, -1, (LX - X0) / R, (LY - Y0) / R, { bank: 0.1 }); if (!b) return; tip = { a: b.a, t: A.t }; }
-    const q = ((A.t - tip.t) % 2.6) / 2.6, m = clamp((q - 0.12) / 0.4, 0, 1), e = m * m * (3 - 2 * m), a = Math.PI / 2 + 0.5 + (tip.a - Math.PI / 2 - 0.5) * e, d = Math.min(150 * A.k, (LY - Y0) * 0.4), x = LX + Math.cos(a) * d, y = LY - Math.sin(a) * d;
-    if (q > 0.1 && q < 0.8) drawAim(a, 0.85);
-    A.emoji('👆', x + 8, y + 24, 46 * A.k * (q > 0.72 && q < 0.8 ? 0.86 : 1), { alpha: clamp(q < 0.1 ? q * 10 : (0.95 - q) * 8, 0, 1) });
+  // how this turn stands. swap: this one fits nowhere and the next one does; wall: the angle at which it pops something off
+  // a wall, when neither of the two does without (null: no such turn)
+  let known = { key: '' };
+  function turn() {
+    const key = [n, shots, cur, nxt].join(); if (known.key === key) return known;
+    const pops = (cell, v) => v >= 0 && settle(G, S.b.slice(), cell, v).pop.length;
+    let mine = false, other = false, straight = false, wall = null;
+    for (let i = 0; i < 60; i++) {
+      const a = 0.2 + (i + 0.5) / 60 * (Math.PI - 0.4), t = trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, a); if (t.cell < 0 || G.row[t.cell] > maxRow) continue;
+      const p = pops(t.cell, cur), q = pops(t.cell, nxt), off = t.pts.length > 2;
+      if (p) mine = true; if (q) other = true; if ((p || q) && !off) straight = true;
+      if (p && off && (wall === null || Math.abs(a - Math.PI / 2) < Math.abs(wall - Math.PI / 2))) wall = a;
+    }
+    return (known = { key, swap: !mine && other, wall: straight ? null : wall });
+  }
+  // ---- what she is shown, and when it goes (ctx.knows: for good). The hand aims till she has shot once; after that only
+  // on Easy, when she has been still for long, three times a board, and only the gesture. The swap till she has done it herself, the
+  // wall once in her life; one of the two a game, not in her first three shots, and only when nothing moves
+  const wasted = { swap: 0, wall: 0 }; let tip = null, show = null, told = false, waves = 0, wavesOn = -1, fired = ctx.knows('aim') ? 3 : 0;
+  function hint(dt) {
+    if (mode !== 'play' || shot || aiming || A.down || cur < 0 || idle <= 0.5) { if (show?.kind === 'wall' && show.t > 2) ctx.learn('wall'); tip = show = null; return; } // (once seen is enough)
+    if (show) return void showMore(dt);
+    const calm = !pops.length && !falls.length && !pals.length && !runner && S.done === undefined;
+    if (calm && !told && fired >= 3 && !(ctx.knows('swap') && (ctx.knows('wall') || level === 'easy'))) {
+      const w = turn(), kind = !ctx.knows('swap') ? w.swap && (idle > 2.5 || wasted.swap > 1) && 'swap' : level !== 'easy' && !ctx.knows('wall') && w.wall !== null && (idle > 6 || (idle > 2 && wasted.wall > 1)) && 'wall';
+      if (kind) { show = { kind, t: 0, a: w.wall }; told = true; tip = null; return; }
+    }
+    const first = !ctx.knows('aim');
+    if (wavesOn !== n) { wavesOn = n; waves = 0; }
+    if (!(first || (level === 'easy' && idle > 20 && waves < 3))) { tip = null; return; }
+    if (!tip) { const b = first && best(G, S.b, cur, -1, (LX - X0) / R, (LY - Y0) / R, { bank: 0.1 }); if (first && !b) return; tip = { a: first ? b.a : Math.PI / 2 - 0.45, t: 0 }; }
+    tip.t += dt; if (!first && tip.t >= 2.6) { tip.t = 0; if (++waves >= 3) { tip = null; return; } }
+    const q = (tip.t % 2.6) / 2.6, m = clamp((q - 0.12) / 0.4, 0, 1), e = m * m * (3 - 2 * m), a = Math.PI / 2 + 0.5 + (tip.a - Math.PI / 2 - 0.5) * e;
+    if (q > 0.1 && q < 0.8) drawAim(a, 0.85, first ? '' : 'line');
+    handAt(a, q);
+  }
+  function handAt(a, q) { const d = Math.min(150 * A.k, (LY - Y0) * 0.4); A.emoji('👆', LX + Math.cos(a) * d + 8, LY - Math.sin(a) * d + 24, 46 * A.k * (q > 0.72 && q < 0.8 ? 0.86 : 1), { alpha: clamp(q < 0.1 ? q * 10 : (0.95 - q) * 8, 0, 1) }); }
+  function showMore(dt) {
+    const { g } = A, k = A.k, long = show.kind === 'swap' ? 1.7 : 2.4; show.t += dt;
+    if (show.t >= long * 2) { if (show.kind === 'wall') ctx.learn('wall'); show = null; return; }
+    const q = (show.t % long) / long;
+    if (show.kind === 'swap') { // the hand taps the next one, and the shadows of the two change places
+      const e = clamp((q - 0.36) / 0.36, 0, 1), s = e * e * (3 - 2 * e), up = Math.sin(e * Math.PI) * 30 * k, al = clamp(Math.min((q - 0.34) * 10, (0.95 - q) * 8), 0, 1) * 0.75;
+      if (al > 0) { put(ball(cur), LX + (NX - LX) * s, LY + (NY - LY) * s + up * 0.6, 1 - 0.18 * s, 0, al); put(ball(nxt), NX + (LX - NX) * s, NY + (LY - NY) * s - up, 0.82 + 0.18 * s, 0, al); }
+      if (q > 0.28 && q < 0.5) { g.globalAlpha = 1 - (q - 0.28) / 0.22; g.strokeStyle = '#FF5FA2'; g.lineWidth = 4 * k; g.beginPath(); g.arc(NX, NY, R * 1.28 + (q - 0.28) * 90 * k, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      A.emoji('👆', NX + 9, NY + 20 + (q < 0.28 ? (1 - q / 0.28) * 16 : 0), 44 * k * (q > 0.26 && q < 0.36 ? 0.84 : 1), { alpha: clamp(Math.min(q * 9, (0.8 - q) * 9), 0, 1) });
+    } else { // a shot off the wall: the whole way, and a flash where it turns
+      const m = clamp((q - 0.1) / 0.35, 0, 1), a = Math.PI / 2 + (show.a - Math.PI / 2) * m * m * (3 - 2 * m);
+      if (q > 0.08 && q < 0.85) drawAim(a, 0.9, m >= 1 ? 'all' : 'line');
+      if (m >= 1 && q < 0.85) { const p = trace(G, S.b, (LX - X0) / R, (LY - Y0) / R, show.a).pts[1], u = (q - 0.45) / 0.4, x = X0 + p[0] * R + (p[0] < N ? -R : R) * 0.9, y = Y0 + p[1] * R; g.globalAlpha = clamp(1 - u, 0, 1); g.fillStyle = '#FFE27A'; for (let i = 0; i < 7; i++) { const b = (p[0] < N ? -Math.PI / 2 : Math.PI / 2) + i / 6 * Math.PI, d = (10 + 26 * Math.min(1, u * 2)) * k; g.beginPath(); g.arc(x + Math.cos(b) * d, y + Math.sin(b) * d, 4 * k * (1 - u * 0.6), 0, 7); g.fill(); } g.globalAlpha = 1; }
+      handAt(a, q);
+    }
   }
   A.start();
   Y0 = A.top + 18; ahead = start();
@@ -481,30 +525,33 @@ const ballHtml = (c, e, cls, el = 'i') => `<${el} class="bb-ball ${cls}" style="
 
 export const BUBBLES = {
   id: 'bubbles', emoji: '🫧', open: true, energy: 8, great: 24,
-  target: { easy: 1700, normal: 2350, hard: 3300 }, heart: { easy: 1450, normal: 2000, hard: 2800 },
+  target: { easy: 2050, normal: 2950, hard: 3600 }, heart: { easy: 1450, normal: 2000, hard: 2800 },
   needs: (ctx) => [...COLOURS.map((_, v) => ballPic(v)), CLEAR, ...COLOURS.map((_, v) => inside(ctx.skin, v)), ...FRIENDS.map((_, i) => friendPic(i)), 'img/run/pad-leaf.webp', 'img/run/pad-cloud.webp', 'img/run/tali.webp', '💖', '✨', ...visitPics(ctx.skin)].filter(Boolean),
   card: (me, skin) => `<i class="gbb-sky"></i>${[['blue', 1], ['pink', 0], ['yellow', 3], ['green', 2], ['violet', 4], ['orange', 5]].map(([c, v], i) => ballHtml(c, inside(skin, v), 'gbb b' + i)).join('')}<i class="gbb-pal">${tag(friendPic(1))}${CLEAR ? `<img src="${CLEAR}" alt="" draggable="false">` : ''}</i>`,
-  demo: (me, skin) => `<span class="bd-line"></span>${[['blue', 1], ['yellow', 3], ['pink', 0], ['pink', 0], ['green', 2], ['green', 2], ['yellow', 3]].map(([c, v], i) => ballHtml(c, inside(skin, v), 'bd-b q' + i, 'span')).join('')}<span class="bd-pal"><b>${tag(friendPic(1))}</b>${CLEAR ? `<img class="bd-clear" src="${CLEAR}" alt="" draggable="false">` : ''}<img class="bd-cloud" src="img/run/pad-cloud.webp" alt="" draggable="false"></span>${ballHtml('pink', inside(skin, 0), 'bd-b bd-shot', 'span')}<span class="bd-me">${me}</span><span class="gd-hand">👆</span>`,
+  // the hand changes the two bubbles over, because the first one fits nowhere, then it aims and lets go
+  demo: (me, skin) => `<span class="bd-next"></span><span class="bd-line"></span>${[['blue', 1], ['yellow', 3], ['pink', 0], ['pink', 0], ['green', 2], ['green', 2], ['yellow', 3]].map(([c, v], i) => ballHtml(c, inside(skin, v), 'bd-b q' + i, 'span')).join('')}<span class="bd-pal"><b>${tag(friendPic(1))}</b>${CLEAR ? `<img class="bd-clear" src="${CLEAR}" alt="" draggable="false">` : ''}<img class="bd-cloud" src="img/run/pad-cloud.webp" alt="" draggable="false"></span>${ballHtml('green', inside(skin, 2), 'bd-b bd-old', 'span')}${ballHtml('pink', inside(skin, 0), 'bd-b bd-shot', 'span')}<span class="bd-me">${me}</span><span class="gd-hand">👆</span>`,
   css: `
 .bb-ball { background: center / 100% 100% no-repeat; } .bb-ball .em { position: absolute; left: 25%; top: 27%; width: 50%; height: 50%; object-fit: contain; }
-.d-bubbles { background: linear-gradient(#8FD0F7, #E4F6FF 72%, #8CCB5C 73%, #79B94C); }
+.d-bubbles { background: linear-gradient(#8FD0F7, #E4F6FF 72%, #8CCB5C 73%, #79B94C); } .d-bubbles > span { animation-duration: 5.4s; }
 .d-bubbles .bd-b, .d-bubbles .bd-pal { width: 27px; height: 27px; }
 .d-bubbles .q0 { left: 39px; top: 5px; } .d-bubbles .q1 { left: 66px; top: 5px; } .d-bubbles .q2 { left: 120px; top: 5px; animation-name: bdPop; } .d-bubbles .q3 { left: 147px; top: 5px; animation-name: bdPop; animation-delay: .05s; } .d-bubbles .q4 { left: 174px; top: 5px; } .d-bubbles .q5 { left: 53px; top: 28px; } .d-bubbles .q6 { left: 80px; top: 28px; }
 .d-bubbles .bd-pal { left: 93px; top: 5px; animation-name: bdPal; z-index: 2; } .bd-pal b { position: absolute; inset: 3px; z-index: 1; animation: bdWave .5s ease-in-out infinite alternate; } .bd-pal b .em { display: block; width: 100%; height: 100%; object-fit: contain; }
-.bd-pal img.bd-clear { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; animation: bdBurst 3.6s infinite; } .bd-pal img.bd-cloud { position: absolute; left: -7px; top: 19px; width: 41px; animation: bdCloud 3.6s infinite; }
-.d-bubbles .bd-shot { left: 107px; top: 48px; z-index: 3; animation-name: bdShot; animation-timing-function: linear; }
+.bd-pal img.bd-clear { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; animation: bdBurst 5.4s infinite; } .bd-pal img.bd-cloud { position: absolute; left: -7px; top: 19px; width: 41px; animation: bdCloud 5.4s infinite; }
+.d-bubbles .bd-shot, .d-bubbles .bd-old { left: 107px; top: 48px; z-index: 3; animation-name: bdShot; animation-timing-function: linear; } .d-bubbles .bd-old { z-index: 2; animation-name: bdOld; }
+.d-bubbles .bd-next { left: 143px; top: 76px; width: 33px; height: 33px; border-radius: 50%; background: #ffffffa0; box-shadow: 0 0 0 2px #7A5AA866; }
 .d-bubbles .bd-me { left: 98px; top: 66px; z-index: 1; animation-name: bdMe; } .bd-me .gd-lucky { width: 46px; }
 .d-bubbles .bd-line { left: 122px; top: 58px; width: 44px; height: 5px; background: radial-gradient(circle, #FF6FB0 1.9px, #fff 2.3px, #fff0 2.9px) 0 50% / 9px 5px; transform-origin: 0 50%; rotate: -52deg; animation-name: bdLine; }
-.d-bubbles .gd-hand { left: 170px; top: 60px; animation-name: bdHand; }
-@keyframes bdHand { 0%, 4% { left: 176px; top: 66px; opacity: 1; scale: 1; } 9% { scale: .84; } 24% { left: 152px; top: 40px; opacity: 1; scale: .84; } 28% { left: 152px; top: 40px; scale: 1; opacity: 1; } 36%, 94% { left: 176px; top: 66px; opacity: 0; scale: 1; } 100% { left: 176px; top: 66px; opacity: 1; } }
-@keyframes bdLine { 0%, 8% { opacity: 0; rotate: -24deg; } 11% { opacity: 1; rotate: -26deg; } 24%, 27% { opacity: 1; rotate: -52deg; } 29%, 100% { opacity: 0; rotate: -52deg; } }
-@keyframes bdShot { 0%, 27% { left: 107px; top: 48px; opacity: 1; scale: 1; } 34% { left: 134px; top: 28px; opacity: 1; scale: 1; } 37% { left: 134px; top: 28px; opacity: 0; scale: 1.5; } 38%, 86% { left: 107px; top: 48px; opacity: 0; scale: .3; } 94%, 100% { left: 107px; top: 48px; opacity: 1; scale: 1; } }
-@keyframes bdPop { 0%, 36% { opacity: 1; scale: 1; } 41%, 90% { opacity: 0; scale: 1.5; } 91% { opacity: 0; scale: .6; } 98%, 100% { opacity: 1; scale: 1; } }
-@keyframes bdPal { 0%, 42% { left: 93px; top: 5px; scale: 1; opacity: 1; } 72%, 89% { left: 52px; top: 74px; scale: 1.25; opacity: 1; } 93% { left: 52px; top: 74px; scale: 1.25; opacity: 0; } 94% { left: 93px; top: 5px; scale: 1; opacity: 0; } 98%, 100% { left: 93px; top: 5px; opacity: 1; } }
-@keyframes bdBurst { 0%, 40% { opacity: 1; scale: 1; } 44%, 93% { opacity: 0; scale: 1.5; } 94%, 100% { opacity: 1; scale: 1; } }
-@keyframes bdCloud { 0%, 42% { opacity: 0; } 47%, 70% { opacity: 1; } 74%, 100% { opacity: 0; } }
+.d-bubbles .gd-hand { left: 160px; top: 90px; animation-name: bdHand; }
+@keyframes bdHand { 0%, 4% { left: 160px; top: 90px; opacity: 1; scale: 1; } 8% { left: 160px; top: 90px; scale: .82; } 12%, 18% { left: 160px; top: 90px; scale: 1; } 26% { left: 176px; top: 66px; opacity: 1; scale: 1; } 30% { left: 176px; top: 66px; scale: .84; } 40% { left: 152px; top: 40px; opacity: 1; scale: .84; } 43% { left: 152px; top: 40px; scale: 1; opacity: 1; } 48% { left: 152px; top: 40px; opacity: 0; } 94% { left: 160px; top: 90px; opacity: 0; scale: 1; } 100% { left: 160px; top: 90px; opacity: 1; } }
+@keyframes bdLine { 0%, 29% { opacity: 0; rotate: -24deg; } 31% { opacity: 1; rotate: -26deg; } 40%, 42% { opacity: 1; rotate: -52deg; } 43.5%, 100% { opacity: 0; rotate: -52deg; } }
+@keyframes bdShot { 0%, 9% { left: 146px; top: 79px; opacity: 1; scale: .82; } 14% { left: 132px; top: 46px; scale: .95; } 18%, 42% { left: 107px; top: 48px; opacity: 1; scale: 1; } 46.5% { left: 134px; top: 28px; opacity: 1; scale: 1; } 48.5% { left: 134px; top: 28px; opacity: 0; scale: 1.5; } 49%, 92% { left: 146px; top: 79px; opacity: 0; scale: .3; } 98%, 100% { left: 146px; top: 79px; opacity: 1; scale: .82; } }
+@keyframes bdOld { 0%, 9% { left: 107px; top: 48px; opacity: 1; scale: 1; } 14% { left: 124px; top: 68px; scale: .9; } 18%, 90% { left: 146px; top: 79px; opacity: 1; scale: .82; } 93% { left: 146px; top: 79px; opacity: 0; scale: .6; } 94% { left: 107px; top: 48px; opacity: 0; scale: .6; } 99%, 100% { left: 107px; top: 48px; opacity: 1; scale: 1; } }
+@keyframes bdPop { 0%, 48% { opacity: 1; scale: 1; } 51%, 93% { opacity: 0; scale: 1.5; } 94% { opacity: 0; scale: .6; } 99%, 100% { opacity: 1; scale: 1; } }
+@keyframes bdPal { 0%, 52% { left: 93px; top: 5px; scale: 1; opacity: 1; } 72%, 90% { left: 52px; top: 74px; scale: 1.25; opacity: 1; } 93% { left: 52px; top: 74px; scale: 1.25; opacity: 0; } 94% { left: 93px; top: 5px; scale: 1; opacity: 0; } 99%, 100% { left: 93px; top: 5px; opacity: 1; } }
+@keyframes bdBurst { 0%, 50.5% { opacity: 1; scale: 1; } 53.5%, 93% { opacity: 0; scale: 1.5; } 94%, 100% { opacity: 1; scale: 1; } }
+@keyframes bdCloud { 0%, 52% { opacity: 0; } 55%, 71% { opacity: 1; } 74%, 100% { opacity: 0; } }
 @keyframes bdWave { from { rotate: -9deg; } to { rotate: 9deg; } }
-@keyframes bdMe { 0%, 26% { translate: 0 0; } 28% { translate: 0 -5px; } 32%, 100% { translate: 0 0; } }
+@keyframes bdMe { 0%, 8% { translate: 0 0; } 11% { translate: 0 -3px; } 15%, 41.5% { translate: 0 0; } 43% { translate: 0 -5px; } 46%, 100% { translate: 0 0; } }
 .game-item.gb-bubbles { background: linear-gradient(#6FC3F5, #D6F1FF); }
 .gbb-sky { inset: 0; background: radial-gradient(circle at 78% 12%, #FFFBE0, #FFF6C900 38%); }
 .gbb { width: 42px; height: 42px; animation: gbBub 3.4s ease-in-out infinite; } .gbb.b0 { left: 5%; top: 6px; } .gbb.b1 { left: 2%; top: 50px; animation-delay: -.6s; } .gbb.b2 { right: 5%; top: 40px; animation-delay: -1.2s; } .gbb.b3 { left: 27%; top: 78px; animation-delay: -1.8s; } .gbb.b4 { right: 13%; top: 82px; animation-delay: -2.3s; } .gbb.b5 { left: 52%; top: 88px; animation-delay: -2.9s; }

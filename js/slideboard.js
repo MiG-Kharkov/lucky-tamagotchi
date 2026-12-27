@@ -151,6 +151,7 @@ export function board(level, n) {
 }
 
 // ---------- what a board is worth ----------
-// three stars for the shortest way or one swipe more, two up to twice as long, one for any; with a hint two at most
-export const starsFor = (len, moves, hinted) => (moves <= len + 1 ? (hinted ? 2 : 3) : moves <= len * 2 ? 2 : 1);
+// three stars for the shortest way or one swipe more, two up to twice as long, one for any. lamps: the places where he
+// showed her the way: with one two at most, and one when he showed her more than half of it
+export const starsFor = (len, moves, lamps = 0) => (lamps > len / 2 ? 1 : moves <= len + 1 ? (lamps ? 2 : 3) : moves <= len * 2 ? 2 : 1);
 export const WORTH = [0, 35, 65, 100], CLEAN = 20; // clean: in one go, no step back, no hint

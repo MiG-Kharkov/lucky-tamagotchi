@@ -2,7 +2,7 @@
 // changes from place to place follows a rule. One cookie is missing. No DOM here, so that thousands of trays can be tried
 // in plain node (tools/e2e/cookies.mjs does it on every run).
 //
-//   makeGame(level) → six trays: { grid: [9 × { shape, icing, dots }], hole: 0…8, want: the missing cookie,
+//   makeGame(level, step) → six trays: { grid: [9 × { shape, icing, dots }], hole: 0…8, want: the missing cookie,
 //                     rules: [{ f, kind, dir, g }] what changes and how, set: what stays the same all over the tray }
 //   places run 0 1 2 / 3 4 5 / 6 7 8; f is 'shape' | 'icing' | 'dots'
 export const SHAPES = ['round', 'square', 'heart', 'star', 'flower'], ICINGS = ['pink', 'choco', 'mint', 'lemon'], DOTS = [1, 2, 3];
@@ -65,6 +65,13 @@ export function readings(g, hole, list) {
   for (const four of [CORNERS, EDGES]) if (four.includes(hole)) { const o = four.filter((c) => c !== hole).map((c) => g[c]); if (o.every((v) => v === o[0])) say('ring', o[0]); }
   // three of each on the tray
   if (kinds.length === 3) { const few = kinds.filter((k) => seen.filter((v) => v === k).length === 2); if (few.length === 1 && kinds.every((k) => seen.filter((v) => v === k).length <= 3)) say('three of each', few[0]); }
+  // folded along a real diagonal both halves are alike
+  for (const m of [(c) => (c % 3) * 3 + Math.floor(c / 3), (c) => (2 - c % 3) * 3 + 2 - Math.floor(c / 3)]) if (m(hole) !== hole && g.every((v, c) => c === hole || m(c) === hole || v === g[m(c)])) say('mirror', g[m(hole)]);
+  // read like beads on a string, row by row (or there and back): every fourth is alike
+  for (const s of [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 5, 4, 3, 6, 7, 8]]) {
+    const h = s.indexOf(hole), a = g[s[h - 4]], b = g[s[h + 4]];
+    if (s.every((c, i) => i > 4 || i === h || i + 4 === h || g[c] === g[s[i + 4]]) && (a === undefined || b === undefined || a === b)) say('beads', a ?? b);
+  }
   return out;
 }
 
@@ -83,12 +90,12 @@ function together(t) {
 export const good = (t) => FEATURES.every((f) => { const r = readings(t.grid.map((c) => c[f]), t.hole, VALUES[f]); return r.length > 0 && r.every(([, v]) => v === t.want[f]); }) && together(t);
 
 // ---------- the six trays of a game ----------
-// What each tray is made of, from plain to hard; the first one is plain to see. A word is a rule and what it may be about:
-// any thing, or only the sprinkles
+// What each tray is made of, from plain to hard; a game takes six of the ten in a row, starting further on with every
+// step (0…4). On Easy there are only six, the same for every jar. A word is a rule and what it may be about: any thing, or only the sprinkles
 const PLAN = {
-  easy: [['same'], ['same|step'], ['once'], ['check|once'], ['twins|once'], ['ring|once|twins']],
-  normal: [['same', 'same'], ['once', 'same|step'], ['once', 'once'], ['check|ring', 'once'], ['twins', 'once|same'], ['sum', 'once']],
-  hard: [['same', 'same', 'once'], ['once', 'once', 'same'], ['once', 'twins', 'step|same'], ['sum', 'once', 'same'], ['ring|twins', 'once', 'once'], ['sum', 'once', 'once|twins']],
+  easy: [['same'], ['same|step'], ['once|check'], ['twins|once'], ['once', 'same'], ['check|ring', 'same|step']], // it stays easy
+  normal: [['same', 'same'], ['once', 'same|step'], ['once', 'once'], ['check|ring', 'once'], ['twins', 'once|same'], ['sum', 'once'], ['twins', 'ring|once'], ['once', 'once', 'same'], ['sum', 'twins'], ['once', 'twins', 'step|same']],
+  hard: [['same', 'same', 'once'], ['once', 'once', 'same'], ['once', 'twins', 'step|same'], ['sum', 'once', 'same'], ['ring|twins', 'once', 'once'], ['sum', 'once', 'once|twins'], ['ring', 'twins', 'once'], ['sum', 'twins', 'once'], ['sum', 'ring', 'once|twins'], ['sum', 'twins', 'ring|twins']],
 };
 const ONLY_DOTS = { step: 1, sum: 1 };
 
@@ -117,9 +124,10 @@ export function makeTray(kinds, R = Math.random, before = null) {
   }
   throw new Error('no tray for ' + kinds.join());
 }
-export function makeGame(level, R = Math.random) {
+export function makeGame(level, step = 0, R = Math.random) {
   const out = [];
-  for (const kinds of PLAN[level] || PLAN.normal) out.push(makeTray(kinds, R, out.at(-1)));
+  const all = PLAN[level] || PLAN.normal, from = Math.min(step, all.length - 6);
+  for (const kinds of all.slice(from, from + 6)) out.push(makeTray(kinds, R, out.at(-1)));
   return out;
 }
 

@@ -1,6 +1,6 @@
 // The eight games Lucky plays with Tali, each played to the end the way a child would: with a finger, by what is seen.
 // The same games without looking (hammering the button) may not bring the third star.
-//   node together.mjs [fetch hide football tug dance dig race photo corner mash rush snap dance2 tug2 card steps leave]   PICS=1 pictures,
+//   node together.mjs [fetch hide football tug dance dig race photo corner mash rush snap dance2 tug2 card known gold more closing tap leave]   PICS=1 pictures,
 //   BROWSER=webkit, DEVICE=se
 import { few, phone, setup, sleep, idle, shot, report } from './lib.mjs';
 const R = report('together'), PICS = process.env.PICS;
@@ -21,6 +21,8 @@ const fling = (p, dx, dy, ms) => p.evaluate(([X, Y, T]) => {
   for (let i = 1; i <= 8; i++) { while (performance.now() < t0 + (T * i) / 8); o('pointermove', i / 8); }
   o('pointerup', 1);
 }, [dx, dy, ms]);
+// a throw into the ring: the ball lies on the line the finger drew, as far as it was quick (a gliding ring goes on meanwhile)
+const aim = (p, T = 150) => p.evaluate((ms) => { const { x, far, at } = window.game.tg.ring, b = document.querySelector('.tg-ball').getBoundingClientRect(), v = far < 0.966 ? (far - 0.35) / 0.56 : 1.1 + (far - 0.966) / 0.3, up = (far * 16 + 0.96) * innerHeight / 100, fly = 620 + far * 420; let t = ms, dx = 0; for (let i = 0; i < 4; i++) { dx = (at(t + fly) / 100) * innerWidth - (b.left + b.width / 2); t = 150 * Math.hypot(1, dx / up) / v; } return [(dx / up) * 150, -150, t, x, far]; }, T);
 // all of Lucky is on the screen (his ears, not the empty edge of his box)
 const whole = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#lucky .r-ear-l, #lucky .r-ear-r, #lucky .r-body')].map((e) => e.getBoundingClientRect()); return Math.min(...r.map((q) => q.left)) >= -2 && Math.max(...r.map((q) => q.right)) <= innerWidth + 2; });
 const ready = (p) => until(p, () => !!document.querySelector('.tg-touch') && !!document.querySelector('.tg-ball'));
@@ -28,16 +30,16 @@ const tapPad = (p) => p.evaluate(() => { document.querySelector('.tg-btn')?.disp
 const BOT = {
   async fetch(p) {
     const seen = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       if (!await ready(p)) return;
       await sleep(900);
-      const q = await p.evaluate(() => { const c = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, r: r.right, z: r.width }; }, a = c('.tg-ring'), b = c('.tg-ball'), at = document.elementsFromPoint(a.x, a.y).map((e) => e.closest('.lucky, .dog') && 1); return { a, b, w: innerWidth, dog: c('.dog-body').x > innerWidth / 2 ? 1 : -1, lucky: c('#lucky').x > innerWidth / 2 ? 1 : -1, hid: at.includes(1), far: parseFloat(document.querySelector('.tg-ring').style.width) }; });
+      const q = await p.evaluate(() => { const c = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, r: r.right, z: r.width }; }, a = c('.tg-ring'), at = document.elementsFromPoint(a.x, a.y).map((e) => e.closest('.lucky, .dog') && 1); return { a, w: innerWidth, dog: c('.dog-body').x > innerWidth / 2 ? 1 : -1, lucky: c('#lucky').x > innerWidth / 2 ? 1 : -1, hid: at.includes(1), hand: !!document.querySelector('.tg-hand') }; });
       if (PICS) await shot(p, 'tg-fetch' + i);
       seen.push(`${q.dog > 0 ? 'right' : 'left'} ${Math.round(q.a.x / q.w * 100)}%`);
       R.ok(q.a.l >= 0 && q.a.r <= q.w && !q.hid && q.dog === -q.lucky, `fetch: the ring is in sight, Lucky and Tali on two sides (${seen.at(-1)})`);
-      // the way: 46% of the width across for 45°; how far: from the size of the ring
-      const lean = ((q.a.x - q.b.x) / q.w * 100) / 46, unit = Math.min(q.w * 0.33, 165) * 1.5, far = (1 - q.far / unit) * 2, v = (far - 0.35) / 0.56;
-      if (i === 1) await fling(p, 0, -150, 110); else await fling(p, lean * 150, -150, Math.hypot(lean * 150, 150) / v); // the second one straight up: past the ring
+      if (i < 2) R.ok(q.hand === !i && await has(p, '.tg-how.pill') === !!i, `fetch: ${i ? 'she has done it: no hand any more, and the card is folded' : 'the first time a hand shows it, and the card is open'}`);
+      const [dx, dy, ms, , far] = await aim(p);
+      if (i === 1) await fling(p, 0, -150, 110); else await fling(p, dx, dy, ms); // the second one straight up: past the ring
       await sleep(620 + far * 420 + 400); if (i !== 1) await until(p, () => !!document.querySelector('.tg-ring.hit'), null, 1500); if (PICS) await shot(p, 'tg-fetch' + i + 'b');
       R.ok(await has(p, '.tg-ring.hit') === (i !== 1), `fetch: ${i === 1 ? 'straight up goes past the ring' : 'aimed at the ring, it lands there'}`);
     }
@@ -84,18 +86,18 @@ const BOT = {
     R.ok(land.length === 5 && land.every((x, i) => (i === 2 ? x > 32 && !score[i] : Math.abs(x) >= 23 && Math.abs(x) <= 27 && x > 0 === [0, 1, 0, 1, 0][i] > 0)), `football: 27° is a corner, 45° goes wide (${land.join(' ')}; the posts at ±28)`);
   },
   async tug(p) {
-    let k = 0, all = true;
-    await p.evaluate(() => { window.pulls = 0; });
+    let k = 0, all = true, plain = true;
     while (!await over(p) && k++ < 900) {
-      const s = await p.evaluate(() => { const b = document.querySelector('.tg-tug'); return b && { now: b.classList.contains('now'), pant: !!document.querySelector('.dog-body.tgPant') }; });
-      if (!s) break;
-      if (s.now) { all &&= s.pant; await tapPad(p); if (k > 8 && PICS && !p.a) { p.a = 1; await shot(p, 'tg-tug-now'); } await sleep(190); } else { if (!p.b && k > 30) { p.b = 1; if (PICS) await shot(p, 'tg-tug-wait'); R.ok(await whole(p), 'tug: all of Lucky is on the screen'); } await sleep(40); }
+      const s = await p.evaluate(() => { const b = document.querySelector('.tg-tug'), g = window.game.tg; return b && g?.won && { now: g.now, lit: b.classList.contains('now'), plain: b.classList.contains('plain'), won: g.won.length, on: g.on, pant: !!document.querySelector('.dog-body.tgPant') }; });
+      if (!s) { if (k > 60) break; await sleep(60); continue; }
+      if (s.on) { if (s.won) plain &&= s.plain && !s.lit; else all &&= !s.plain && s.lit === s.pant; }
+      if (s.now) { await tapPad(p); if (k > 8 && PICS && !p.a) { p.a = 1; await shot(p, 'tg-tug-now'); } await sleep(190); } else { if (!p.b && k > 30) { p.b = 1; if (PICS) await shot(p, 'tg-tug-wait'); R.ok(await whole(p), 'tug: all of Lucky is on the screen'); } await sleep(40); }
     }
-    R.ok(all, 'tug: the button and his breath say the same');
+    R.ok(all, 'tug: in her first bout the button and his breath say the same'); R.ok(plain, 'tug: once she has won one, the button is only a button');
     const won = await p.evaluate(() => window.game.tg.won); R.ok(won.filter(Boolean).length === 2, `tug: pulled in his breaths, won ${won.map(Number).join(' ')}`);
     await sleep(900); if (PICS) await shot(p, 'tg-tug-end');
   },
-  async mash(p) { while (await has(p, '.tg-tug') || !await p.evaluate(() => window.game.tg?.won)) { await tapPad(p); await sleep(120); } const won = await p.evaluate(() => window.game.tg.won); R.ok(won.filter(Boolean).length < 2, `tug: hammering all the time does not win (${won.map(Number).join(' ')})`); },
+  async mash(p) { while (await has(p, '.tg-tug') || !await p.evaluate(() => !!window.game.tg?.won)) { await tapPad(p); await sleep(120); } const won = await p.evaluate(() => window.game.tg.won); R.ok(won.filter(Boolean).length < 2, `tug: hammering all the time does not win (${won.map(Number).join(' ')})`); },
   // the song goes on by itself: the bot taps the pads a little off the beat, like a good player (tools/e2e/dance.mjs has the rest)
   async dance(p, step = 1) {
     if (!await until(p, () => window.game.tg?.kind === 'dance')) return R.ok(false, 'dance: no song');
@@ -201,22 +203,114 @@ async function card() {
   await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true;" }); await idle(p, 6);
   await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
   const step = () => p.evaluate(() => JSON.stringify([window.game.S().games.tg.fetch, window.game.S().games.best.tg_fetch]));
-  // three throws past the ring, and she is not quick with the card
-  const weak = async () => { for (let i = 0; i < 3; i++) { if (!await ready(p)) return; await sleep(700); await fling(p, 0, -60, 700); await until(p, () => !document.querySelector('.tg-touch'), null, 2000); } await until(p, () => false, null, 12000); await sleep(1000); };
+  // five throws past the ring, and she is not quick with the card
+  const weak = async () => { for (let i = 0; i < 5; i++) { if (!await ready(p)) return; await sleep(700); await fling(p, 0, -60, 700); await until(p, () => !document.querySelector('.tg-touch'), null, 2000); } await until(p, () => false, null, 12000); await sleep(1000); };
   await p.evaluate(() => { window.game.tali.wait(600e3); window.game.S().games.best.tg_fetch = 3; window.game.together('fetch'); }); await weak();
   R.ok(await step() === '[{"step":2,"weak":1},3]', `card: an old save with three stars plays step two, one weak play changes nothing ${await step()}`);
   await p.evaluate(() => { window.game.S().dog.stayUntil = Date.now() - 1; }); await sleep(3500);
   R.ok(await has(p, '.tg-end') && await has(p, '.dog-body') && await p.evaluate(() => window.game.now().mode === 'together'), 'card: his time is up, but he waits with her and the card stays');
   const a = await box(p, '.tg-end .g-again'); await p.mouse.click(a.x, a.y); await sleep(500);
   R.ok(!await has(p, '.tg-end') && await has(p, '.tg-layer:not(.tg-out)'), 'card: Again! starts it once more'); await weak();
-  R.ok(await step() === '[{"step":1,"weak":0,"eased":1},3]', `card: two weak plays: a step back, the stars stay ${await step()}`);
+  R.ok(await step() === '[{"step":1,"weak":0,"top":2},3]', `card: two weak plays: a step back, the stars and the medal stay ${await step()}`);
   const d = await box(p, '.tg-end .g-done'); await p.mouse.click(d.x, d.y); await sleep(1500);
-  await p.evaluate(() => { const S = window.game.S(); S.games.best.tg_dance = 3; S.games.best.tg_tug = 3; S.games.tg.tug = { step: 3, weak: 0 }; S.games.best.tg_dig = 1; });
+  await p.evaluate(() => { const S = window.game.S(); S.games.best.tg_dance = 3; S.games.best.tg_tug = 3; S.games.tg.tug = { step: 3, weak: 0, rec: 14.52 }; S.games.best.tg_dig = 1; });
   await idle(p); await p.evaluate(() => document.querySelector('.act[data-id="tali"]').click()); await sleep(600); await p.evaluate(() => document.querySelector('[data-id="together"]').click()); await sleep(700); if (PICS) await shot(p, 'tg-list');
-  const list = await p.evaluate(() => [...document.querySelectorAll('.game-item')].map((e) => `${e.dataset.id} ${e.querySelector('.gi-best')?.textContent || '–'} ${e.querySelector('.gi-eased')?.textContent || ''}`));
-  R.ok(list.some((x) => /^fetch .*easier/.test(x)) && list.filter((x) => /–/.test(x)).length === 4, `card: the list ${list.join(' | ')}`);
+  const list = await p.evaluate(() => [...document.querySelectorAll('.game-item')].map((e) => `${e.dataset.id} ${e.querySelector('.gi-best')?.innerText.replace(/\s+/g, ' ') || '–'} ${e.querySelector('.gi-eased')?.textContent || ''}`));
+  R.ok(list.some((x) => /^fetch 🥈.*easier/u.test(x)) && list.some((x) => /^tug 🥇.*14\.5 s/u.test(x)) && list.filter((x) => /–/.test(x)).length === 4, `card: the list ${list.join(' | ')}`);
   R.ok(!errors.length, `card: no errors ${errors.slice(0, 2)}`); await ctx.close();
 }
-const only = process.argv.slice(2), ids = [...Object.keys(BOT), 'leave', 'card'].filter((k) => !only.length || only.includes(k));
-await few(ids, (k) => (k === 'card' ? card() : play(k)).catch((e) => R.ok(false, `${k}: ${e.message.split('\n')[0]}`)));
+// a game she knows: a small sign that opens at a tap and keeps the tap to itself; no hand till she has waited for long
+async function known() {
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true; (S.howSeen ||= []).push('tg_fetch:did');" }); await idle(p, 6);
+  await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
+  await p.evaluate(() => { window.game.tali.wait(600e3); window.game.together('fetch'); }); await ready(p); await sleep(700);
+  const s = await box(p, '.tg-how'), open = () => p.evaluate(() => !document.querySelector('.tg-how').classList.contains('pill')), tap = () => p.touchscreen.tap(s.x, s.y);
+  R.ok(!await open() && !await has(p, '.tg-hand') && Math.round(s.h) === 44 && s.x < 200, `known: a small sign, no hand (${Math.round(s.w)}×${Math.round(s.h)})`);
+  await tap(); await sleep(200); R.ok(await open() && await p.evaluate(() => window.game.tg.hits.length === 0 && !!document.querySelector('.tg-touch')), 'known: a tap opens it, and the game does not feel it'); if (PICS) await shot(p, 'tg-known-open');
+  R.ok(await until(p, () => document.querySelector('.tg-how').classList.contains('pill'), null, 9000), 'known: it folds again by itself');
+  R.ok(await until(p, () => !!document.querySelector('.tg-hand'), null, 16000), 'known: she has waited for long: the hand shows it'); if (PICS) await shot(p, 'tg-known-hand');
+  R.ok(await until(p, () => !document.querySelector('.tg-hand'), null, 16000) && !await until(p, () => !!document.querySelector('.tg-hand'), null, 12000), 'known: three times, once a game');
+  R.ok(!errors.length, `known: no errors ${errors.slice(0, 2)}`); await ctx.close();
+}
+// the last step: the ring glides, and there is a number to beat
+async function gold() {
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true; S.games.best.tg_fetch = 3; S.games.tg = { fetch: { step: 3, weak: 0, rec: 20 } };" }); await idle(p, 6);
+  await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
+  await p.evaluate(() => { window.game.tali.wait(600e3); window.game.together('fetch'); });
+  for (let i = 0; i < 5; i++) {
+    if (!await ready(p)) break; await sleep(700);
+    const x = () => p.evaluate(() => window.game.tg.ring.x), a = await x(); await sleep(500); if (!i) R.ok(Math.abs(await x() - a) > 0.5, 'gold: the ring glides');
+    if (PICS) await shot(p, 'tg-gold' + i); const [dx, dy, ms] = await aim(p); await fling(p, dx, dy, ms); await until(p, () => !document.querySelector('.tg-ball'), null, 9000);
+  }
+  await p.waitForSelector('.tg-end', { timeout: 15000 }); await sleep(800); if (PICS) await shot(p, 'tg-gold-end');
+  const c = await p.evaluate(() => ({ hits: window.game.tg.hits.filter(Boolean).length, points: window.game.tg.points, rec: window.game.S().games.tg.fetch.rec, text: document.querySelector('.tg-rec')?.innerText.replace(/\s+/g, ' ') }));
+  R.ok(c.hits >= 4 && c.points > 20 && c.rec === c.points && c.text.includes(`${c.points} / 100`) && /record/.test(c.text), `gold: her own number is on the card, and kept ${JSON.stringify(c)}`);
+  R.ok(!errors.length, `gold: no errors ${errors.slice(0, 2)}`); await ctx.close();
+}
+// five goals of five on the last step, watching where he walks (a few tries: the browser's clock isn't even)
+async function five(p) {
+  const goals = () => p.evaluate(() => window.game.tg.score.filter(Boolean).length); let n = 0, tries = 0;
+  while (n < 5 && tries++ < 4) {
+    await p.evaluate(() => { document.querySelector('.tg-end')?.remove(); window.game.S().games.tg.football = { step: 3, weak: 0 }; window.game.tali.wait(600e3); window.game.together('football'); });
+    for (let i = 0; i < 5; i++) {
+      if (!await ready(p)) break; await sleep(i ? 100 : 500);
+      const k = await p.evaluate(async () => { const { keeper, mid } = window.game.tg; let q = keeper(); for (let j = 0; j < 200; j++) { await new Promise((r) => { setTimeout(r, 25); }); const w = keeper(), d = w - q; q = w; if (Math.abs(w - mid) > 13 && Math.sign(d) === Math.sign(w - mid)) break; } return keeper() - mid; });
+      await fling(p, k > 0 ? -76 : 76, -150, 80); await until(p, (m) => window.game.tg.score.length > m, i, 3000); n = await goals(); if (n <= i) break;
+    }
+    if (n < 5) { await p.evaluate(() => document.querySelector('.tg-x').click()); await sleep(1200); }
+  }
+  return [n, tries];
+}
+// football, the last step: five of five, and there are more kicks; ✕ leads to the end card with what is hers already
+async function more() {
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true; S.games.best.tg_football = 3; S.games.tg = { football: { step: 3, weak: 0 } };" }); await idle(p, 6);
+  await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
+  const [n, tries] = await five(p);
+  R.ok(n === 5 && await until(p, () => !!document.querySelector('.tg-ball') && !!document.querySelector('.tg-touch'), null, 5000) && !await has(p, '.tg-end'), `more: five of five (try ${tries}), and there is another ball`); if (PICS) await shot(p, 'tg-more');
+  const x = await box(p, '.tg-x'); await p.touchscreen.tap(x.x, x.y); await sleep(900); const s = await p.evaluate(() => ({ stars: document.querySelectorAll('.tg-end .g-stars .on').length, text: document.querySelector('.tg-rec')?.innerText, rec: window.game.S().games.tg.football.rec }));
+  R.ok(s.stars === 3 && s.rec === 5 && /5 in a row/.test(s.text), `more: ✕ brings the end card with her stars ${JSON.stringify(s)}`); if (PICS) await shot(p, 'tg-more-end');
+  R.ok(!errors.length, `more: no errors ${errors.slice(0, 2)}`); await ctx.close();
+}
+// the result is hers from the moment it is settled: ✕ in the closing scene leads to the end card, and everything is counted once
+async function closing() {
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true; S.games.best.tg_football = 3; S.games.tg = { football: { step: 3, weak: 0 } };" }); await idle(p, 6);
+  await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
+  // (their games bring 15 hearts a day at most: here every game has a day of its own)
+  const fresh = async () => { if (await has(p, '.tg-end')) { await p.evaluate(() => document.querySelector('.tg-end .g-done').click()); await sleep(1500); } await p.evaluate(() => { window.game.tali.wait(600e3); window.game.S().today.hearts.dog = 0; }); }, start = async (id) => { await fresh(); await p.evaluate((k) => window.game.together(k), id); }, hearts = () => p.evaluate(() => window.game.S().hearts);
+  const shut = async () => { const x = await box(p, '.tg-x'); await p.touchscreen.tap(x.x, x.y); };
+  // the card, the hearts since `was`, and nothing more of them once the scene's own time is over
+  const count = async (id, was, what) => {
+    const up = await until(p, () => !!document.querySelector('.tg-end'), null, 9000) || await has(p, '.tg-end'); await sleep(500); const one = await hearts(); await sleep(5500);
+    const s = await p.evaluate((k) => { const g = window.game.S().games; return { stars: document.querySelectorAll('.tg-end .g-stars .on').length, best: g.best['tg_' + k], ...g.tg[k] }; }, id), two = await hearts();
+    R.ok(up && s.stars > 0 && one === was + 2 + s.stars && two === one, `closing: ${what}: the card has her stars, the hearts come once (+${one - was}, later +${two - was}) ${JSON.stringify(s)}`); return s;
+  };
+  const throws = async () => { for (let i = 0; i < 5; i++) { if (!await ready(p)) return; await sleep(700); const [dx, dy, ms] = await aim(p); await fling(p, dx, dy, ms); await until(p, (k) => window.game.tg.hits.length > k, i, 6000); } };
+  let was = await hearts(), s; await start('fetch'); await throws(); await sleep(250); await shut(); s = await count('fetch', was, '✕ after the last throw');
+  R.ok(s.stars === 3 && s.step === 2 && s.best === 3, 'closing: three stars are one step up, not two');
+  was = await hearts(); await start('fetch'); await throws(); s = await count('fetch', was, 'a game that ends by itself'); R.ok(s.step === (s.stars === 3 ? 3 : 2), 'closing: and one step again');
+  was = await hearts(); await start('race'); await BOT.race(p); await shut(); s = await count('race', was, '✕ in the race after the finish'); R.ok(s.best === s.stars && s.step === (s.stars === 3 ? 2 : 1), 'closing: the race is hers');
+  let n; was = await hearts(); await fresh(); [n] = await five(p); await shut();
+  s = await count('football', was, '✕ right after five of five'); R.ok(n === 5 && s.stars === 3 && s.rec === 5 && s.step === 3 && !s.weak, 'closing: football keeps the stars and the number');
+  R.ok(!errors.length, `closing: no errors ${errors.slice(0, 2)}`); await ctx.close();
+}
+// hide and seek: she only looks and never taps: once in her life a hand taps the bushes in sight, all of them, so it doesn't say which
+async function tap() {
+  const { page: p, errors, ctx } = await phone({ device: process.env.DEVICE || 'i15app' });
+  await setup(p, { level: 36, js: "S.locSeen=['garden']; S.badgesSeeded=true; S.badges=[]; S.dog.met=true;" }); await idle(p, 6);
+  await p.evaluate(() => { window.game.mind.wait(600e3); window.game.dog(); }); await sleep(2400);
+  await p.evaluate(() => { window.game.tali.wait(600e3); window.game.together('hide'); });
+  await until(p, () => window.game.tg?.on); const go = Date.now();
+  const at = new Set(); 
+  while (Date.now() - go < 60000 && at.size < 2) { const h = await box(p, '.tg-hand'); if (h) { at.add(Math.round(h.x / 40)); if (PICS && !p.a) { p.a = 1; await sleep(300); await shot(p, 'tg-hide-tap'); } } await sleep(60); }
+  R.ok(at.size > 1, `tap: the hand goes over the bushes in sight (${[...at].join(' ')}, after ${Math.round((Date.now() - go) / 1000)} s)`);
+  R.ok(await p.evaluate(() => window.game.S().howSeen.includes('tg_hide:tap')), 'tap: once in her life');
+  R.ok(!errors.length, `tap: no errors ${errors.slice(0, 2)}`); await ctx.close();
+}
+const EXTRA = { card, known, gold, more, closing, tap };
+const only = process.argv.slice(2), ids = [...Object.keys(BOT), 'leave', ...Object.keys(EXTRA)].filter((k) => !only.length || only.includes(k));
+await few(ids, (k) => (EXTRA[k] ? EXTRA[k]() : play(k)).catch((e) => R.ok(false, `${k}: ${e.message.split('\n')[0]}`)));
 await R.end();

@@ -158,6 +158,7 @@ export const sfx = {
   sparkle: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.12, { delay: i * 0.06, vol: 0.06 })),
   levelup: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.18, { delay: i * 0.11, type: 'triangle' })),
   bark: () => { tone(700, 0.09, { type: 'sawtooth', vol: 0.05, slide: 0.6 }); tone(760, 0.09, { type: 'sawtooth', vol: 0.05, slide: 0.6, delay: 0.16 }); },
+  yip: () => tone(760, 0.07, { type: 'triangle', vol: 0.09, slide: 1.35 }),
   croak: () => { tone(160, 0.12, { type: 'square', vol: 0.05, slide: 1.4 }); tone(150, 0.14, { type: 'square', vol: 0.05, slide: 1.5, delay: 0.18 }); },
   catch: () => tone(880, 0.09, { slide: 1.3, vol: 0.07 }),
   note: (f) => tone(f, 0.32, { type: 'triangle', vol: 0.11 }),
@@ -172,6 +173,8 @@ export const sfx = {
   rain: () => { for (let i = 0; i < 14; i++) noise(0.05, { vol: 0.05, delay: i * 0.09 + Math.random() * 0.05, freq: 2500 + Math.random() * 2500, q: 3 }); },
   splash: () => { noise(0.45, { vol: 0.12, freq: 1800, to: 500, q: 0.8 }); tone(300, 0.2, { vol: 0.04, slide: 0.5, delay: 0.03 }); },
   shake: () => { for (let i = 0; i < 7; i++) noise(0.06, { vol: 0.07, delay: i * 0.08, freq: 3000, q: 1.5 }); },
+  dig: () => noise(0.12, { vol: 0.05, type: 'lowpass', freq: 520 + Math.random() * 420, to: 240 }), // earth that crumbles
+  clink: () => { tone(1900 + Math.random() * 300, 0.09, { type: 'triangle', vol: 0.045, slide: 0.8 }); noise(0.03, { vol: 0.05, freq: 2600, q: 1.2 }); }, // a finger on a stone
   dryer: () => noise(0.32, { vol: 0.045, freq: 700, to: 950, q: 0.7 }),
   whoosh: () => noise(0.4, { vol: 0.09, freq: 400, to: 2400, q: 2 }),
   sniff: () => [0, 0.16, 0.32].forEach((d) => noise(0.09, { vol: 0.06, delay: d, type: 'highpass', freq: 2500 })),

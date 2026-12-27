@@ -1,6 +1,6 @@
 // Bubble Rescue: a finger that aims and lets go plays it to the end card; three of a colour pop, friends come down and
 // sit, the board is empty after its end; swapping, calling off, a pause, leaving in the middle, small screens, the
-// season; and in plain node: a shot always finds its place, every board can be won.
+// season; what she is shown, once (the hand, the swap, the wall); and in plain node: a shot always finds its place, every board can be won.
 //   node tools/e2e/bubbles.mjs   (BROWSER=webkit)
 import { phone, setup, sleep, shot, idle, tap, report, few, PHONES } from './lib.mjs';
 import { LEVEL, gridOf, trace, settle, board, best, deal, friendsIn } from '../../js/bubbles.js';
@@ -9,8 +9,8 @@ const R = report('bubbles'), pic = async (p, n) => process.env.PICS && shot(p, '
 PHONES.w320 = { ...PHONES.se, viewport: { width: 320, height: 568 } };
 const till = async (f, ms = 15000) => { for (let t = 0; t < ms; t += 100) { const v = await f(); if (v) return v; await sleep(100); } return false; };
 const over = (p) => p.evaluate(() => { const c = document.querySelector('.game-card.over:not([hidden])'); return c && { stars: c.querySelectorAll('.g-stars i.on').length, text: c.querySelector('h2')?.textContent }; });
-async function start(o, level = 'easy') {
-  const { page: p, errors, ctx } = await phone(o); await setup(p, { level: 36, js: `S.settings.gamesPerRound=99; S.pet.energy=100; S.games.level={bubbles:'${level}'};` }); await idle(p);
+async function start(o, level = 'easy', js = '') {
+  const { page: p, errors, ctx } = await phone(o); await setup(p, { level: 36, js: `S.settings.gamesPerRound=99; S.pet.energy=100; S.games.level={bubbles:'${level}'}; ${js}` }); await idle(p);
   await p.evaluate(() => window.game.game('bubbles')); await sleep(400); await p.evaluate(() => document.querySelector('.g-start').scrollIntoView({ block: 'center' })); await tap(p, '.g-start');
   R.ok(await till(() => p.evaluate(() => window.game.arcade?.()?.kind === 'bubbles' && window.game.arcade().mode === 'play')), `${level}: it starts`);
   return { p, errors, ctx };
@@ -71,6 +71,24 @@ const RUN = {
     R.ok(h && await p.evaluate((b) => { const S = window.game.S(); return window.game.now().mode === 'main' && S.level * 1000 + S.hearts > b; }, h), 'left in the middle: back to Lucky, with hearts for it');
     R.ok(!errors.length, `no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
   },
+  // what she is shown: the hand till her first shot, the swap and the wall once each, one of them a game, never over her finger
+  async shows() {
+    const st = (p) => p.evaluate(() => { const a = window.game.arcade(); return { show: a.show?.kind, tip: !!a.tip, idle: a.idle, knows: (window.game.S().howSeen || []).filter((k) => /^bubbles:/.test(k)).map((k) => k.slice(8)).join() }; });
+    const see = (p, f, ms = 9000) => till(async () => { const s = await st(p); return f(s) && s; }, ms), turbo = (p, n) => p.evaluate((v) => { window.game.arcade().A.turbo = v; }, n);
+    // shoots till the board is one where only this helps
+    const seek = (p, k) => p.evaluate(async (kind) => { const now = () => window.game.arcade(), wait = (ms) => new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 500; i++) { const s = now(); if (s.mode === 'play' && !s.busy && s.cur >= 0 && !s.pops && !s.falls) { const t = s.turn(); if (kind === 'swap' ? t.swap : t.wall !== null) return true; if (s.shots < 4) return false; const b = kind === 'wall' && s.best({ bank: 0 }); if (b?.swap) s.swap(); now().fire(b ? b.a : 0.5 + Math.random() * 2.1); } await wait(40); } return false; }, k);
+    const game = async (level, seen, f) => { const { p, errors, ctx } = await start({}, level, `S.howSeen=${JSON.stringify(seen.map((k) => 'bubbles:' + k))};`); await f(p); R.ok(!errors.length, `shows: no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close(); };
+    await game('easy', [], async (p) => {
+      R.ok(await see(p, (s) => s.tip, 4000), 'shows: the hand aims before her first shot'); await pic(p, 'hand'); await p.evaluate(() => window.game.arcade().fire(1.3)); await sleep(1500); const s = await st(p); R.ok(!s.tip && s.knows === 'aim', `shows: she has shot, it is gone for good (${s.knows})`);
+      await turbo(p, 8); R.ok(await see(p, (q) => q.tip || q.show), 'shows: after a long pause it comes back');
+    });
+    // (a turn where only the wall helps comes in less than half of the games: another one, till it does)
+    for (const [level, kind, seen] of [['normal', 'swap', ['aim']], ['normal', 'wall', ['aim', 'swap']]]) for (let k = 0; k < 12; k++) { let done = false; await game(level, seen, async (p) => {
+      await turbo(p, 3); if (!await seek(p, kind)) return; done = true; await turbo(p, 3); const s = await see(p, (q) => q.show, 14000); await turbo(p, 1); R.ok(s?.show === kind, `shows: ${kind}, when only that helps (${s?.show})`); await sleep(500); await pic(p, 'show-' + kind);
+      const e = await see(p, (q) => !q.show); if (kind === 'wall') R.ok(e && /wall/.test(e.knows), 'shows: the wall once in her life'); else { R.ok(e && !/swap/.test(e.knows), 'shows: the swap till she does it herself'); await p.evaluate(() => window.game.arcade().swap()); R.ok(/swap/.test((await st(p)).knows), 'shows: she has changed them over: she knows it'); }
+      await seek(p, 'wall'); await turbo(p, 4); await sleep(2600); R.ok(!(await st(p)).show, 'shows: only one in a game');
+    }); if (done) break; if (k === 11) R.ok(false, `shows: no board for ${kind} in twelve games`); }
+  },
   // she shoots on while the last friend floats down: nothing is left to shoot, and the game goes on to its end
   async last() {
     const { p, errors, ctx } = await start({}, 'easy');
@@ -94,6 +112,8 @@ const RUN = {
       const { p, errors, ctx } = await start({ device }, 'hard'); await pic(p, device);
       const s = await p.evaluate(() => { const a = window.game.arcade(), on = [...a.S.b].map((v, i) => (v >= 0 ? a.at(i) : null)).filter(Boolean); return { side: Math.min(...on.map((q) => q[0])) - a.R, right: innerWidth - Math.max(...on.map((q) => q[0])) - a.R, top: Math.min(...on.map((q) => q[1])) - a.R - a.A.top, room: a.LY - Math.max(...on.map((q) => q[1])), low: innerHeight - a.LY, next: a.NX + a.R < innerWidth && a.NY + a.R < innerHeight }; });
       R.ok(s.side > -1 && s.right > -1 && s.top >= 11 && s.room > 75 && s.low >= 109 && s.next, `${device}: all of it on the screen (${Math.round(s.room)} px between the board and Lucky)`);
+      const line = await p.evaluate(() => { const a = window.game.arcade(), l = Math.min(220 * a.A.k, a.near * 0.75); let least = 1e9; for (let q = 0.3; q < 2.85; q += 0.05) { const t = a.trace(q).pts; let d = 0; for (let i = 1; i < t.length; i++) d += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]) * a.R; least = Math.min(least, d); } return { l: Math.round(l), least: Math.round(least) }; });
+      R.ok(line.l > 40 && line.l < line.least, `${device}: on Hard the line ends before the place where it lands (${line.l} of ${line.least} px at least)`);
       if (device === 'w320') { await p.evaluate(() => { window.__sad = setInterval(() => { const a = window.game.arcade(); if (a.mode === 'play' && !a.busy) a.fire(0.3 + (a.shots * 0.37) % 2.5); }, 30); window.game.arcade().A.turbo = 3; }); const r = await till(() => p.evaluate(() => ['rest', 'won'].includes(window.game.arcade().mode)), 25000); await sleep(400); await pic(p, 'rest'); R.ok(r && await p.evaluate(() => { clearInterval(window.__sad); return window.game.arcade().S.b.every((v) => v < 0); }), 'out of bubbles: the rest hop out, the board is empty'); R.ok(await till(() => p.evaluate(() => window.game.arcade().n === 1 && window.game.arcade().mode === 'play'), 12000), 'and the next board comes'); }
       R.ok(!errors.length, `${device}: no errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
     }

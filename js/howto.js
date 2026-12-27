@@ -4,11 +4,15 @@
 // kind: 'pairs' | 'copy' | 'bigrun' | 'hop' | 'dig'; t: { item, gem } of the season, or Copy Lucky's pads; me: Lucky
 import { tag } from './gamekit.js';
 
+// a rabbit's print, on the back of the memory cards: two long hind feet in front, two small ones behind (a rabbit has no
+// paw pads)
+export const PRINT = '<svg class="print" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor"><ellipse cx="12" cy="14" rx="5.2" ry="11.5" transform="rotate(-7 12 14)"/><ellipse cx="28" cy="14" rx="5.2" ry="11.5" transform="rotate(7 28 14)"/><ellipse cx="15.5" cy="33" rx="3.7" ry="4.6"/><ellipse cx="25" cy="34.5" rx="3.7" ry="4.6"/></g></svg>';
+
 export function cardDemo(kind, t = {}, me = '🐰') {
   let html = '';
   switch (kind) {
     case 'pairs': {
-      const back = '🐾', a = '🥕', b = '🌸';
+      const back = PRINT, a = '🥕', b = '🌸';
       html = [a, b, a, b].map((f, i) => `<span class="gd-card c${i}"><b>${back}</b><b class="face">${f}</b></span>`).join('') + '<span class="gd-hand">👆</span>';
       break;
     }
@@ -25,7 +29,8 @@ export function cardDemo(kind, t = {}, me = '🐰') {
       html = `<span class="gd-a gd-star">⭐</span><span class="gd-cl c0"></span><span class="gd-cl c1"></span><span class="gd-cl c2"></span><span class="gd-a gd-hopper">${me}</span><span class="gd-hand">👆</span>`;
       break;
     case 'dig':
-      html = `<span class="gd-earth"></span><span class="gd-a gd-tun"></span><span class="gd-hole"></span><span class="gd-a gd-car">🥕</span><span class="gd-digme">${me}</span><span class="gd-hand">👆</span>`;
+      // round the stone and through the gem; the onion is left where it is
+      html = `<svg class="gd-tun" viewBox="0 0 240 112" aria-hidden="true"><path class="pit" d="M96 30v.1M196 42v.1M96 120v-14"/><path class="way" d="M96 34C96 50 150 48 150 66S100 88 96 104" pathLength="100"/></svg><span class="gd-stone">🪨</span><span class="gd-onion">🧅</span><span class="gd-a gd-gem">${tag(t.gem || '💎')}</span><span class="gd-a gd-car">🥕</span><span class="gd-digme">${me}</span><span class="gd-hand">👆</span>`;
       break;
     default:
       return '';
@@ -50,16 +55,20 @@ export const HOWTO_CSS = `
 @keyframes gdHop { 0% { left: 34px; bottom: 26px; } 10% { left: 34px; bottom: 50px; } 20%, 24% { left: 34px; bottom: 26px; } 36% { left: 74px; bottom: 82px; } 46%, 50% { left: 102px; bottom: 54px; } 62% { left: 142px; bottom: 100px; } 72%, 76% { left: 170px; bottom: 78px; } 86% { left: 170px; bottom: 96px; } 96%, 100% { left: 170px; bottom: 78px; } }
 @keyframes gdHopHand { 0%, 22% { left: 40px; } 42%, 50% { left: 108px; } 68%, 100% { left: 176px; } }
 @keyframes gdGot { 0%, 82% { opacity: 1; scale: 1; } 88% { opacity: 1; scale: 1.5; } 94%, 100% { opacity: 0; scale: .4; } }
-/* dig: the finger makes a way, the carrot rolls down it */
-.d-dig { background: linear-gradient(#BFE3FA 0 20px, #79C255 20px 27px, #8A5A36 27px, #5A3520); }
-.d-dig .gd-tun { left: 113px; top: 34px; width: 22px; height: 0; border-radius: 12px; background: #2A1710; animation-name: gdTun; }
-.d-dig .gd-hole { left: 100px; bottom: -14px; width: 50px; height: 34px; border-radius: 26px 26px 0 0; background: #2A1710; }
-.d-dig .gd-car { left: 111px; top: 30px; font-size: 21px; animation-name: gdRoll; }
-.d-dig .gd-digme { left: 156px; bottom: -4px; font-size: 27px; }
-.d-dig .gd-hand { left: 118px; top: 40px; animation-name: gdDigHand; }
-@keyframes gdTun { 0%, 8% { height: 24px; } 45%, 100% { height: 66px; } }
-@keyframes gdDigHand { 0%, 8% { top: 42px; opacity: 1; } 45% { top: 84px; opacity: 1; } 56%, 100% { top: 84px; opacity: 0; } }
-@keyframes gdRoll { 0%, 12% { top: 34px; rotate: 0deg; } 50% { top: 62px; rotate: 160deg; } 66% { top: 88px; rotate: 320deg; opacity: 1; } 72%, 96% { top: 88px; opacity: 0; } 100% { top: 34px; opacity: 0; } }
+/* dig: the finger makes a way round the stone, the carrot rolls down it and takes the gem along */
+.d-dig { background: linear-gradient(#BFE3FA 0 12px, #79C255 12px 18px, #8A5A36 18px, #5A3520); }
+.d-dig .gd-tun { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #2A1710; stroke-width: 21; stroke-linecap: round; stroke-linejoin: round; }
+.d-dig .pit { stroke-width: 31; } .d-dig .way { stroke-dasharray: 100 200; stroke-dashoffset: 100; animation: gdWay 4.8s linear infinite; }
+.d-dig > span { animation-duration: 4.8s; }
+.d-dig .gd-stone { left: 84px; top: 60px; font-size: 27px; } .d-dig .gd-onion { left: 186px; top: 31px; font-size: 20px; }
+.d-dig .gd-gem { left: 140px; top: 53px; font-size: 20px; animation-name: gdGemGo; }
+.d-dig .gd-car { left: 86px; top: 20px; font-size: 21px; animation-name: gdRoll; animation-timing-function: linear; }
+.d-dig .gd-digme { left: 34px; bottom: -4px; font-size: 27px; }
+.d-dig .gd-hand { left: 100px; top: 40px; animation-name: gdDigHand; animation-timing-function: linear; }
+@keyframes gdWay { 0%, 6% { stroke-dashoffset: 97; } 44%, 94% { stroke-dashoffset: 0; } 95%, 100% { stroke-dashoffset: 100; } }
+@keyframes gdDigHand { 0%, 6% { left: 100px; top: 36px; opacity: 1; } 15.5% { left: 127px; top: 51px; } 25% { left: 154px; top: 68px; } 34.5% { left: 128px; top: 87px; opacity: 1; } 42% { left: 104px; top: 100px; opacity: .6; } 46% { left: 100px; top: 104px; opacity: 0; } 94% { left: 100px; top: 36px; opacity: 0; } 100% { left: 100px; top: 36px; opacity: 1; } }
+@keyframes gdRoll { 0%, 34% { left: 86px; top: 20px; rotate: 0deg; opacity: 1; } 44% { left: 110px; top: 38px; rotate: 120deg; } 54% { left: 138px; top: 54px; rotate: 250deg; } 65% { left: 114px; top: 76px; rotate: 90deg; } 74% { left: 86px; top: 92px; rotate: -40deg; opacity: 1; } 78%, 94% { left: 86px; top: 96px; opacity: 0; } 95% { left: 86px; top: 20px; rotate: 0deg; opacity: 0; } 100% { left: 86px; top: 20px; opacity: 1; } }
+@keyframes gdGemGo { 0%, 53% { opacity: 1; scale: 1; } 57% { opacity: 1; scale: 1.6; } 62%, 94% { opacity: 0; scale: .5; } 100% { opacity: 1; scale: 1; } }
 /* pairs */
 .d-pairs .gd-card { top: 24px; width: 44px; height: 60px; border-radius: 10px; background: #fff; box-shadow: 0 3px 0 #0001, 0 0 0 2px #E8DDF0; font-size: 26px; }
 .d-pairs .gd-card b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 10px; }

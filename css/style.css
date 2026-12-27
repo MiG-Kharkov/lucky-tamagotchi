@@ -325,9 +325,9 @@ body.covered #app { visibility: hidden; }
   box-shadow: 0 6px 0 #0000001f, var(--shadow); opacity: .6; transition: opacity .12s, transform .12s;
 }
 .pad.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 6px #fff, 0 0 30px var(--c); }
-/* eight pads, for a whole song: two rows of four, from the lowest note to the highest */
-.simon-grid.many { grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(94%, 380px); }
-.simon-grid.many .pad { border-radius: 20px; font-size: min(9vw, 36px); }
+/* Hard: six pads, two rows of three, from the lowest note to the highest */
+.simon-grid.six { grid-template-columns: repeat(3, 1fr); gap: 14px 11px; width: min(100%, 372px); }
+.simon-grid.six .pad { border-radius: 26px; font-size: min(10vw, 40px); }
 
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 

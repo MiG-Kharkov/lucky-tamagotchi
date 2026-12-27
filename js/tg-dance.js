@@ -1,7 +1,8 @@
 // (what `g` can do: js/tgames.js)
 // Dance-off: three short tunes, and she plays them. The steps slide down three lanes to a line, a tap on their pad in time
 // sounds the next note of the tune, and Lucky and Tali dance it. The drum goes on whatever happens: a missed step is a
-// hole in the melody, nothing more. A row of hits lights the disco floor. The first bar is played by a hand.
+// hole in the melody, nothing more. A row of hits lights the disco floor. A hand plays the first bar till she knows how; on
+// the first step it helps again, once, when she has lost the beat.
 //
 // Time: everything is counted on one clock (pos, seconds of the song). The drum is given to sound.js a moment ahead when
 // it can take it (later(delay, fn)), else it is struck by a timer; a tap is compared with the moment of the beat, and
@@ -62,17 +63,21 @@ export const judge = (d) => (d >= -0.07 && d <= 0.11 ? 2 : d >= -0.14 && d <= 0.
 export const share = (perfect, good, stray, all) => clamp((perfect + good * 0.7 - Math.max(0, stray - 2) * 0.25) / all, 0, 1);
 export const starsFor = (p, step) => (p >= SETS[step - 1].three ? 3 : p >= SETS[step - 1].two ? 2 : 1);
 
+// a finer number for the last step: how near the beat each hit was (d, s), 1 to a half
+export const fine = (d) => 1 - 0.5 * Math.min(1, Math.abs(d - 0.02) / 0.16);
+
 // ---------- the game ----------
 const PATHS = [['M38 24a14 14 0 1 1-5-10.7', 'M35 5v10H25'], ['M24 41V10M11 22 24 8l13 14'], ['M5 26c5-13 10-13 15 0s10 13 15 0c2-5 5-8 8-8']];
 const COLORS = ['#4DA3FF', '#FF5FA2', '#FFB21A'], DARK = ['#1F5FB4', '#B52A69', '#B36F00'], PALE = ['#BBDCFF', '#FFC3DC', '#FFE3A3'], MOVES = ['tgdSpin', 'tgdJump', 'tgdWave'];
 let lag = 0; // how late she is as a rule (s); it stays from one dance to the next
 
 export const dance = {
-  id: 'dance', e: '💃', name: ['Танцевальный баттл', 'Dance-off'], hint: ['Жми, когда кружок дойдёт до линии', 'Tap when the step hits the line'], tip: ['Слушай барабан и жми вместе с ним. Лишние нажатия мешают!', 'Listen to the drum and tap along. Extra taps only get in the way!'],
+  id: 'dance', e: '💃', num: 'pct', name: ['Танцевальный баттл', 'Dance-off'], hint: ['Жми, когда кружок дойдёт до линии', 'Tap when the step hits the line'], tip: ['Слушай барабан и жми вместе с ним. Лишние нажатия мешают!', 'Listen to the drum and tap along. Extra taps only get in the way!'],
+  up: [['🎵 ⚡', 'Мелодия быстрее.', 'A quicker tune.'], ['🎵 🎵 ⚡', 'Ещё быстрее, и шаги парами!', 'Quicker still, with double steps!']],
   run(g) {
     const S = chart(g.step, [0, 1, 2].map(() => Math.random() < 0.5)), { beat, notes, sounds, turns } = S, lead = beat * 2.2, mine = notes.filter((n) => !n.demo);
     const got = [], parts = [], words = [], flash = [0, 0, 0], tiles = Array.from({ length: 21 }, () => 0);
-    let perfect = 0, good = 0, stray = 0, row = 0, best = 0, miss = 0, turn = 0, told = 0, lastBeat = -1, over = false, lastHit = -9, light = 0;
+    let perfect = 0, good = 0, stray = 0, row = 0, best = 0, miss = 0, turn = 0, told = 0, lastBeat = -1, over = false, lastHit = -9, light = 0, sum = 0, lost = 0, helped = false; // sum: of the fine ones; lost: misses in a row
     g.stage('disco'); g.luckyGo(31, 0, 500); g.dogGo(72, 0, 500);
     const pads = g.buttons(PATHS.map((d, i) => ({ html: `<svg viewBox="0 0 48 48">${d.map((p) => `<path d="${p}"/>`).join('')}</svg>`, cls: 'tg-pad', color: COLORS[i], tap: (e) => press(i, e) })));
     const floor = g.put('<canvas></canvas>', 50, 0, { cls: 'tg-floor' }), cv = floor.firstChild, x = cv.getContext('2d'), scene = g.layer.parentNode;
@@ -100,6 +105,8 @@ export const dance = {
 
     // ---- the clock. It stands while the app is covered; after 3, 2, 1 it goes on two beats earlier
     let base = performance.now() + 900, held = null, ei = 0, uncount = null; const strikes = new Set();
+    // she knows how it goes: the band plays one bar, not two, and nobody shows her
+    if (g.known) { base -= S.first * 1000; while (sounds[ei].t < S.first) ei++; notes.forEach((n) => { if (n.demo) n.done = 2; }); }
     const pos = (now = performance.now()) => (held !== null ? held : (now - base) / 1000);
     const watch = watchAway((away) => {
       if (!cv.isConnected) return watch.stop();
@@ -129,9 +136,10 @@ export const dance = {
         return;
       }
       const d = t - n.t, q = judge(d - lag);
+      sum += fine(d - lag); lost = 0;
       lag = clamp(lag + (d - lag) * 0.1, 0, 0.12);
       n.done = q; if (q === 2) perfect++; else good++;
-      row++; best = Math.max(best, row); miss = 0; lastHit = t; if (row === 4) face('laugh');
+      row++; best = Math.max(best, row); miss = 0; lastHit = t; if (row === 4) { face('laugh'); g.learn(); }
       g.sfx.note(n.hz); if (row % 8 === 0) g.sfx.sparkle();
       flash[lane] = 1; for (let r = 0; r < 7; r++) tiles[r * 3 + lane] = Math.max(tiles[r * 3 + lane], 1 - r * 0.1);
       const [px, py] = at(lane, 0); burst(px, py, lane, q === 2 ? 11 : 6);
@@ -147,8 +155,8 @@ export const dance = {
     // anywhere on the floor is as good as the pad below it
     floor.addEventListener('pointerdown', (e) => { const r = floor.getBoundingClientRect(), y = e.clientY - cv.getBoundingClientRect().top; if (y < yt + 40) return; e.stopPropagation(); e.preventDefault(); press(clamp(Math.floor((e.clientX - r.left - (cx - half * 3)) / (half * 2)), 0, 2), e); });
 
-    // ---- the hand that plays the first bar
-    const finger = g.full('tgd-hand off', '<b>👆</b>'); let shows = true, placed = false; // (not seen till it has its place)
+    // ---- the hand that plays the first bar, and two steps later on when she needs it
+    const finger = g.full('tgd-hand off', '<b>👆</b>'); let shows = !g.known, placed = false; // (not seen till it has its place)
     const hand = (on) => { if (shows !== on) { shows = on; finger.classList.toggle('off', !on); } };
     const point = (lane, tap) => { const r = pads[lane].getBoundingClientRect(), o = finger.getBoundingClientRect(), b = finger.firstChild; if (!placed) b.style.transition = 'none'; b.style.left = r.left - o.left + r.width / 2 + 'px'; b.style.top = r.top - o.top + r.height * 0.55 + 'px'; if (!placed) { placed = true; void b.offsetWidth; b.style.transition = ''; finger.classList.toggle('off', !shows); } if (tap) { b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); } };
 
@@ -206,8 +214,9 @@ export const dance = {
 
     // ---- the song goes on
     const tuneOver = () => { // one of the three is over: how it went
-      const of = mine.filter((n) => n.song === turn), p = of.reduce((s, n) => s + (n.done === 2 ? 1 : n.done ? 0.7 : 0), 0) / of.length;
+      const of = mine.filter((n) => n.song === turn), p = of.reduce((s, n) => s + (n.done === 2 ? 1 : n.done === 1 ? 0.7 : 0), 0) / of.length;
       const st = starsFor(p, g.step); got.push(st === 3 ? true : st === 2 ? 'half' : false); turn++; g.dots(3, turn, got);
+      if (turn === 3) g.keep(starsFor(share(perfect, good, stray, mine.length), g.step), Math.round(clamp((sum - Math.max(0, stray - 2) * 0.25) / mine.length, 0, 1) * 100));
       if (st > 1) { g.sfx.sparkle(); g.hearts(...g.luckyAt(0.5, 0.15), 3); }
       if (turn < 3) { g.popUp(st === 3 ? '🤩' : st === 2 ? '👏' : '💪', g.W / 2, g.H * 0.3, 1000, 64, 'pop-rise'); if (st === 3) { told = pos(); g.say('dog', 'tgDanceWow'); } }
     };
@@ -215,7 +224,7 @@ export const dance = {
       over = true; watch.stop(); g.turn(false); g.sfx.disco(); g.pose('laugh', 4000); g.say('lucky', 'tgDanceAll');
       g.every(beat * 1000, () => { g.dogDo(MOVES[Math.floor(rnd(0, 3))], beat * 950); for (let l = 0; l < 3; l++) { const [px, py] = at(l, rnd(0, 0.6)); burst(px, py, l, 9); flash[l] = 1; } });
       g.fxAt(g.W / 2, g.H * 0.4, ['🎵', '🎶', '✨'], 9, 'spark');
-      const p = share(perfect, good, stray, mine.length); g.at(2600, () => { scene.style.removeProperty('--beat'); g.done(starsFor(p, g.step)); });
+      g.at(2600, () => { scene.style.removeProperty('--beat'); g.done(); });
     };
     g.dots(3, 0, got);
     let said = false, free = false, sized = 0;
@@ -224,15 +233,16 @@ export const dance = {
       if (!sized || (sized < 40 && ++sized % 8 === 0)) { sized ||= 1; size(); } // they are still on their way to their places
       if (held === null && !over) {
         band(t);
-        if (!said && t > -0.4) { said = true; g.say('dog', 'tgDanceShow'); face('happy'); point(0); }
+        if (!said && t > -0.4) { said = true; face('happy'); if (!g.known) { g.say('dog', 'tgDanceShow'); point(0); } }
         const n = Math.floor(t / beat);
         if (n !== lastBeat) { lastBeat = n; if (n > 0 && n % 8 === 0) face(mood); if (n >= 0 && t - lastHit > beat * 0.9) { g.pose(null, 0, 'tgdBob', beat * 900); g.dogDo('tgdBob', beat * 900); } }
         for (const q of notes) {
-          if (q.demo && !q.done) { // the hand plays these
+          if ((q.demo || (q.help && shows)) && !q.done) { // the hand plays these (done 3: not hers, and not missed)
             if (!q.near && q.t - t < beat * 0.8) { q.near = 1; if (shows) point(q.lane); }
-            if (t >= q.t) { q.done = 2; if (shows) point(q.lane, true); lit(q.lane); flash[q.lane] = 1; g.sfx.note(q.hz); step(q.lane); const [px, py] = at(q.lane, 0); burst(px, py, q.lane, 6); }
+            if (t >= q.t) { q.done = q.demo ? 2 : 3; if (shows) point(q.lane, true); lit(q.lane); flash[q.lane] = 1; g.sfx.note(q.hz); step(q.lane); const [px, py] = at(q.lane, 0); burst(px, py, q.lane, 6); if (q.help > 1) g.at(500, () => hand(false)); }
           } else if (!q.demo && q.done === undefined && t - q.t - lag > 0.18) {
-            q.done = 0; if (row >= 4) face('happy'); row = 0; miss++;
+            q.done = 0; if (row >= 4) face('happy'); row = 0; miss++; lost++;
+            if (g.step < 2 && lost === 6 && !helped) { const two = notes.filter((n) => n.done === undefined && n.t - t > beat).slice(0, 2); if (two.length > 1) { helped = true; two.forEach((n, i) => { n.help = i + 1; }); point(two[0].lane); hand(true); } }
             if (miss === 4 && t - told > 9) { told = t; miss = 0; g.pose('surprised', 1400, 'spinout', 900); g.at(1450, () => face(mood)); g.say('lucky', 'tgDanceOops'); }
           }
         }

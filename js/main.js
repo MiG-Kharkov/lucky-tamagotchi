@@ -7,7 +7,7 @@ import { openMission } from './ninja.js';
 import { PLACES, DECOR, ALBUMS, STICKERS, BADGES, BADGE_HOW, SUPER } from './content.js';
 import { ZONES, ZONE_IDS, LOCATIONS, LOCATION_IDS, locationsOf, MODULES } from './zones/index.js';
 import { ARRIVALS, MOMENTS, DEPARTURES, TALI_CSS } from './together.js';
-import { TOGETHER, STEPS, playTogether, stepOf, keepStep } from './tgames.js';
+import { TOGETHER, STEPS, playTogether, stepOf, topOf, recordOf, keepStep } from './tgames.js';
 import { WEAR, WEAR_BY_ID, SLOTS } from './wardrobe.js';
 import * as care from './care3d.js';
 import { VERSION, BUILD } from './version.js';
@@ -16,6 +16,7 @@ import * as art from './art.js';
 import { prop3d } from './wear3d.js';
 import { stage, picture, thumb, skyOf } from './stage.js';
 import { SPRITES } from './sprites.js';
+import { ready as picsReady } from './gamekit.js';
 import { icon, watch, pictureOf } from './icons.js';
 import { createLife } from './life.js';
 import { createPace } from './pace.js';
@@ -31,7 +32,7 @@ import { REPLY, ASKS, MOOD_OPTS, MOOD_REPLY, TOUCH_REPLY, STORY, FROG } from './
 import { GAMES, GAMES_CSS, ARCADE, TRICKY, MEMORY, openGame } from './game.js';
 import { skinOf } from './season.js';
 import { TRICKY_CSS } from './tricky.js';
-import { HOWTO_CSS } from './howto.js';
+import { HOWTO_CSS, PRINT } from './howto.js';
 import { createAntics, gestures, DOUBLE_MS } from './antics.js';
 import { createTricks } from './tricks.js';
 import { speechText } from './voicekey.js';
@@ -1321,12 +1322,14 @@ document.addEventListener('click', (e) => {
   const t = Date.now();
   if (changedAt >= lastTap.t && t - lastTap.t < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 20) { e.stopImmediatePropagation(); e.preventDefault(); } else Object.assign(lastTap, { t, x: e.clientX, y: e.clientY });
 }, true);
+let taliTab = false; // his tab was drawn already: it pops up when he comes, not each time the bar is drawn again
 function buildActions() {
   careRow = null;
   clearTimeout(careIdle);
   careSteps(null);
   ui.actions.classList.remove('care-row', 'train-row');
-  ui.actions.innerHTML = [...ACTIONS, ...(dogHere ? [TALI_TAB] : [])].map((a) => `<button class="act ${a.id === 'collection' && S.newBadges?.length ? 'new' : ''}" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${a.name ? a.name() : tr(a.label || a.id)}</span></button>`).join('');
+  const came = dogHere && !taliTab; taliTab = dogHere;
+  ui.actions.innerHTML = [...ACTIONS, ...(dogHere ? [TALI_TAB] : [])].map((a) => `<button class="act ${a.id === 'collection' && S.newBadges?.length ? 'new' : ''} ${a === TALI_TAB && came ? 'came' : ''}" data-id="${a.id}"><span class="a-ico">${typeof a.e === 'function' ? a.e() : a.e}</span><span class="a-name">${a.name ? a.name() : tr(a.label || a.id)}</span></button>`).join('');
   ui.actions.querySelectorAll('.act').forEach((b) => {
     b.onclick = () => {
       finishWash();
@@ -3583,10 +3586,33 @@ const roundNote = () => { if (!strict()) return ''; const { left, nextAt } = gam
 // the season of the arcade games: the holiday that is on, or the time of the year
 const seasonNow = () => (EV && EV.stage >= 3 ? EV.id : null);
 
-function openPlay() {
-  const { left } = gameRound(), can = left > 0;
-  if (!can) say(P('noGames'));
-  const note = roundNote(), skin = skinOf(seasonNow()), me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
+// The pictures of the Play list, of Tali and every icon, fetched while she is still with Lucky and kept (gamekit): ordered
+// only when a list or a row opens, the last ones in it (Together) came late. What the cards' styles use, and what is on them;
+// a few at a time, and never while a game is on: its own come first
+const picsIn = (html) => [...new Set([...html.matchAll(/(?:href|src)="([^"]+\.(?:webp|png))"/g)].map((m) => m[1]))];
+let warm = false;
+async function warmPictures() {
+  if (warm) return;
+  warm = true;
+  const html = playHtml().html + TOGETHER.map((g) => `<i>${g.e}</i>`).join(''), box = new DOMParser().parseFromString(html, 'text/html').body, urls = []; // (a page of its own, which loads nothing)
+  for (const s of document.styleSheets) for (const r of s.cssRules) {
+    if (!r.selectorText || !r.cssText.includes('url(') || !box.querySelector(r.selectorText.replace(/::?(before|after)/g, ''))) continue;
+    for (const [, u] of r.cssText.matchAll(/url\("?([^")]+)"?\)/g)) urls.push(new URL(u, s.href || document.baseURI).href);
+  }
+  const icons = (ids) => ids.map((id) => `img/icons/${id}.webp`); // (his row first: it is small and opens at once)
+  const list = [...new Set([...picsIn(art.dog({ face: 'happy' })), ...icons(['joke', 'twist', 'together']), ...picsIn(html), ...[...box.textContent].map(pictureOf).filter(Boolean), ...urls, ...icons(Object.keys(SPRITES.icons))])];
+  while (list.length) { if (mode === 'main') await picsReady(list.splice(0, 6)); else await new Promise((ok) => setTimeout(ok, 1000)); }
+}
+let shelfEye = null;
+// a card out of sight stands still: three dozen moving layers at once made the phone paint the lower ones late
+function watchShelf(root) {
+  shelfEye?.disconnect();
+  shelfEye = new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle('still', !e.isIntersecting)), { root: ui.sheet, rootMargin: '90px 0px' });
+  root.querySelectorAll('.game-big').forEach((b) => shelfEye.observe(b));
+}
+
+function playHtml() {
+  const can = gameRound().left > 0, note = roundNote(), skin = skinOf(seasonNow()), me = (face) => `<i class="gb-me">${luckyPic({ face, wear: S.wear })}</i>`;
   const item = (g, off) => {
     const b = bestPoints(g.id), art = (g.card || CARD[g.id] || (() => `<i class="gi-emoji">${icon(g.icon, g.emoji)}</i>`))(me, skin);
     return `<button class="game-item game-big gb-${g.id}" data-id="${g.id}" ${off ? 'disabled' : ''}>${art}<span class="gi-text"><b>${tr('g_' + g.id)}</b></span>${b ? `<i class="gi-best">🏆 ${b}</i>` : ''}</button>`;
@@ -3599,18 +3625,24 @@ function openPlay() {
     <h3 class="g-shelf">${tr('shelfTogether')}</h3>
     <div class="game-list wide-list"><button class="game-item tali-item" data-tali="1"><span class="gi-emoji">${icon('tali', '🐶')}</span><span class="gi-text"><b>${tr('playTali')}</b><small>${tr(dogHere ? 'playTaliHere' : 'playTaliCall')}</small></span></button>
     <button class="game-item comic-item" data-comics="1"><span class="gi-emoji">${icon('phrase', '💬')}</span><span class="gi-text"><b>${tr('wordTitle')}</b><small>${tr('comicCard')}</small></span><i class="gi-best">${comics.found()} / ${comics.all()}</i></button></div>`;
-  openSheet('🎈 ' + tr('pickGame'), html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
+  return { html, can };
+}
+function openPlay() {
+  const { html, can } = playHtml();
+  if (!can) say(P('noGames'));
+  warmPictures();
+  openSheet('🎈 ' + tr('pickGame'), html, (root) => { watchShelf(root); root.querySelectorAll('.game-item').forEach((b) => {
     if (b.dataset.tali) { b.onclick = () => { sfx.tap(); closeSheet(); callTali(); }; return; }
     if (b.dataset.comics) { b.onclick = () => { sfx.tap(); comics.open(); }; return; }
     b.onclick = () => { sfx.tap(); closeSheet(); startGame(GAMES.find((g) => g.id === b.dataset.id)); };
-  }));
+  }); });
 }
 // the pictures of the games that don't bring their own (card, in their files)
 const CARD = {
   run: () => `<i class="gb-far"></i><i class="gb-path"></i><i class="gb-runner"></i>`,
   hop: (me) => `<i class="gb-moon"></i><i class="gb-pad p0"></i><i class="gb-pad p1"></i>${me('laugh')}`,
   dig: (me) => `<i class="gb-tun"></i>${icon('carrot', '🥕')}${icon('gem', '💎')}${me('happy')}`,
-  memory: () => ['', '🥕', '', '🌸', '🥕', ''].map((e) => `<i class="gb-mc${e ? ' on' : ''}">${e || '🐾'}</i>`).join(''),
+  memory: () => ['', '🥕', '', '🌸', '🥕', ''].map((e) => `<i class="gb-mc${e ? ' on' : ''}">${e || PRINT}</i>`).join(''),
   simon: () => ['#FF7AB8', '#9B7BFF', '#FFD23F', '#4CD37B'].map((c, i) => `<i class="gb-pd p${i}" style="--c:${c}">${['🌸', '🦋', '⭐', '🍀'][i]}</i>`).join(''),
 };
 
@@ -3631,6 +3663,10 @@ function closeGame() {
 const RUN_WORLDS = ['garden', 'candy', 'beach', 'winter', 'farm', 'irish', 'jungle', 'dino', 'aurora', 'spaceMoon'];
 // her best points in a game, at any difficulty (0: never played)
 const bestPoints = (id) => Math.max(0, ...Object.entries(S.games.best).filter(([k]) => k.startsWith(id + ':')).map(([, v]) => v));
+// what she has seen and done in the games ('slide': its demo, 'bubbles:swap': she has swapped once): a hint is for the one
+// who doesn't know it yet, so it comes till then and never again
+const knows = (id) => (S.howSeen || []).includes(id);
+const learn = (id) => { S.howSeen ||= []; if (!S.howSeen.includes(id)) { S.howSeen.push(id); st.save(S); } };
 function startGame(game) {
   // the arcade games are a run for Lucky too: tired or hungry, he asks for his nest or his bowl first. The others are always open
   const tired = () => !game.free && S.pet.energy < 22, hungry = () => !game.free && S.pet.hunger < 25;
@@ -3651,8 +3687,7 @@ function startGame(game) {
     at: (lv) => S.games.at?.[game.id + ':' + lv] || 0, keepAt: (lv, n) => { (S.games.at ||= {})[game.id + ':' + lv] = n; st.save(S); },
     // Lucky's voice in the game (English), and the "How to play" demo seen once per game
     speak: (pair) => speak(fill(L(pair), S.lang), S.lang, 'lucky'),
-    howSeen: (id) => (S.howSeen || []).includes(id),
-    howDone: (id) => { S.howSeen ||= []; if (!S.howSeen.includes(id)) { S.howSeen.push(id); st.save(S); } },
+    howSeen: knows, howDone: learn,
     // the difficulty she chose last time (a fast game she has never played opens on Easy, the others on Normal), the best
     // points, the most stars (kept, whatever the targets become) and the record from before the game changed
     level: S.games.level[game.id] || (game.action && !bestPoints(game.id) ? 'easy' : 'normal'),
@@ -3682,12 +3717,12 @@ function startGame(game) {
       award(game.brain ? addH(Math.min(6, Math.ceil((score / 30) * 6)), 'brain', 20) : addH(Math.min(8, Math.ceil((score / 30) * 8)), 'game', 40));
       st.save(S);
     },
-    onEnd: (score) => {
+    onEnd: (score, better) => {
       closeGame();
       renderStats();
       setTemp('happy', 1500);
-      // a game left at once (almost no points) gets a kind word, not "you're so fast!"
-      if (!(score >= game.great && maybeIdiom('win', 0.6))) say(fresh(score >= game.great ? LUCKY.gameGreat : score <= 2 || Math.random() < 0.5 ? LUCKY.gameOk : LUCKY.gameAfter));
+      // a game left at once (almost no points) gets a kind word, not "you're so fast!"; a new record is never "well done for trying"
+      if (!(score >= game.great && maybeIdiom('win', 0.6))) say(fresh(score >= game.great || better ? LUCKY.gameGreat : score <= 2 || Math.random() < 0.5 ? LUCKY.gameOk : LUCKY.gameAfter));
       if (!game.free && strict()) { const note = roundNote(); toast(note.startsWith('⏳') ? note : '🎈 ' + note); }
       st.save(S);
     },
@@ -4059,6 +4094,8 @@ function dogArrive() {
   if (!giftToday) ui.dog.insertAdjacentHTML('afterend', `<button class="gift" aria-label="gift">${icon('gift', '🎁')}</button>`);
   taliChip();
   const body = ui.dog.querySelector('.dog-body');
+  // never a face without its dog: he is seen when all of him is there
+  body.style.visibility = 'hidden'; Promise.race([picsReady(picsIn(body.innerHTML)), new Promise((ok) => setTimeout(ok, 4000))]).then(() => { body.style.visibility = ''; });
   // he runs in with a ball, sneaks up for a "Boo!", comes in sunglasses, brings a letter, somersaults in, jumps in
   // from the sky, pops out of the ground or rolls in on a skateboard
   const arrival = pick(ARRIVALS), entry = arrival.entry;
@@ -4149,10 +4186,10 @@ function callTali() {
 
 // "Play together": she picks one of the eight, as many as she likes while he is here
 function openTogether() {
-  // her stars, and beside them the step the next play is on
-  const list = TOGETHER, stars = (id) => S.games.best['tg_' + id] || 0;
+  // her stars and the highest step she has been on; the game's own number on the last one
+  const list = TOGETHER, both = (k, v) => [T('ru', k, v), T('en', k, v)], stars = (id) => S.games.best['tg_' + id] || 0, rec = (g) => recordOf(S.games, g, both);
   const html = `<div class="game-list">${list.map((g) => `<button class="game-item" data-id="${g.id}">
-    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span>${S.games.tg?.[g.id]?.eased ? `<span class="gi-eased">${tr('tgEased')}</span>` : ''}${stars(g.id) ? `<i class="gi-best">${STEPS[stepOf(S.games, g.id) - 1]} ${'⭐'.repeat(stars(g.id))}</i>` : ''}</button>`).join('')}</div>`;
+    <span class="gi-emoji">${g.e}</span><span class="gi-text"><b>${L(g.name)}</b><small>${L(g.hint)}</small></span>${stepOf(S.games, g.id) < topOf(S.games, g.id) ? `<span class="gi-eased">${tr('tgEased')}</span>` : ''}${stars(g.id) ? `<i class="gi-best">${STEPS[topOf(S.games, g.id) - 1]} ${'⭐'.repeat(stars(g.id))}${rec(g) ? `<u>🏆 ${L(rec(g))}</u>` : ''}</i>` : ''}</button>`).join('')}</div>`;
   openSheet(`🐾 ${tr('playTogether')}`, html, (root) => root.querySelectorAll('.game-item').forEach((b) => {
     b.onclick = () => { sfx.tap(); closeSheet(); startTogether(list.find((g) => g.id === b.dataset.id)); };
   }));
@@ -4182,10 +4219,11 @@ function startTogether(game) {
     photo: (p) => photoArt({ ...p, k: sceneKey(), w: S.wear }),
     keepPhoto: (p) => { S.photos = [...(S.photos || []), { ...p, k: sceneKey(), w: { ...S.wear }, at: st.dayKey() }].slice(-PHOTOS_MAX); st.save(S); },
     peek: (o) => { if (window.game) window.game.tg = o; },
+    knows: (k) => knows(`tg_${game.id}:${k}`), learn: (k) => learn(`tg_${game.id}:${k}`), best: S.games.best['tg_' + game.id] || 0,
     step: (id) => stepOf(S.games, id), pic: (face) => luckyPic({ face, wear: S.wear }), both: (k, v) => [T('ru', k, v), T('en', k, v)],
     // it is over: what it brought is kept before the end card (a window for a new level waits till the card is closed)
-    onScore: (stars, id) => {
-      const step = keepStep(S.games, id, stars);
+    onScore: (stars, id, n) => {
+      const step = keepStep(S.games, id, stars, n);
       S.games.best['tg_' + id] = Math.max(S.games.best['tg_' + id] || 0, stars);
       st.boost(S, 'fun', 15);
       renderStats();
@@ -5217,6 +5255,7 @@ function start() {
   if (!S.onboarded) { S.onboarded = true; st.save(S); }
   if (mode === 'main') greet(gap);
   document.body.classList.add('ready'); // the waking-up screen goes away
+  setTimeout(warmPictures, 3500);
 }
 
 // Offline: the whole game is kept in the phone (sw.js). In local development only when asked for (?sw); otherwise any

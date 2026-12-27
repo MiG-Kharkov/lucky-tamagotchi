@@ -97,8 +97,12 @@ for (const lv of LEVELS) {
   console.log(`   ${lv}: ${line.join(', ')}`);
 }
 
+// the lamp: one star on every board for who only asks it, two at most with one lamp, three without
+{ let all = 0, bad = 0; for (const lv of LEVELS) for (let i = 0; i < B.COUNT(lv); i++) { const { len } = B.board(lv, i); all++; if (B.starsFor(len, len, len) !== 1 || B.starsFor(len, len, 1) > 2 || (len > 1 && B.starsFor(len, len, 1) !== 2) || B.starsFor(len, len + 1, 0) !== 3) bad++; }
+  R.ok(!bad, `${all} boards: a lamp for every swipe is one star, one lamp two at most, none three (${bad} bad)`); }
+
 // ---------- in the browser
-const peek = (p) => p.evaluate(() => { const a = window.game.arcade?.(); return a?.kind === 'slide' ? { phase: a.phase, busy: a.busy, way: a.way(), n: a.n, at: a.at, moves: a.moves, points: a.points, played: a.played, hinted: a.hinted, me: [a.X(a.L.x), a.Y(a.L.y)], u: a.u, box: [a.X(-0.5), a.Y(-0.5), a.X(a.b.w - 0.5), a.Y(a.b.h - 0.5)] } : null; });
+const peek = (p) => p.evaluate(() => { const a = window.game.arcade?.(); return a?.kind === 'slide' ? { phase: a.phase, busy: a.busy, way: a.way(), n: a.n, at: a.at, moves: a.moves, points: a.points, played: a.played, hinted: a.hinted, lamps: a.lamps, costs: document.querySelector('.sl-hint').matches('.costs'), me: [a.X(a.L.x), a.Y(a.L.y)], u: a.u, box: [a.X(-0.5), a.Y(-0.5), a.X(a.b.w - 0.5), a.Y(a.b.h - 0.5)] } : null; });
 const over = (p) => p.evaluate(() => !!document.querySelector('.game-card.over:not([hidden])'));
 const start = async (p, lv) => { await p.evaluate(() => window.game.game('slide')); await sleep(400); await tap(p, `.g-level[data-l="${lv}"]`); await tap(p, '.g-start'); for (let i = 0; i < 60 && (await peek(p))?.phase !== 'play'; i++) await sleep(80); };
 // a real swipe, 45 px long
@@ -126,14 +130,16 @@ await few([['i15app', 'normal', 0], ['se', 'hard', 7], ['small', 'easy', 3]], as
       await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); const t0 = await p.evaluate(() => window.game.arcade().A.t); await sleep(400);
       const t1 = await p.evaluate(() => window.game.arcade().A.t); await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(300); const t2 = await p.evaluate(() => window.game.arcade().A.t);
       R.ok(t1 - t0 < 0.05 && t2 > t1, `${w}: it waits while the app is hidden and goes on after`);
-      s = await ready(p); await tap(p, '.sl-hint'); await sleep(200); R.ok((await peek(p)).hinted, `${w}: the lamp shows the next swipe`); if (!WEBKIT) await shot(p, `slide-hint-${device}`);
+      s = await ready(p); const c0 = s.costs; await tap(p, '.sl-hint'); await sleep(200); const q = await peek(p); await tap(p, '.sl-hint'); await sleep(200); const q2 = await peek(p);
+      R.ok(q.hinted && c0 && !q.costs && q.lamps === 1 && q2.lamps === 1, `${w}: the lamp says what it takes (−⭐), shows the next swipe, and a second tap in the same place takes nothing more`); if (!WEBKIT) await shot(p, `slide-hint-${device}`);
     }
     for (let i = 0; i < 60; i++) { s = await ready(p); if (!s || s.phase !== 'play') break; if (!s.way) { await tap(p, '.sl-back'); await sleep(260); continue; } await swipe(p, s.way[0]); await sleep(60); }
     s = await peek(p); if (g === 0) { await sleep(500); if (!WEBKIT) await shot(p, `slide-${device}`); }
     if (g < 2) for (let i = 0; i < 60 && ((s = await peek(p)).phase !== 'play'); i++) await sleep(80);
   }
   for (let i = 0; i < 60 && !await over(p); i++) await sleep(100);
-  const end = await p.evaluate((k) => { const S = window.game.S(); return { best: S.games.best['slide:' + k], at: S.games.at['slide:' + k], stars: document.querySelectorAll('.g-stars i.on').length }; }, lv);
+  const end = await p.evaluate((k) => { const S = window.game.S(); return { best: S.games.best['slide:' + k], at: S.games.at['slide:' + k], stars: document.querySelectorAll('.g-stars i.on').length, line: document.querySelector('.g-line')?.textContent }; }, lv);
+  R.ok(end.line?.includes(`${at + 1} · ${at + 2} · ${at + 3}`) && end.line.includes(`pond ${at + 4}`), `${w}: the card says which ponds: "${end.line}"`);
   R.ok(await over(p) && end.at === at + 3 && end.best >= 265 && end.stars >= 2, `${w}: three boards, ${end.best} points, ${end.stars} stars, next time it goes on with board ${end.at + 1}`);
   R.ok(await p.evaluate(() => getComputedStyle(document.querySelector('.game')).backgroundImage.includes('hideout')), `${w}: in the hideout`);
   R.ok(!errors.length, `${w}: no errors ${errors.slice(0, 2)}`);
