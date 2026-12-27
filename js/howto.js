@@ -22,8 +22,8 @@ export function cardDemo(kind, t = {}, me = '🐰') {
       break;
     }
     case 'bigrun':
-      // tap: a jump; tap again and hold: he glides; swipe down: he slides
-      html = `<span class="gd-ground"></span><span class="gd-rock">🪨</span><span class="gd-rock gd-far">🪨</span><span class="gd-rock gd-far f2">🪨</span><span class="gd-fly">🐝</span><span class="gd-coin">${tag(t.item || '🥕')}</span><span class="gd-runner">${me}</span><span class="gd-ring"></span><span class="gd-hand">👆</span>`;
+      // tap: a jump; tap again and hold: he glides; swipe down: he slides under what hangs low
+      html = `<span class="gd-ground"></span><span class="gd-rock">🪨</span><span class="gd-rock gd-far">🪨</span><span class="gd-rock gd-far f2">🪨</span><span class="gd-low"><img src="img/run/hang-meadow.webp" alt="" decoding="sync"></span><span class="gd-coin">${tag(t.item || '🥕')}</span><span class="gd-runner">${me}</span><span class="gd-ring"></span><span class="gd-hand">👆</span>`;
       break;
     case 'hop':
       html = `<span class="gd-a gd-star">⭐</span><span class="gd-cl c0"></span><span class="gd-cl c1"></span><span class="gd-cl c2"></span><span class="gd-a gd-hopper">${me}</span><span class="gd-hand">👆</span>`;
@@ -102,16 +102,16 @@ export const HOWTO_CSS = `
 .d-bigrun .gd-ground { left: 0; right: 0; bottom: 0; height: 18px; background: repeating-linear-gradient(90deg, #7ACB6B 0 16px, #6BBE5C 16px 32px); animation: gdGround .5s linear infinite; }
 .d-bigrun .gd-runner { left: 40px; bottom: 14px; font-size: 32px; transform-origin: 50% 100%; animation-name: gdRunB; animation-timing-function: ease-in-out; }
 .d-bigrun .gd-rock { left: 110%; bottom: 14px; font-size: 25px; animation-name: gdRockB; } .d-bigrun .gd-far { animation-name: gdRockB2; } .d-bigrun .f2 { animation-name: gdRockB3; }
-.d-bigrun .gd-fly { left: 110%; bottom: 46px; font-size: 25px; animation-name: gdFlyB; }
+.d-bigrun .gd-low { left: 110%; bottom: 13px; animation-name: gdLowB; } .d-bigrun .gd-low img { display: block; width: 54px; height: 80px; }
 .d-bigrun .gd-coin { left: 110%; bottom: 72px; font-size: 20px; animation-name: gdCoinB; }
 .d-bigrun .gd-hand { left: 176px; top: 116px; animation-name: gdHandB; animation-timing-function: ease-in-out; }
 .d-bigrun .gd-ring { left: 182px; top: 44px; animation-name: gdRingB; }
 @keyframes gdRockB { 0%, 4% { left: 110%; } 24%, 100% { left: -16%; } }
 @keyframes gdRockB2 { 0%, 34% { left: 110%; } 54%, 100% { left: -16%; } }
 @keyframes gdRockB3 { 0%, 40% { left: 110%; } 60%, 100% { left: -16%; } }
-@keyframes gdFlyB { 0%, 71% { left: 110%; } 92%, 100% { left: -16%; } }
+@keyframes gdLowB { 0%, 71% { left: 110%; } 92%, 100% { left: -24%; } }
 @keyframes gdCoinB { 0%, 38% { left: 110%; opacity: 1; } 51% { left: 24%; opacity: 1; } 52%, 100% { left: 20%; opacity: 0; } }
-@keyframes gdRunB { 0%, 11% { bottom: 14px; scale: 1; } 16% { bottom: 58px; } 21%, 41% { bottom: 14px; } 45% { bottom: 52px; } 47% { bottom: 64px; scale: 1.18 .94; } 55% { bottom: 50px; scale: 1.18 .94; } 59%, 80% { bottom: 14px; scale: 1; } 82%, 88% { bottom: 12px; scale: 1.25 .55; } 91%, 100% { bottom: 14px; scale: 1; } }
+@keyframes gdRunB { 0%, 11% { bottom: 14px; scale: 1; } 16% { bottom: 58px; } 21%, 41% { bottom: 14px; } 45% { bottom: 52px; } 47% { bottom: 64px; scale: 1.18 .94; } 55% { bottom: 50px; scale: 1.18 .94; } 59%, 80% { bottom: 14px; scale: 1; } 82%, 90.5% { bottom: 12px; scale: 1.25 .55; } 93%, 100% { bottom: 14px; scale: 1; } }
 @keyframes gdHandB { 0%, 4% { top: 116px; scale: 1; } 9% { top: 48px; scale: 1; } 11% { top: 48px; scale: .82; } 13% { top: 48px; scale: 1; } 24%, 36% { top: 70px; scale: 1; } 40% { top: 48px; scale: 1; } 41.5% { scale: .82; } 43.5% { scale: 1; } 45.5%, 56% { top: 48px; scale: .82; } 58% { top: 48px; scale: 1; } 70%, 76% { top: 26px; scale: 1; } 78% { top: 26px; scale: .82; } 83%, 86% { top: 78px; scale: .82; } 89% { top: 78px; scale: 1; } 100% { top: 116px; } }
 @keyframes gdRingB { 0%, 10% { opacity: 0; scale: .5; } 11% { opacity: 1; scale: .8; } 14%, 40.5% { opacity: 0; scale: 1.6; } 41% { opacity: 0; scale: .5; } 42% { opacity: 1; scale: .8; } 44% { opacity: 0; scale: 1.4; top: 44px; } 45% { opacity: 0; scale: .8; } 46%, 48%, 50%, 52%, 54% { opacity: 1; scale: 1; } 47%, 49%, 51%, 53%, 55% { opacity: 1; scale: 1.25; } 57% { opacity: 0; top: 44px; } 77% { opacity: 0; scale: 1; top: 22px; } 78% { opacity: 1; top: 22px; } 83% { opacity: 1; top: 74px; } 87%, 100% { opacity: 0; top: 74px; } }
 `;

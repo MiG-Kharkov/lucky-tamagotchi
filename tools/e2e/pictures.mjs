@@ -19,7 +19,7 @@ const run = async (page) => { // a bot jumps over what comes
       const a = window.game.arcade(), P = a.P, me = a.dist + a.px, t = a.A.t; if (a.kind !== 'run') return;
       if (up && t > up) { a.hold(false); up = 0; }
       const q = P.ground && a.things.filter((x) => x.x > me && x.x < me + 150 && !x.done && !x.food).sort((x, y) => x.x - y.x)[0];
-      if (q?.bee) { if (q.x - me < 90) a.slide(); } else if (q && (q.id || q.pad) && q.x - me < 110) { a.hold(true); a.jump(); up = t + 0.28; }
+      if (q?.hang) { if (q.x - me < 125) a.slide(); } else if (q && (q.id || q.pad) && q.x - me < 110) { a.hold(true); a.jump(); up = t + 0.28; }
     }, 12);
   });
   await page.waitForFunction(() => { const a = window.game.arcade(); return a.A.t > 13 && !a.P.ground; }, null, { timeout: 60000 }); await sleep(120);

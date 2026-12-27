@@ -1,5 +1,5 @@
 # What the running and jumping games are made of: pads, things that stand on the ground, strips of ground, the Moon's top.
-#   run.sh games.py <out dir> <names or groups: pads, things, strips (→ img/run), play (→ img/play)> [scale 2] [samples 64]
+#   run.sh games.py <out dir> <names or groups: pads, things, hang, strips (→ img/run), play (→ img/play)> [scale 2] [samples 64]
 # One unit is 100 pixels of the picture. A thing stands on z 0 round x 0; the camera looks along +y, a little from above.
 # Writes <name>.webp into <out dir>. Lucky and Tali on the run are in games_run.py.
 # <out dir>/places.json: { name: [w, h] } (only arrays: pack.mjs reads img/run/places.json too, with every other folder's);
@@ -16,7 +16,7 @@ from mathutils import noise
 from functools import lru_cache
 rnd = random.Random(1)
 
-GROUPS = {'pads': [], 'things': [], 'strips': [], 'play': []}; MADE = {}
+GROUPS = {'pads': [], 'things': [], 'strips': [], 'play': [], 'hang': []}; MADE = {}
 def thing(group, el=10, stand=None, **k):   # el: how far the camera looks down (degrees); stand: the height of the walking line in units
     def deco(f): n = f.__name__.replace('_', '-'); GROUPS[group].append(n); MADE[n] = dict(f=f, el=el, stand=stand, **k); return f
     return deco
@@ -655,6 +655,89 @@ def finish():
         for j in range(NZ): a = i * (NZ + 1) + j; fs.append((a, a + 1, a + NZ + 2, a + NZ + 1)); mi.append((i * 6 // NX + j * 4 // NZ) % 2)
     o = mesh('f', vs, fs, M('#FFFFFF', .6, .1, .1)); o.data.materials.append(M('#26232B', .5, .2)); o.data.polygons.foreach_set('material_index', mi); t = o.modifiers.new('t', 'SOLIDIFY'); t.thickness = .03
     heap = blob('h', [((X, 0, .0), (.42, .34, .16)), ((X + .2, -.1, .0), (.30, .26, .10))], res=.05); lumps(heap, .15, .06); heap.data.materials.append(earth()); [tuft(X + x, y, 7, (.16, .36), .09) for x, y in ((-.36, -.2), (.42, -.2), (-.1, -.34), (.2, -.34), (.55, -.05), (-.5, 0))]
+
+# ================= what hangs over the way: a big head on a thin leg behind the path. He gets under it only lying flat (its lowest
+# point is 2.0 up, the runner is 3.2 tall), and it is too high to be jumped =================
+@thing('hang', 6, size=(5.4, 8.6))
+def hang_meadow():   # an old apple tree, its crown low
+    k = random.Random(31); pipe('t', [(.10, .9, -.05), (-.06, .9, .9), (.10, .85, 1.9), (0, .7, 3.4)], [.40, .25, .24, .30], bark(0, 3), 8)
+    for a in (-150, -95, -35, 20): pipe('r', [(.05, .9, .22), (.05 + .42 * cos(rad(a)), .9 + .42 * sin(rad(a)), .06), (.05 + .72 * cos(rad(a)), .9 + .72 * sin(rad(a)), -.05)], [.17, .11, .03], bark(-.1, .4), 5)
+    bs = [((0, .1, 4.4), 1.55), ((-1.08, 0, 3.35), 1.00), ((1.10, 0, 3.40), 1.02), ((0, -.25, 3.20), 1.02), ((-.62, -.45, 3.02), .84), ((.66, -.45, 3.04), .86), ((-1.46, 0, 2.94), .70), ((1.48, 0, 2.96), .72), ((-.92, -.1, 4.75), 1.00), ((.95, -.1, 4.70), 1.02), ((-.35, -.3, 5.55), .98), ((.50, -.2, 5.50), .95), ((.05, .1, 6.15), .78)]
+    core = blob('core', [(c, (r * .84,) * 3) for c, r in bs], res=.11, thr=1.0); core.data.materials.append(soft('#2F6B26')); lumps(core, .25, .12)
+    crown('lf', (0, 0, 0), bs, [M(c, .5, .25, .15) for c in ('#4C9A33', '#63B042', '#7CC552', '#3C8429')], 26000, .23, 5, .4)
+    PLACES.clear()
+    for i in range(40000):
+        if len(PLACES) > 17: break
+        c, r = k.choice(bs); v = Vector((k.gauss(0, 1), -abs(k.gauss(0, 1.2)), k.gauss(.1, .8))).normalized(); p = Vector(c) + v * r * 1.09
+        if any((p - Vector(c2)).length < r2 for c2, r2 in bs if c2 != c) or any((p - q).length < .62 for q in PLACES): continue
+        PLACES.append(p); f = [put(ball('pt', (0, 0, 0), (.085, .024, .11), soft(k.choice(('#FFFFFF', '#FFD9E8'))), 16), (.105 * sin(a), 0, .105 * cos(a)), (-14 * cos(a), a * 57.3, 0)) for a in [2 * pi * i / 5 for i in range(5)]] + [ball('md', (0, -.03, 0), (.055, .035, .055), soft('#FFD94F'), 14)]
+        g = group(f, p, (0, 0, 0), k.uniform(.85, 1.15)); g.rotation_euler = (v + Vector((0, -.5, 0))).to_track_quat('-Y', 'Z').to_euler()
+    PLACES.clear(); [tuft(x, k.uniform(.35, .6), 7, (.16, .34), .1) for x in (-.62, -.3, .08, .4, .7)]
+@thing('hang', 6, size=(5.4, 8.6))
+def hang_sand():   # a parasol of straw
+    k = random.Random(8); wood = bark(0, 5, 2, ('#8A5C34', '#B98550', '#D3A26A')); pipe('p', [(0, .75, -.05), (.03, .75, 2), (0, .75, 5.6)], [.17, .13, .12], wood, 3)
+    cs = [M(c, .8, 0, .12) for c in ('#D9B061', '#C79A4B', '#E9C87E', '#B58840')]; body = bump(M('#A87C38', .9, 0, .05), 26, .6, .05)
+    for z0, z1, R, n in ((4.35, 2.42, 2.20, 900), (5.35, 3.72, 1.62, 700), (6.15, 4.85, .98, 460)):   # three coats, the lowest first
+        put(lathe('b', [(.05, z0 - .02), (R * .45, z0 - (z0 - z1) * .42), (R * .93, z1 + .10), (R * .90, z1 + .02), (0, z1 + .35)], body, 64, 4), (0, .75, 0))
+        L = [[] for _ in cs]
+        for i in range(n):
+            a = 2 * pi * (i + k.random()) / n; q = k.uniform(.05, .62); up = lambda t: z0 - (z0 - z1) * (.10 * t + .90 * t ** 1.25); e = k.uniform(1.0, 1.10); pts = []
+            for j in range(6): t = q + (e - q) * j / 5; w = a + k.uniform(-.012, .012); pts.append((R * t * cos(w), .75 + R * t * sin(w) , up(t) + .05 + (.03 * k.random() if j < 5 else 0)))
+            x, y, z = pts[-1]; pts.append((x * 1.015, .75 + (y - .75) * 1.015, z - k.uniform(.16, .40))); L[k.randrange(len(cs))].append(pts)
+        for l, m in zip(L, cs): strands('s', l, .026, m, .5)
+    put(ring('kn', .15, .06, M('#C9543F', .5, .3), (0, .75, 6.12)), (0, .75, 6.12)); ball('k', (0, .75, 6.30), (.15, .15, .19), wood, 24)
+    # a string of shells and little floats along its edge
+    for i in range(9):
+        a = rad(200 + 17.5 * i); x, y = 1.98 * cos(a), .75 + 1.98 * sin(a); ball('fl', (x, y, 2.52 + .05 * (i % 2)), .115 if i % 2 else .095, M(('#FF6F61', '#FFFFFF', '#34BFC8')[i % 3], .2, .9), 24)
+    h = blob('h', [((0, .75, -.02), (.62, .42, .16)), ((.32, .6, -.02), (.4, .3, .10))], res=.05); lumps(h, .2, .05); h.data.materials.append(bump(M('#EFCB8C', .95, 0, .1), 60, .5, .03))
+@thing('hang', 6, size=(5.4, 8.6))
+def hang_snow():   # a fir under snow, icicles along its lowest boughs
+    k = random.Random(5); pipe('t', [(0, .8, -.05), (0, .8, 3)], [.30, .24], bark(0, 3, 2, ('#4F3325', '#6E4A34', '#8A6147')), 3)
+    w = M('#F3F8FF', .75, .05, .35, emit=(srgb('#E6F0FF'), .16)); ice = M('#CFEBFF', .06, 1, .1, trans=.45, emit=(srgb('#BFE4FF'), .22))
+    for q, (z, h, R, n) in enumerate(((2.42, 1.95, 2.18, 11), (3.62, 1.70, 1.72, 10), (4.72, 1.50, 1.24, 9), (5.65, 1.25, .78, 7))):
+        ph = q * 1.3; lob = lambda a, zz, n=n, ph=ph: 1 + .085 * sin(n * a + ph) + .02 * sin(2.3 * n * a)
+        g = grad([(0, '#1F5B3A'), (.5, '#2F7F4C'), (1, '#4E9F62')], 0, h, 2, .8, 0, .1, .4); bump(g, 14, .9, .10); o = lathe('b', [(0, .34), (R * .72, .10), (R * .97, -.06), (R, .04), (R * .74, .36 * h), (R * .38, .74 * h), (0, h)], g, 132, 5, lob); lumps(put(o, (0, .8, z)), .16, .10, 3)
+        drip = lambda a, zz, n=n, ph=ph: 1 + .085 * sin(n * a + ph) + .03 * sin(3 * a + 2 * ph); s = lathe('s', [(R * .60, .30 * h), (R * .84, .115 * h + .02), (R * .93, .10 * h + .07), (R * .90, .20 * h + .10), (R * .72, .40 * h + .11), (R * .38, .78 * h + .10), (0, h + .12)], w, 132, 5, drip); lumps(put(s, (0, .8, z)), .35, .10, 3)
+        needles = []
+        for i in range(520 - 90 * q):
+            a = k.uniform(0, 6.283); r = R * lob(a, 0) * k.uniform(.84, 1.0); x, y = r * cos(a), .8 + r * sin(a); l = k.uniform(.10, .24); needles.append([(x, y, z + .02), (x * 1.03, .8 + (y - .8) * 1.03, z - l * .5), (x * 1.045, .8 + (y - .8) * 1.045, z - l)])
+        strands('n', needles, .013, M('#2C7A48', .7, 0), .3)
+    for i in range(15):
+        a = rad(186 + 12 * i); r = 2.10 * (1 + .085 * sin(11 * a)); l = k.uniform(.18, .40); put(lathe('i', [(0, 0), (.02, l * .1), (.055, l * .7), (.07, l), (0, l)], ice, 14, 3), (r * cos(a), .8 + r * sin(a), 2.42 - l))
+    m = blob('m', [((0, .75, -.02), (.75, .5, .20)), ((.45, .6, -.02), (.45, .35, .13)), ((-.5, .65, -.02), (.4, .3, .12))], res=.05); smooth(m, 3); lumps(m, .3, .05); m.data.materials.append(w)
+@thing('hang', 6, size=(5.4, 8.6))
+def hang_candy():   # candy floss on a striped stick
+    k = random.Random(14); pts = [(0, .8, -.05), (0, .8, 3.4)]; put(cyl('st', (0, 0, 0), .15, 3.6, M('#FFFFFF', .2, 1), seg=40, bevel=0), (0, .8, 1.7))
+    strands('sp', [[(.135 * cos(t * .55 + q), .8 + .135 * sin(t * .55 + q), -.05 + t * .06) for t in range(58)] for q in (0, pi)], .062, M('#FF5C9C', .2, 1))
+    bs = [((0, .3, 4.3), 1.45), ((-1.15, .1, 3.35), .98), ((1.18, .1, 3.38), 1.0), ((0, -.15, 3.12), .98), ((-1.72, .1, 2.86), .66), ((1.76, .1, 2.88), .68), ((-.62, -.35, 2.92), .76), ((.66, -.35, 2.94), .78), ((-1.10, 0, 4.60), .98), ((1.12, 0, 4.55), 1.0), ((-.42, -.1, 5.45), .94), ((.52, 0, 5.35), .90), ((.08, .2, 6.05), .74)]
+    m = grad([(0, '#FF8EC2'), (.45, '#FFB0D6'), (.8, '#E9C2FF'), (1, '#CFC6FF')], 2.2, 6.7, 2, .95, 0, .4, .35); m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .16; bump(m, 20, .8, .06)
+    o = blob('f', [(c, (r,) * 3) for c, r in bs], res=.075, thr=.95); smooth(o, 3); lumps(o, .28, .16, 5); o.data.materials.append(m); apply(o); bpy.context.view_layer.update()
+    # threads of sugar all over, a few loose ones; stars and pearls stuck in it
+    L = []
+    for i in range(2600):
+        c, r = k.choice(bs); v = Vector((k.gauss(0, 1), k.gauss(-.5, 1), k.gauss(0, 1))).normalized(); p = Vector(c) + v * r * k.uniform(1.0, 1.08); u = v.cross(Vector((k.gauss(0, 1), k.gauss(0, 1), k.gauss(0, 1)))).normalized(); l = k.uniform(.15, .45); L.append([p + u * l * t + v * .10 * (1 - 4 * (t - .5) ** 2) - v * .06 for t in (0, .25, .5, .75, 1)])
+    strands('th', L, .007, M('#FFE0F0', .8, 0, .3), .4)
+    for i in range(46):
+        x, z = k.uniform(-2.0, 2.0), k.uniform(2.6, 6.3); h, p, n, _ = o.ray_cast(Vector((x, -6, z)), Vector((0, 1, 0)))
+        if not h: continue
+        c = k.choice(('#FFE066', '#FFFFFF', '#7FE0D0', '#8FC7FF'))
+        if i % 3: ball('pe', p, .055, M(c, .15, 1), 18)
+        else: put(puff('sg', corners(star_pts(5, .15, .08), .03), .05, M(c, .2, 1)), p - Vector((0, .03, 0)), (0, k.uniform(-30, 30), 0))
+@thing('hang', 6, size=(5.4, 8.6))
+def hang_moon():   # a rock the wind of the stars has worn thin below, crystals under its edge
+    k = random.Random(3); m = grad([(0, '#6C6684'), (.5, '#9C96B4'), (1, '#D3CEE2')], 0, 6.6, 2, .85, 0, .05, .35); bump(m, 7, .5, .07)
+    o = blob('r', [((0, .8, .10), (.80, .55, .30)), ((0, .8, .9), (.36, .34, .9)), ((.04, .75, 2.0), (.42, .40, .8)), ((0, .4, 3.35), (1.75, 1.0, .72)), ((-1.25, .3, 3.05), (.90, .75, .48)), ((1.30, .3, 3.10), (.92, .75, .50)), ((-.25, .35, 4.25), (1.40, .95, .85)), ((.75, .35, 4.35), (.95, .8, .8)), ((-.35, .4, 5.25), (.92, .75, .75)), ((.35, .4, 5.55), (.62, .6, .62))], res=.075, thr=.75); smooth(o, 2); lumps(o, .45, .26, 2); apply(o); bpy.context.view_layer.update(); cs = []
+    for x, z, r in ((-1.15, 3.30, .24), (.55, 3.15, .28), (-.30, 4.15, .34), (1.15, 3.85, .22), (-.85, 4.85, .22), (.35, 5.25, .26), (-1.75, 2.95, .13), (1.70, 3.05, .14), (-.15, 2.95, .13), (.72, 4.55, .15), (-.38, 5.70, .13)):
+        h, p, n, _ = o.ray_cast(Vector((x, -6, z)), Vector((0, 1, 0)))
+        if h: cs.append((p, r, n))
+    for v in o.data.vertices:
+        q = v.co.copy()
+        for p, r, n in cs: u = q - p; d = (u - n * u.dot(n)).length / r; v.co -= n * (r * (.50 * max(0, 1 - d * d) ** .8 - .13 * math.exp(-((d - 1.12) / .20) ** 2)) if abs(u.dot(n)) < r * 1.2 else 0)
+    o.data.materials.append(m)
+    for i, x in enumerate((-1.85, -1.48, -1.10, -.72, -.36, .02, .42, .78, 1.16, 1.54, 1.90)):
+        h, p, n, _ = o.ray_cast(Vector((x, -.05 + .2 * (i % 2), 0)), Vector((0, 0, 1))); c = ('#5FE3F2', '#7BC8FF', '#B48CFF')[i % 3]; w = k.uniform(.085, .13)
+        if h: top = p.z + .10; l = max(.25, top - k.uniform(2.02, 2.30)); g = lathe('c', [(0, 0), (w * 1.1, l * .30), (w, l), (0, l)], M(c, .08, 1, .1, emit=(srgb(c), .45)), 6, 0); [setattr(p_, 'use_smooth', False) for p_ in g.data.polygons]; put(g, (p.x, p.y, top - l), (0, 0, k.uniform(0, 60)))
+    for x, r in ((-.95, .13), (.98, .11), (-.70, .07), (.72, .06)): lumps(ball('p', (x, .5, r * .6), (r * 1.2, r, r * .8), m, 20), .8, .4)
 
 # ================= the top of the Moon =================
 def moon():

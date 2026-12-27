@@ -1,6 +1,6 @@
 // The Big Run and Up to the Moon: two thumbs, the swipe down, who flies high, what is shown (once, short, any touch ends
 // it), the sign of a new record; on the Moon the biscuit, the rain and the time that is left. The clock is moved by hand.
-//   node tools/e2e/run.mjs [thumbs dive flyers shows never cut away first hole record biscuit rain moon]      BROWSER=webkit too
+//   node tools/e2e/run.mjs [thumbs dive flyers trees shows never cut away first hole record biscuit rain moon]      BROWSER=webkit too
 import { LUCKY } from '../../js/i18n.js';
 import { phone, setup, idle, sleep, few, report } from './lib.mjs';
 
@@ -19,7 +19,7 @@ async function open(id, level, js = '', device) {
   };
   await clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 100)); await g.start(); return g;
 }
-const KNOWN = `S.howSeen=['run:tap','run:slide','run:glide','run:high'];`, BEST = (id, l, n) => `S.games.best={'${id}:${l}':${n}};`;
+const KNOWN = `S.howSeen=['run:tap','run:duck','run:glide','run:high'];`, BEST = (id, l, n) => `S.games.best={'${id}:${l}':${n}};`;
 const bare = (a) => { a.things.length = 0; }; // nothing on the way
 const over = (a) => a.P.slide > 0;
 
@@ -47,13 +47,37 @@ const DO = {
     const s = await g.a((a) => a.P.slide); R.ok(top > 80 && n * 16 < 160 && s > 0.7, `from ${top} units up he is down in ${n * 16} ms and slides ${s.toFixed(2)} s from there`);
     await g.go(500); R.ok(await g.a(over), 'half a second later he still slides'); await g.go(400); R.ok(!await g.a(over), 'then he runs again'); await g.end('dive');
   },
-  // high: stay down; low: slide
+  // who flies is above his ears: stay down
   async flyers() {
     const g = await open('run', 'normal', KNOWN + BEST('run', 'normal', 900)); await g.go(300);
-    const meet = async (high, act) => { await g.a(bare); await g.go(1200); await g.a((a, h) => { a.things.length = 0; a.things.push({ x: a.dist + a.px + 210, y: h ? 112 : 64, bee: true, high: h, w: 44, h: 40 }); }, high); let hit = false; for (let i = 0; i < 80; i++) { if (i === act?.at) { await g.ev('pointerdown', 500); if (act.swipe) { await g.ev('pointermove', 560); await g.ev('pointerup', 560); } } if (i === act?.at + 6 && !act.swipe) await g.ev('pointerup', 500); await g.go(16); hit ||= await g.a((a) => a.P.stun > 0); } return hit; };
-    R.ok(!await meet(true), 'high: he runs under it'); R.ok(await meet(true, { at: 34 }), 'high: a jump ends in it'); R.ok(await meet(false), 'low: it is in his way'); R.ok(!await meet(false, { at: 24, swipe: true }), 'low: he slides under it'); await g.end('flyers');
+    const meet = async (jump) => { await g.a(bare); await g.go(1200); await g.a((a) => { a.things.length = 0; a.things.push({ x: a.dist + a.px + 210, y: 150, bee: true, high: true, w: 44, h: 40 }); }); let hit = false; for (let i = 0; i < 80; i++) { if (jump && i === 34) await g.ev('pointerdown', 500); if (jump && i === 40) await g.ev('pointerup', 500); await g.go(16); hit ||= await g.a((a) => a.P.stun > 0); } return hit; };
+    R.ok(!await meet(false), 'he runs under it'); R.ok(await meet(true), 'a jump ends in it'); await g.end('flyers');
   },
-  // she has records, but nobody has shown her the slide and the one that flies high: one a game, then never again
+  // what hangs low: only a slide gets him under it, however early it comes; no jump goes over it; down there he can't get up
+  async trees() {
+    const g = await open('run', 'normal', BEST('run', 'normal', 900) + "S.howSeen=['run:tap','run:glide','run:high','run:duck1','run:duck2','run:duck3'];"); await g.go(300);
+    const swipe = async () => { await g.ev('pointerdown', 500); await g.ev('pointermove', 560); await g.ev('pointerup', 560); };
+    const meet = async (act, far = 300) => { await g.a(bare); await g.go(1300); await g.a((a, f) => { a.things.length = 0; a.things.push({ x: a.dist + a.px + f, hang: true, w: 144, h: 250 }); }, far); let hit = false, up = 0, low = 0; for (let i = 0; i < 110; i++) { await act?.(i); await g.go(16); const q = await g.a((a) => ({ hit: a.P.stun > 0, y: a.P.y, low: a.beneath(), gap: a.things[0] ? a.things[0].x - a.dist - a.px : -999 })); hit ||= q.hit; if (q.low) low++; if (Math.abs(q.gap) < 72) up = Math.max(up, q.y); } return { hit, up: Math.round(up), low }; };
+    const knows = () => g.p.evaluate(() => window.game.S().howSeen.includes('run:duck'));
+    let s = await meet(); R.ok(s.hit && !await knows(), 'he runs into it'); const from = [];
+    for (const at of [20, 26, 32, 36, 40]) { s = await meet(async (i) => { if (i === at) { await g.ev('pointerdown', 500); from.push('down'); } if (i === at + 22) await g.ev('pointerup', 500); }); if (!s.hit) from.push(at); } R.ok(!from.some((x) => typeof x === 'number'), `a jump, held long, at five moments: always into it ${from.filter((x) => typeof x === 'number')}`);
+    s = await meet(async (i) => { if (i === 2) await swipe(); }, 420); R.ok(s.hit, 'a slide before it can be seen is over before the tree');
+    for (const at of [4, 14, 26, 36]) { s = await meet(async (i) => { if (i === at) await swipe(); }); R.ok(!s.hit && s.low > 10, `a slide ${at * 16} ms after it came: under it for ${s.low * 16} ms ${JSON.stringify(s)}`); }
+    R.ok(await knows(), 'after that she knows it for good');
+    s = await meet(async (i) => { if (i === 30) await swipe(); if (i >= 46 && i % 5 === 0 && await g.a((a) => a.beneath())) { await g.ev('pointerdown', 500); await g.ev('pointerup', 500); } }); R.ok(!s.hit && s.up === 0, `taps down there do nothing ${JSON.stringify(s)}`);
+    await g.a(bare); await g.go(1300); await g.ev('pointerdown', 500); await g.ev('pointerup', 500); await g.go(120); R.ok(await g.a((a) => a.P.y > 20), 'and out of it he jumps again'); await g.end('trees');
+  },
+  // each level has what it is said to have: Easy nobody who flies, and one thing at a time; every tree can be reached on the ground
+  async levels() {
+    for (const [level, best] of [['easy', 900], ['normal', 900], ['hard', 900]]) {
+      const g = await open('run', level, KNOWN + BEST('run', level, best)); const n = { hang: 0, bee: 0, block: 0 }; let near = 1e9;
+      await g.p.evaluate(() => { window.__met = []; const seen = new Set(); setInterval(() => { const a = window.game.arcade?.(); if (!a?.things) return; for (const t of a.things) if ((t.hang || t.bee || t.id) && !seen.has(t)) { seen.add(t); window.__met.push({ k: t.hang ? 'hang' : t.bee ? 'bee' : 'block', x: t.x, w: t.w, y: t.y }); } }, 100); });
+      const secs = level === 'easy' ? 70 : level === 'normal' ? 84 : 99; for (let t = 0; t < secs; t += 3) await g.go(3000);
+      const met = (await g.p.evaluate(() => window.__met)).sort((a, b) => a.x - b.x); met.forEach((m, i) => { n[m.k]++; if (m.k === 'hang' && met[i - 1]?.k === 'block') near = Math.min(near, m.x - met[i - 1].x); });
+      R.ok(n.hang >= 4 && (level === 'easy' ? !n.bee : n.bee > 0) && !met.some((m) => m.k === 'bee' && m.y < 145) && near > 300, `${level}: ${JSON.stringify(n)}, from a block to the next tree ${Math.round(near)} at least`); await g.end(level);
+    }
+  },
+  // she has records, but nobody has shown her what hangs low and the one that flies high: one a game, then never again
   async shows() {
     const g = await open('run', 'normal', BEST('run', 'normal', 3000)), seen = []; let left = 0;
     for (let k = 1; k <= 3; k++) {
@@ -61,31 +85,31 @@ const DO = {
       for (let t = 0; t < 34000; t += 50) {
         const s = await g.a((a) => ({ k: a.show?.k, t: a.A.t, held: a.held, gap: a.show && a.show.at.x - a.dist - a.px, bare: !a.know.high && a.lesson !== 'high' && !a.show && a.things.some((q) => q.high) })); if (s.bare) free.push(s.t);
         if (s.k && !was) { n++; seen.push(s.k); at = s.t; } was = !!s.k;
-        if (s.k === 'slide' && s.t - at > 0.5) { await g.ev('pointerdown', 500); await g.go(16); await g.ev('pointermove', 560); await g.ev('pointerup', 560); const v = await g.a((a) => ({ over: a.show?.over !== false, slide: a.P.slide > 0, stun: a.P.stun > 0 })); await g.go(900); const e = await g.a((a) => ({ show: !!a.show, hit: a.P.stun > 0 })); R.ok(v.over && v.slide && !e.show && !e.hit, `the swipe ends it at once, he slides under that very one ${JSON.stringify({ ...v, ...e })}`); was = false; }
+        if (s.k === 'duck' && s.t - at > 0.5) { await g.ev('pointerdown', 500); await g.go(16); await g.ev('pointermove', 560); await g.ev('pointerup', 560); const v = await g.a((a) => ({ over: a.show?.over !== false, slide: a.P.slide > 0, stun: a.P.stun > 0 })); await g.go(900); const e = await g.a((a) => ({ show: !!a.show, hit: a.P.stun > 0 })); R.ok(v.over && v.slide && !e.show && !e.hit, `the swipe ends it at once, he slides under that very one ${JSON.stringify({ ...v, ...e })}`); was = false; }
         if (s.k === 'high' && s.t - at > 0.65 && !left) { await g.ev('pointerdown', 500); await g.ev('pointerup', 500); await g.go(200); left = 1; R.ok(await g.a((a) => !a.show && a.P.y > 20), 'any touch ends it, and it is her jump'); was = false; }
         await g.go(50);
       }
       R.ok(n <= 1 && !free.length, `game ${k}: shown ${n ? seen.at(-1) : 'nothing'}, nobody flies high before that`); await g.leave(); if (k < 3) await g.start();
     }
-    R.ok(seen.join() === 'slide,high', `in three games: ${seen.join(', ')}`); await g.end('shows');
+    R.ok(seen.join() === 'duck,high', `in three games: ${seen.join(', ')}`); await g.end('shows');
   },
   // a finger is down: nothing is shown; nobody touches at all: 1.5 s at most, the clock waits, three games at most
   async never() {
     const g = await open('run', 'hard', BEST('run', 'hard', 3000), 'se'), n = [];
     await g.ev('pointerdown', 500); await g.till((a) => a.A.t > 22); R.ok(await g.a((a) => a.shows === 0), 'with a finger down nothing is shown'); await g.ev('pointerup', 500); await g.leave();
     for (let k = 0; k < 5; k++) { await g.start(); const w = await g.till((a) => a.show || a.A.t > 24, 40000, 16), s = w < 0 ? null : await g.a((a) => a.show && { k: a.show.k, t: a.A.t, held: a.held, clock: a.A.t - a.held }); if (!s) { n.push('-'); await g.leave(); continue; }
-      n.push(s.k); await g.till((a) => !a.show, 4000, 16); const e = await g.a((a) => ({ t: a.A.t, clock: a.A.t - a.held, gap: Math.min(...a.things.filter((q) => q.bee && !q.done).map((q) => q.x - a.dist - a.px).filter((x) => x > 0)) })); if (!k) R.ok(e.t - s.t <= 1.55 && e.clock - s.clock < 0.3 && e.gap / 355 > 0.6, `it takes ${(e.t - s.t).toFixed(2)} s, ${(e.clock - s.clock).toFixed(2)} s of the clock, then ${Math.round(e.gap / 355 * 1000)} ms are left`); await g.leave(); }
-    R.ok(n.join() === 'slide,high,slide,slide,-', `never touched, five games: ${n.join(', ')}`); await g.end('never');
+      n.push(s.k); await g.till((a) => !a.show, 4000, 16); const e = await g.a((a) => ({ t: a.A.t, clock: a.A.t - a.held, gap: Math.min(...a.things.filter((q) => (q.bee || q.hang) && !q.done).map((q) => q.x - a.dist - a.px - (q.hang ? 72 : 0)).filter((x) => x > 0)) })); if (!k) R.ok(e.t - s.t <= 1.55 && e.clock - s.clock < 0.3 && e.gap / 355 > 0.5, `it takes ${(e.t - s.t).toFixed(2)} s, ${(e.clock - s.clock).toFixed(2)} s of the clock, then ${Math.round(e.gap / 355 * 1000)} ms are left`); await g.leave(); }
+    R.ok(n.join() === 'duck,high,duck,duck,-', `never touched, five games: ${n.join(', ')}`); await g.end('never');
   },
   // a tap in the first moment of the show of the high one: seen, but not learned; the next game shows it again, and then for good
   async cut() {
-    const g = await open('run', 'normal', BEST('run', 'normal', 3000) + "S.howSeen=['run:slide','run:slide1'];"), seen = () => g.p.evaluate(() => window.game.S().howSeen.filter((x) => x.startsWith('run:high')).join());
+    const g = await open('run', 'normal', BEST('run', 'normal', 3000) + "S.howSeen=['run:duck','run:duck1'];"), seen = () => g.p.evaluate(() => window.game.S().howSeen.filter((x) => x.startsWith('run:high')).join());
     for (const [ms, want] of [[200, 'run:high1'], [900, 'run:high1,run:high,run:high2']]) { await g.till((a) => a.show, 30000, 16); const k = await g.a((a) => a.show?.k); await g.go(ms); await g.ev('pointerdown', 500); await g.ev('pointerup', 500); await g.go(300); const s = await seen(); R.ok(k === 'high' && s.split(',').sort().join() === want.split(',').sort().join(), `touched after ${ms} ms: ${k}, learned: ${s}`); await g.leave(); await g.start(); }
     const w = await g.till((a) => a.show, 25000); R.ok(w < 0, 'then never again'); await g.end('cut');
   },
   // a finger is down when the first high one comes: he can't be shown, so he flies away, and the next one is shown
   async away() {
-    const g = await open('run', 'normal', BEST('run', 'normal', 3000) + "S.howSeen=['run:slide','run:slide1'];"); await g.ev('pointerdown', 500); const t = await g.till((a) => a.things.some((q) => q.high && Math.abs(q.x - a.dist - a.px) < 40), 30000, 16), s = await g.a((a) => ({ y: Math.round(a.things.find((q) => q.high).y), shows: a.shows, know: a.know.high })); await g.ev('pointerup', 500);
+    const g = await open('run', 'normal', BEST('run', 'normal', 3000) + "S.howSeen=['run:duck','run:duck1'];"); await g.ev('pointerdown', 500); const t = await g.till((a) => a.things.some((q) => q.high && Math.abs(q.x - a.dist - a.px) < 40), 30000, 16), s = await g.a((a) => ({ y: Math.round(a.things.find((q) => q.high).y), shows: a.shows, know: a.know.high })); await g.ev('pointerup', 500);
     R.ok(t > 0 && s.y > 250 && !s.shows && !s.know, `over Lucky he is ${s.y} units up`); const u = await g.till((a) => a.show, 25000); R.ok(u > 0 && await g.a((a) => a.show.k === 'high'), `the next one is shown ${(u / 1000).toFixed(1)} s later`); await g.end('away');
   },
   // the burrow: the dark closes round him as a clean hole, all round (no black wedges inside, no gaps outside)

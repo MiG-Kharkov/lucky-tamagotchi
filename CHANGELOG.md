@@ -3,6 +3,17 @@
 All notable changes to Lucky. The format follows [Keep a Changelog](https://keepachangelog.com),
 and versions follow [semantic versioning](https://semver.org).
 
+## [2.5.1] – 2026-12-27
+
+### Changed
+- **The Big Run: there is a reason to slide.** The one who flew low could be jumped as well, so sliding was never needed, and the one who
+  flew high looked just the same and went through his ears. Now what a thing looks like says what to do, on every level: it lies on
+  the way – jump; it hangs low over the way – slide; it flies above his ears – don't jump. What hangs is new in each land: a tree in
+  blossom, a parasol of straw, a fir under snow, candy floss, a moon rock with crystals. No jump goes over it, there is food and a star
+  under it, and once he is below he stays down till he is out.
+- Easy has what lies and what hangs, one at a time; Normal also somebody who flies; on Hard a jump may end in a slide and a slide in a jump.
+  The tree is shown once with a hand, when she meets the first one. The targets for the stars and her records stay.
+
 ## [2.5.0] – 2026-12-27
 
 Every game played again on every level: the balance first, then how hard it is, what it shows and for how long.
